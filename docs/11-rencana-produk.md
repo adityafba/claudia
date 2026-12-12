@@ -25,6 +25,9 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Fase H | Impor persona dari Hermes, OpenClaw, subagent Claude Code | Selesai (diuji nyata: Hermes + 4 agent Claude) |
 | Fase I | Sesi interaktif (Terminal/Orca), computer use untuk aplikasi desktop (hanya sesi interaktif, daftar aplikasi diizinkan), cek remote (Screen Sharing, Tailscale) | Selesai (uji computer use nyata di Mac mini) |
 | Copot bersih | Manifest instalasi, `claudia uninstall --bersih`, mode coba `CLAUDIA_COBA=1` | Selesai (uji nyata di Mac menunggu pemilik) |
+| Fase J | Input suara (whisper lokal, mic di chat interview; voice note WA/Telegram setelah setup) + interview tuntas bergaya chat Claude dengan arah peran (marketplace, CS, …) | Dikerjakan |
+| Fase K | Ingatan & konteks terhubung: ingatan pemilik + persona + jejak misi, claude-mem, kendali lihat/ubah/lupakan | Dikerjakan |
+| Analisa | Analisa kekurangan oleh Claude Fable (`docs/13`) | Dikerjakan |
 | Fase D | Claudia.app (SwiftPM): menu bar, notifikasi approval, setup assistant, jendela utama, launch agent | Selesai (Developer ID, notarisasi, Sparkle menunggu akun Apple) |
 
 ## Rilis
