@@ -19,6 +19,13 @@ export const ConfigSchema = z.object({
     engine: z.enum(["whisper-local", "off"]).default("off"),
     model: z.enum(["base", "small", "large-v3-turbo"]).default("small"),
   }).default({}),
+  /** Mesin bantuan opsional; tanpa token atau kredensial provider. */
+  orca: z.object({
+    enabled: z.boolean().default(false),
+    manageRuntime: z.boolean().default(true),
+    dailyCap: z.number().int().min(0).max(100).default(5),
+    personaCaps: z.record(z.number().int().min(0).max(100)).default({}),
+  }).default({}),
   claude: z
     .object({
       /**

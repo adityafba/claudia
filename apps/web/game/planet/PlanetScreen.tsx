@@ -11,6 +11,7 @@ import { moveTab, TABS, type PlanetTab } from "./helpers";
 import { RulesText } from "./RulesText";
 import { SessionMenu } from "./SessionMenu";
 import { ComputerUseEditor } from "./ComputerUseEditor";
+import { AlwaysReadyCrew } from "./AlwaysReadyCrew";
 import type { PersonaDetail } from "./types";
 import styles from "./planet.module.css";
 
@@ -84,6 +85,8 @@ export function PlanetScreen({ id }: { id: string }) {
           {!loading && galaxy && !persona && <p>Planet ini tidak ditemukan. <Link href="/peta">Kembali ke peta</Link></p>}
           {persona && tab === "Misi" && <MissionTab persona={persona} detail={detail} />}
           {persona && tab === "Kru" && <><h2>Kru planet</h2><p className={styles.muted}>Rekan yang menjalankan misimu.</p>
+            <AlwaysReadyCrew scheduled={detail?.spec?.jobs.filter((job) => job.trigger === "schedule").length ?? 0}
+              events={detail?.spec?.jobs.filter((job) => job.trigger === "event").length ?? 0} />
             {!detail && !loading && <p>Data kru belum tersedia. Coba muat ulang.</p>}
             {detail?.spec?.agents.length === 0 && <p>Belum ada kru di planet ini.</p>}
             {detail?.spec?.agents.map((agent, i) => <article key={agent.id} className={styles.row}>

@@ -6,18 +6,19 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { registerOrcaDelegate } from "./orca.js";
 
 const API = process.env.CLAUDIA_API ?? "http://127.0.0.1:3738";
 const TOKEN = process.env.CLAUDIA_TOKEN ?? "";
 const RUN_ID = Number(process.env.CLAUDIA_RUN_ID ?? "0");
 const PERSONA = process.env.CLAUDIA_PERSONA ?? "";
 
-async function call(method: string, path: string, body?: unknown): Promise<unknown> {
+async function call(method: string, path: string, body?: unknown, timeoutMs = 30_000): Promise<unknown> {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
   let data: unknown;
@@ -37,6 +38,7 @@ const ok = (text: string) => ({ content: [{ type: "text" as const, text }] });
 const fail = (e: unknown) => ({ content: [{ type: "text" as const, text: `Gagal: ${(e as Error).message}` }], isError: true });
 
 const server = new McpServer({ name: "claudia", version: "0.1.0" });
+registerOrcaDelegate(server, call, RUN_ID);
 
 server.registerTool(
   "request_approval",

@@ -55,7 +55,11 @@ export function buildRunMcpConfig(deps: ExecuteDeps, run: RunRow, profileIds: st
   for (const id of addonIds) {
     try {
       const s = addonMcpServer(deps.db, id);
-      if (s) servers[addonServerName(id)] = s;
+      if (s) {
+        if (id === "orca-konektor") s.env = { ...s.env, CLAUDIA_API: `http://${config.apiHost}:${config.apiPort}`,
+          CLAUDIA_TOKEN: config.apiToken, CLAUDIA_RUN_ID: String(run.id) };
+        servers[addonServerName(id)] = s;
+      }
     } catch (e) {
       logger().warn({ addon: id, err: (e as Error).message }, "add-on dilewati");
     }

@@ -215,6 +215,25 @@ Rincian fakta dan batas platform: [12-sesi-interaktif.md](12-sesi-interaktif.md)
 | I4 | Doctor read-only, tes core/daemon/web dan bukti layar | Selesai; uji Mac mini di checklist tetap terbuka |
 | I5 | Uji manual computer use, izin terminal, akun dan Screen Sharing lewat Tailscale pada Mac mini asli | Belum; wajib pemilik membuka sesi dan menyetujui aplikasi |
 
+## Fase L — Mesin bantuan di balik Claudia
+
+Rincian fakta, perubahan arah pemilik, batas platform dan arsitektur: [15-orca-untuk-claudia.md](15-orca-untuk-claudia.md), ADR-14.
+
+| Tiket | Hasil | Status |
+| --- | --- | --- |
+| L0 | Bukti help/CLI Orca 1.4.306, bot create/acceptance, konteks konektor, runtime headless, akun dan batas Unknown | Selesai; inspeksi read-only saja |
+| L1 | `orca_delegate`, daemon pemantau, cap per persona/hari, biaya/log, timeout/restart tanpa retry; pemanggil CLI bersama Pendapat kedua | Irisan Codex terisolasi; agent lain dan worker-start diblokir sampai pagar tool terbukti |
+| L2 | Kru selalu siaga native pada Planet → Kru; paket proposal SOUL dan tautan persona↔bot diverifikasi list JSON di Ruang mesin | Selesai tanpa membuat bot; create headless Orca belum didukung |
+| L3 | Add-on Gmail search/read dan Slack read/post; kirim approved-only, payload tepat, sekali pakai, audit; pengaturan caps | Selesai dengan fake CLI; Slack daemon biasa terbatas konteks bot |
+| L4 | Templat bot→webhook Fase F bertanda tangan dan rancangan Claudia→bot yang approval-gated | Desain/templat selesai; send bot dan automation nyata belum dipasang |
+| L5 | Deteksi/doctor, Tim bantuan AI, runtime child localhost/no-pairing, pakai runtime aktif | Selesai dengan fake executable; verifikasi orcad/LaunchAgent nyata belum dilakukan |
+| L6 | Tombol Sambungkan Gmail, URL Google, callback state/origin/path cocok, lima menit, tanpa simpan rahasia | Implementasi + fake tests; schema/TTY CLI nyata masih perlu uji pemilik |
+| L7 | Konektor Slack/Composio tanpa ketergantungan UI mesin, agent Gemini/agy/GLM dengan isolasi tool terbukti | Belum; perlukan kontrak resmi atau jalur konektor non-Orca, bukan menulis internal mesin |
+
+**Terima bila:** tes core/daemon/MCP/web dan build/typecheck hijau, fake executable saja, nama mesin hanya di Ruang
+mesin/diagnosis teknis, aksi tulis diblokir normal/dry termasuk approval:none, tidak ada token atau perubahan akun/bot
+nyata, dan batas runtime nyata dinyatakan jujur. Pemilik tidak diarahkan membuka Orca untuk memakai Claudia.
+
 ## Templat tiket baru
 
 ```

@@ -54,9 +54,9 @@ export function remoteStatus(options: { probe?: RemoteProbe; platform?: NodeJS.P
     fix: "Buka sesi interaktif dengan login claude.ai Pro/Max, lalu /mcp → computer-use. Pastikan nama server cocok; laporkan perubahan nama sebelum memakai otomasi." });
   if (enabled) {
     checks.push({ id: "computer-use-accessibility", title: "Izin Accessibility", status: mac ? "warn" : "skip",
-      detail: "Periksa di System Settings untuk Terminal/Orca yang menjalankan Claude dan Claudia.app; daemon tidak dapat memastikan izin aplikasi lain.", fix: ACCESSIBILITY_SETTINGS });
+      detail: "Periksa di System Settings untuk aplikasi yang menjalankan sesi Claude dan Claudia.app; daemon tidak dapat memastikan izin aplikasi lain.", fix: ACCESSIBILITY_SETTINGS });
     checks.push({ id: "computer-use-screen-recording", title: "Izin perekaman layar", status: mac ? "warn" : "skip",
-      detail: "Periksa di System Settings untuk Terminal/Orca yang menjalankan Claude dan Claudia.app. Mulai ulang sesi setelah memberi izin.", fix: SCREEN_RECORDING_SETTINGS });
+      detail: "Periksa di System Settings untuk aplikasi yang menjalankan sesi Claude dan Claudia.app. Mulai ulang sesi setelah memberi izin.", fix: SCREEN_RECORDING_SETTINGS });
   }
   return { orcaAvailable: run("orca", ["--version"]).ok, computerUseEnabled: enabled, checks };
 }

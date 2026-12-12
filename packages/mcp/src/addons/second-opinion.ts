@@ -6,7 +6,7 @@
  *    (OpenAI → `codex exec`, Google → `gemini -p`).
  *  - api_key: memanggil API provider langsung.
  */
-import { spawn } from "node:child_process";
+import { runCli } from "../../../shared/subprocess.mjs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -15,30 +15,6 @@ const PROVIDER = process.env.SO_PROVIDER ?? "openai";
 const AUTH = process.env.SO_AUTH ?? "subscription";
 const MODEL = process.env.SO_MODEL && process.env.SO_MODEL !== "auto" ? process.env.SO_MODEL : "";
 const KEY = process.env.SO_API_KEY ?? "";
-
-function runCli(cmd: string, args: string[], input: string, timeoutMs = 240_000): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: ["pipe", "pipe", "pipe"] });
-    let out = "";
-    let err = "";
-    const t = setTimeout(() => {
-      child.kill("SIGTERM");
-      reject(new Error("Model kedua tidak menjawab dalam batas waktu."));
-    }, timeoutMs);
-    child.stdout.on("data", (d) => (out += d));
-    child.stderr.on("data", (d) => (err += d));
-    child.on("error", (e) => {
-      clearTimeout(t);
-      reject(new Error(`CLI ${cmd} tidak ditemukan atau gagal dijalankan (${e.message}). Pasang dan login dulu dari menu Add-on.`));
-    });
-    child.on("close", (code) => {
-      clearTimeout(t);
-      if (code === 0) resolve(out.trim());
-      else reject(new Error(`CLI ${cmd} keluar dengan kode ${code}: ${err.trim().slice(-500)}`));
-    });
-    child.stdin.end(input);
-  });
-}
 
 async function viaApi(prompt: string): Promise<string> {
   if (!KEY) throw new Error("API key belum diisi.");

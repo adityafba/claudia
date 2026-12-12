@@ -27,6 +27,7 @@ import type { ImportSourceDto, SettingsDto } from "./types";
 import { UpdateSection } from "./UpdateSection";
 import { RemoteSection } from "./RemoteSection";
 import { SpeechSection } from "./SpeechSection";
+import { TeamSection } from "./TeamSection";
 import styles from "./settings.module.css";
 
 const ANCHORS = [
@@ -36,6 +37,7 @@ const ANCHORS = [
   { id: "kanal", label: "Kanal chat" },
   { id: "suara", label: "Suara" },
   { id: "pemicu", label: "Bot & pemicu" },
+  { id: "tim-bantuan", label: "Tim bantuan AI" },
   { id: "pembaruan", label: "Pembaruan" },
   { id: "impor", label: "Impor" },
   { id: "tampilan", label: "Tampilan" },
@@ -681,6 +683,7 @@ export function SettingsScreen() {
 
           {/* 5. BOT & PEMICU */}
           <HooksSection onFeedback={feedback} />
+          <TeamSection />
 
           {/* 6. PEMBARUAN */}
           <UpdateSection onFeedback={feedback} />
