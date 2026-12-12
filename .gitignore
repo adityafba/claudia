@@ -13,3 +13,5 @@ apps/mac/build/
 # film peluncuran (HyperFrames)
 media/launch-video/out/
 media/launch-video/node_modules/
+.DS_Store
+.impeccable/hook.cache.json
