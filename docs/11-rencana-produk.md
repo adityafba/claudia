@@ -14,14 +14,14 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | C6 | Planet: misi, kru, arsip, stasiun, aturan | Selesai |
 | C7 | Pembuatan persona (interview bergaya game) | Selesai |
 | C8 | Kru, Arsip (cari teks penuh), Log misi + penggeser waktu | Selesai |
-| C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Antre |
-| C10 | Suara (mati bawaan) | Antre |
-| C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, impor, tampilan, PIN) | Dikerjakan |
+| C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Dikerjakan |
+| C10 | Suara (mati bawaan) | Dikerjakan |
+| C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, impor, tampilan, PIN) | Selesai |
 | Desain | Design pass seluruh layar (web + app Mac) oleh Antigravity gemini-4-neon, material ala Apple, Ruang mesin bertema gelap | Selesai (kontras 33/33 ≥ 4.5:1) |
 | Merek | Logo bintang + orbit, favicon, footer "Claudia by a.f.b.a" di semua layar, ikon app Mac | Selesai (ikon app di Fase D) |
 | Fase E | Multi-akun Claude (pola Orca), pindah akun saat kuota habis | Selesai |
-| Fase F | Bot: pemicu webhook (F1–F2); antena di peta (F3) | F1–F2 selesai, F3 dikerjakan |
-| Fase G | Pembaruan satu klik: cek harian, notifikasi, pasang aman + rollback | Selesai (layar Rasi + menu app di C11) |
+| Fase F | Bot: pemicu webhook (F1–F2); antena di peta (F3) | Selesai |
+| Fase G | Pembaruan satu klik: cek harian, notifikasi, pasang aman + rollback; layar Rasi + menu app Mac | Selesai |
 | Fase H | Impor persona dari Hermes, OpenClaw, subagent Claude Code | Selesai (diuji nyata: Hermes + 4 agent Claude) |
 | Fase D | Claudia.app (SwiftPM): menu bar, notifikasi approval, setup assistant, jendela utama, launch agent | Selesai (Developer ID, notarisasi, Sparkle menunggu akun Apple) |
 
