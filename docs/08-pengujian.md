@@ -8,6 +8,7 @@
 | Integrasi alur | `packages/core/test/flow.test.ts` | `pnpm test` |
 | Multi-akun Claude (E1–E3) | `packages/core/test/accounts.test.ts` | `pnpm test` |
 | API daemon + perintah chat | `apps/daemon/test/api.test.ts`, `apps/daemon/test/accounts.test.ts` | `pnpm test` |
+| Pemicu webhook | `packages/core/test/hooks.test.ts`, `apps/daemon/test/hooks.test.ts` | `pnpm test` |
 | UI (screenshot) | skrip Playwright + Chrome | lihat di bawah |
 | Nyata | Mac mini | checklist di bawah |
 
@@ -82,6 +83,7 @@ Ulangi dengan `viewport: { width: 390, height: 844 }` dan `reducedMotion: "reduc
 - [ ] `checkSession` (playwright-core, channel chrome, headless) membaca profil yang sama
 - [ ] launchd: daemon & web hidup setelah reboot dan setelah `kill -9`
 - [ ] `tailscale serve --bg --https=443 http://127.0.0.1:3737` bisa dibuka dari HP
+- [ ] Pemicu di Mac mini: `tailscale funnel --bg --set-path=/hooks/ http://127.0.0.1:3738/hooks/`; kiriman HMAC dari internet diterima, duplikat tidak menambah run, hasil diberitahukan ke Telegram pemilik. Periksa `tailscale funnel status`: hanya `/hooks/` terbuka; `/api/`, `/internal/`, dan `/` tidak terpetakan, tanpa penerusan TCP seluruh port; Keychain tetap terbaca oleh launchd setelah reboot.
 - [ ] Telegram: allowlist, perintah, tombol approval
 - [ ] WhatsApp (Baileys): QR, pesan, "setuju 12"
 - [ ] Add-on pendapat kedua: `codex exec` / `gemini -p` dengan akun Pro

@@ -26,7 +26,7 @@ async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> 
       signal: req.signal,
     });
     const headers = new Headers();
-    for (const h of ["content-type", "content-disposition"]) {
+    for (const h of ["content-type", "content-disposition", "cache-control"]) {
       const v = res.headers.get(h);
       if (v) headers.set(h, v);
     }

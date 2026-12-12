@@ -88,6 +88,13 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
   if (db) {
     const paused = kvGet(db, PAUSE_KEY);
     add({ id: "worker", title: "Otomasi berjalan", status: paused ? "warn" : "ok", detail: paused || "tidak dijeda", fix: paused ? "Perbaiki penyebabnya lalu jalankan: claudia resume" : undefined });
+    const hooks = (db.prepare("SELECT COUNT(*) AS n FROM hooks").get() as { n: number }).n;
+    if (hooks > 0) {
+      const funnel = sh("tailscale", ["funnel", "status"], 5000);
+      add({ id: "hooks", title: "Pemicu webhook", status: "warn",
+        detail: `${hooks} pemicu. ${funnel.missing ? "Tailscale tidak ditemukan." : funnel.ok ? "Status Funnel terbaca; periksa pemetaan path secara manual." : "Status Funnel belum dapat dibaca."} Pengirim dari internet memerlukan tailscale funnel untuk /hooks/ saja.`,
+        fix: "Periksa tailscale funnel status dan tailscale funnel --help; buka hanya /hooks/, jangan /api/ atau seluruh port daemon. Tidak ada pengaturan jaringan yang diubah oleh doctor." });
+    }
   }
 
   // 3. Claude Code

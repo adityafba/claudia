@@ -14,18 +14,19 @@ function parse<T extends z.ZodTypeAny>(schema: T, input: unknown): z.infer<T> {
 }
 
 export function registerHookRoutes(app: FastifyInstance, ctx: Ctx): void {
-  app.get("/api/hooks", async () => listHooks(ctx.db));
+  const url = (persona: string, job: string) => `http://127.0.0.1:${ctx.config().apiPort}/hooks/${persona}/${job}`;
+  app.get("/api/hooks", async () => listHooks(ctx.db).map((h) => ({ ...h, url: url(h.persona, h.job) })));
   app.post("/api/hooks/:persona/:job", async (req, reply) => {
     const { persona, job } = parse(params, req.params);
     parse(empty, req.body);
     reply.header("cache-control", "no-store");
-    return createHook(ctx.db, persona, job);
+    return { ...createHook(ctx.db, persona, job), url: url(persona, job) };
   });
   app.post("/api/hooks/:persona/:job/rotate", async (req, reply) => {
     const { persona, job } = parse(params, req.params);
     parse(empty, req.body);
     reply.header("cache-control", "no-store");
-    return rotateHookSecret(ctx.db, persona, job);
+    return { ...rotateHookSecret(ctx.db, persona, job), url: url(persona, job) };
   });
   app.delete("/api/hooks/:persona/:job", async (req) => {
     const { persona, job } = parse(params, req.params);

@@ -36,19 +36,23 @@ function hookRow(db: DB, persona: string, job: string): HookRow | undefined {
   return db.prepare("SELECT * FROM hooks WHERE persona_id = ? AND job_id = ?").get(persona, job) as HookRow | undefined;
 }
 
+function setHookSecret(key: string, value: string): void {
+  try { secrets().set(key, value); } catch { throw new HookError(503, "Rahasia pemicu gagal disimpan. Periksa penyimpanan rahasia di Mac mini."); }
+}
+
 /** Rahasia hanya dikembalikan pada pembuatan/pemutaran; daftar tidak membaca Keychain. */
 export function createHook(db: DB, persona: string, job: string): { secret: string } {
   eventJob(persona, job);
   if (hookRow(db, persona, job)) throw new HookError(409, "Pemicu sudah ada. Putar rahasia untuk menggantinya.");
   const key = hookSecretKey(persona, job);
   const secret = randomBytes(32).toString("hex");
-  secrets().set(key, secret);
+  setHookSecret(key, secret);
   try {
     tx(db, () => {
       db.prepare("INSERT INTO hooks(persona_id, job_id) VALUES (?,?)").run(persona, job);
       audit(db, "owner", "hook.created", `${persona}/${job}`);
     });
-  } catch (e) { secrets().delete(key); throw e; }
+  } catch (e) { try { secrets().delete(key); } catch { /* tanpa menyertakan error penyimpanan */ } throw e; }
   return { secret };
 }
 
@@ -58,13 +62,13 @@ export function rotateHookSecret(db: DB, persona: string, job: string): { secret
   const key = hookSecretKey(persona, job);
   const previous = secrets().get(key);
   const secret = randomBytes(32).toString("hex");
-  secrets().set(key, secret);
+  setHookSecret(key, secret);
   try {
     tx(db, () => {
       db.prepare("UPDATE hooks SET rotated_at = ? WHERE persona_id = ? AND job_id = ?").run(nowIso(), persona, job);
       audit(db, "owner", "hook.rotated", `${persona}/${job}`);
     });
-  } catch (e) { if (previous) secrets().set(key, previous); else secrets().delete(key); throw e; }
+  } catch (e) { try { if (previous) setHookSecret(key, previous); else secrets().delete(key); } catch { /* tanpa menyertakan error penyimpanan */ } throw e; }
   return { secret };
 }
 

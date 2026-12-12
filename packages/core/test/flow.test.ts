@@ -381,6 +381,7 @@ describe("interview → persona", () => {
       jobs: [
         { id: "rekap-harian", title: "Rekap harian", trigger: "schedule", schedule: "setiap hari 21:00", agent: "rekap-penjualan", prompt: "rekap", requires_profiles: ["seller"] },
         { id: "balas", title: "Balas pelanggan", trigger: "manual", agent: "layanan-pelanggan", prompt: "balas", approval: "required" },
+        { id: "pesanan-masuk", title: "Pesanan masuk", trigger: "event", event: { source: "webhook", max_per_hour: 20 }, prompt: "Rangkum pesanan masuk", approval: "required" },
       ],
     };
     let calls = 0;
@@ -399,6 +400,8 @@ describe("interview → persona", () => {
     expect(calls).toBe(2);
     expect(g.spec.id).toBe("toko");
     expect(g.spec.jobs.find((j) => j.id === "balas")!.enabled).toBe(false);
+    expect(g.spec.jobs.find((j) => j.id === "pesanan-masuk")!.event).toEqual({ source: "webhook", max_per_hour: 20 });
+    expect(db.prepare("SELECT * FROM hooks WHERE persona_id = 'toko'").all()).toEqual([]);
     expect(g.spec.agents.map((a) => a.id)).toContain("layanan-pelanggan");
     expect(g.dryRunIds.length).toBe(1);
     expect(getRun(db, g.dryRunIds[0]!)!.phase).toBe("dry");
