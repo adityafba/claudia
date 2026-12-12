@@ -9,3 +9,7 @@ coverage/
 .orca-specs/
 apps/mac/.build/
 apps/mac/build/
+
+# film peluncuran (HyperFrames)
+media/launch-video/out/
+media/launch-video/node_modules/
