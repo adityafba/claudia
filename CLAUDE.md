@@ -28,7 +28,7 @@ CLAUDIA_LOG_STDOUT=1 node apps/daemon/dist/main.js      # API 127.0.0.1:3738
 
 | Lokasi | Isi |
 | --- | --- |
-| `packages/core/src/` | Semua logika. `runner/execute.ts` (satu run), `worker.ts`, `scheduler.ts`, `approvals.ts`, `policy.ts` (izin tool), `gen/` (role pack, generator persona, interview), `doctor.ts` |
+| `packages/core/src/` | Semua logika. `runner/execute.ts` (satu run), `worker.ts`, `scheduler.ts`, `approvals.ts`, `policy.ts` (izin tool), `gen/` (role pack, generator persona, interview), `doctor.ts`, `update.ts` (pembaruan bertahap + rollback) |
 | `packages/core/test/` | `unit.test.ts`, `flow.test.ts` (alur end-to-end), `fake-claude.mjs` |
 | `packages/mcp/src/` | Server MCP `claudia` (tool untuk agent) + `addons/second-opinion.ts` |
 | `apps/daemon/src/` | `server.ts` (API Fastify), `gateway/` (Telegram, WhatsApp, perintah chat), `main.ts` |

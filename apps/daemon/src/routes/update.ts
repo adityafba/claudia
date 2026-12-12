@@ -5,13 +5,13 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   appRoot, paths, updateConfig, updateStatus, checkAndStore, getUpdateState, setUpdateState, getUpdateSource, currentRelease,
-  readPrevious, UpdateError, NO_SOURCE_MESSAGE, logger, type CheckResult, type ReleaseInfo,
+  readPrevious, checkForUpdate, UpdateError, NO_SOURCE_MESSAGE, logger, type ReleaseInfo,
 } from "@claudia/core";
 import type { Ctx } from "../context.js";
 
 /** Titik suntik untuk pengujian; produksi memakai bawaan. */
 export interface UpdateRouteDeps {
-  check?: (opts: { appDir?: string; channel?: "stable" | "main" }) => Promise<CheckResult>;
+  check?: typeof checkForUpdate;
   /** jalankan proses terlepas dari daemon (harus tetap hidup saat daemon dimulai ulang) */
   spawnDetached?: (cmd: string, args: string[], env: NodeJS.ProcessEnv) => { pid?: number };
   appDir?: string;
@@ -81,7 +81,7 @@ export function registerUpdateRoutes(app: FastifyInstance, ctx: Ctx): void {
     mustNotBeApplying();
     let error: string | null = null;
     try {
-      await checkAndStore(db, { appDir: deps().appDir, channel: ctx.config().update.channel, check: deps().check as never });
+      await checkAndStore(db, { appDir: deps().appDir, channel: ctx.config().update.channel, check: deps().check });
     } catch (e) {
       if (!(e instanceof UpdateError)) throw e;
       error = e.message;

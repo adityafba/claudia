@@ -206,7 +206,7 @@ async function isAncestor(dir: string, a: string, b: string): Promise<boolean> {
 const STABLE_TAG = /^v\d+\.\d+\.\d+$/;
 
 async function resolveLatest(appDir: string, channel: UpdateChannel, fetchTimeoutMs: number): Promise<LatestInfo> {
-  const f = await git(appDir, ["fetch", "--quiet", "--tags", "--force", "origin", "+refs/heads/main:refs/remotes/origin/main"], fetchTimeoutMs);
+  const f = await git(appDir, ["fetch", "--quiet", "--tags", "--force", "origin"], fetchTimeoutMs);
   if (!f.ok) {
     const why = f.timedOut ? "waktu habis" : maskUrl(f.out.split("\n").slice(-2).join(" ").trim()) || "tidak ada jawaban";
     throw new UpdateError(`Tidak bisa menghubungi sumber pembaruan (${why}). Periksa koneksi internet lalu coba lagi.`, "fetch");

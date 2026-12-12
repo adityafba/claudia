@@ -7,5 +7,6 @@ export default defineConfig({
     pool: "forks",
     poolOptions: { forks: { singleFork: false } },
     testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });
