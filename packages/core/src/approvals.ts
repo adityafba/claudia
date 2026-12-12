@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
-import { type DB, nowIso, tx, audit, afterCommit } from "./db.js";
-import { enqueueRun, getRun, transition } from "./runs/repo.js";
-import { notifier } from "./notify.js";
+import { type DB, nowIso, tx, audit, afterCommit, kvGet, kvSet, kvDel } from "./db.js";
+import { enqueueRun, getRun, transition, type RunRow, type EnqueueInput } from "./runs/repo.js";
+import { K, namaPeran } from "./pesan.js";
+import { notifier, type ApprovalNotice } from "./notify.js";
 import { events } from "./events.js";
 import { recordRunJejak } from "./memory.js";
 import { customerContext } from "./inbox/context.js";
@@ -52,8 +53,8 @@ export async function requestApproval(
   const expires = new Date(Date.now() + input.ttlHours * 3_600_000);
   const row = db
     .prepare(
-      `INSERT INTO approvals(run_id, persona_id, idem_key, action, summary, preview_json, expires_at, browse_profiles)
-       VALUES (?,?,?,?,?,?,?,?) RETURNING *`,
+      `INSERT INTO approvals(run_id, persona_id, idem_key, action, summary, preview_json, expires_at, browse_profiles, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?) RETURNING *`,
     )
     .get(
       run.id,
@@ -64,20 +65,15 @@ export async function requestApproval(
       previewJson ? previewJson.slice(0, 50_000) : null,
       nowIso(expires),
       input.browseProfiles?.length ? JSON.stringify(input.browseProfiles) : null,
+      // Jam yang sama dengan expires_at, supaya umur keputusan (dipakai pengingat) selalu tepat.
+      nowIso(),
     ) as unknown as ApprovalRow;
   audit(db, `run:${run.id}`, "approval.request", String(row.id), { action: row.action, ...(input.browseProfiles?.length ? { browse: input.browseProfiles } : {}) });
   events.emit({
     type: "approval.created",
     data: { id: row.id, personaId: row.persona_id, action: row.action, expiresAt: row.expires_at },
   });
-  await notifier.approval({
-    id: row.id,
-    personaId: row.persona_id,
-    action: row.action,
-    summary: row.summary,
-    preview: row.preview_json ?? undefined,
-    expiresAt: row.expires_at,
-  });
+  await notifier.approval(noticeOf(row));
   return row;
 }
 
@@ -204,11 +200,28 @@ export function markExecuted(db: DB, id: number): void {
   audit(db, "agent", "approval.executed", String(id));
 }
 
-/** Kedaluwarsakan approval yang lewat batas waktu. */
+const REMINDED = (id: number) => `keputusan.diingatkan.${id}`;
+const PREPARED = (id: number) => `keputusan.disiapkan.${id}`;
+
+function noticeOf(a: ApprovalRow): ApprovalNotice {
+  return {
+    id: a.id,
+    personaId: a.persona_id,
+    action: a.action,
+    summary: a.summary,
+    preview: a.preview_json ?? undefined,
+    expiresAt: a.expires_at,
+  };
+}
+
+/**
+ * Kedaluwarsakan approval yang lewat batas waktu, lalu kabari pemilik (D3). Keputusan biasa mendapat pilihan
+ * "Siapkan lagi" (misi baru fase normal); draf pelanggan disiapkan ulang dari Kotak masuk.
+ */
 export function expireApprovals(db: DB, now = new Date()): number {
   const rows = db
-    .prepare("SELECT id, run_id FROM approvals WHERE status = 'pending' AND expires_at <= ?")
-    .all(nowIso(now)) as { id: number; run_id: number }[];
+    .prepare("SELECT * FROM approvals WHERE status = 'pending' AND expires_at <= ?")
+    .all(nowIso(now)) as unknown as ApprovalRow[];
   for (const r of rows) {
     tx(db, () => {
       db.prepare("UPDATE approvals SET status = 'expired' WHERE id = ?").run(r.id);
@@ -217,6 +230,63 @@ export function expireApprovals(db: DB, now = new Date()): number {
       afterCommit(db, () => events.emit({ type: "approval.decided", data: { id: r.id, status: "expired" } }));
       settleRunIfDecided(db, r.run_id);
     });
+    kvDel(db, REMINDED(r.id));
+    if (customerContext(db, r.run_id)) void notifier.owner(K.hangusPelanggan(r.id));
+    else void notifier.owner(K.hangusKabar(r.id, r.action, namaPeran(db, r.persona_id)), [K.siapkanPilihan(r.id)]);
   }
   return rows.length;
+}
+
+/**
+ * D3: kirim ulang kartu keputusan sekali, `hours` jam sebelum hangus. Keputusan yang umurnya memang lebih pendek
+ * dari jendela itu (mis. izin klik 2 jam) tidak diingatkan, karena kartunya baru saja dikirim.
+ */
+export function remindApprovals(db: DB, hours: number, now = new Date()): number {
+  if (hours <= 0) return 0;
+  const windowMs = hours * 3_600_000;
+  const rows = db
+    .prepare("SELECT * FROM approvals WHERE status = 'pending' AND expires_at > ? AND expires_at <= ? ORDER BY id")
+    .all(nowIso(now), nowIso(new Date(now.getTime() + windowMs))) as unknown as ApprovalRow[];
+  let sent = 0;
+  for (const a of rows) {
+    if (Date.parse(a.expires_at) - Date.parse(a.created_at) <= windowMs) continue;
+    if (kvGet(db, REMINDED(a.id))) continue;
+    kvSet(db, REMINDED(a.id), nowIso(now));
+    void notifier.approval({ ...noticeOf(a), reminder: true });
+    sent++;
+  }
+  return sent;
+}
+
+export type PrepareAgainResult =
+  | { ok: true; run: RunRow }
+  | { ok: false; reason: "tidak-ada" | "belum-hangus" | "sudah" | "pelanggan" };
+
+/**
+ * "Siapkan lagi" (D3): misi asal keputusan yang hangus diantre ulang sebagai run BARU fase normal, tanpa sesi lama,
+ * tanpa izin klik, dan tanpa induk. Run fase approved tidak pernah diulang (invarian 2); bila misi itu butuh izin,
+ * ia meminta Keputusan baru. Draf pelanggan tidak bisa (teks pelanggan tidak boleh menjadi perintah pemilik).
+ */
+export function prepareAgain(db: DB, approvalId: number, o: { by: string; chatRef?: string | null; maxRetries: number }): PrepareAgainResult {
+  const a = getApproval(db, approvalId);
+  if (!a) return { ok: false, reason: "tidak-ada" };
+  if (a.status !== "expired") return { ok: false, reason: "belum-hangus" };
+  let root = getRun(db, a.run_id);
+  while (root && (root.phase === "approved" || root.source === "approval") && root.parent_run_id) root = getRun(db, root.parent_run_id);
+  if (!root || root.phase === "approved" || root.source === "approval") return { ok: false, reason: "tidak-ada" };
+  if (root.source === "customer" || customerContext(db, a.run_id) || customerContext(db, root.id)) return { ok: false, reason: "pelanggan" };
+  if (kvGet(db, PREPARED(a.id))) return { ok: false, reason: "sudah" };
+  const run = enqueueRun(db, {
+    personaId: root.persona_id,
+    jobId: root.job_id,
+    source: root.source === "schedule" || root.source === "catchup" ? "manual" : (root.source as EnqueueInput["source"]),
+    prompt: root.prompt,
+    phase: "normal",
+    priority: 80,
+    maxRetries: o.maxRetries,
+    chatRef: root.chat_ref ?? o.chatRef ?? null,
+  });
+  kvSet(db, PREPARED(a.id), String(run.id));
+  audit(db, o.by, "approval.prepare_again", String(a.id), { run: run.id });
+  return { ok: true, run };
 }

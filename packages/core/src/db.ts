@@ -414,6 +414,10 @@ export function kvSet(db: DB, key: string, value: string): void {
   db.prepare("INSERT INTO kv(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
 }
 
+export function kvDel(db: DB, key: string): void {
+  db.prepare("DELETE FROM kv WHERE key = ?").run(key);
+}
+
 /** Cek integritas database (dipakai doctor dan saat daemon start). */
 export function integrityOk(db: DB): boolean {
   const r = db.prepare("PRAGMA quick_check").get() as Record<string, string> | undefined;

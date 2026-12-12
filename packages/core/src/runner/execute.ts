@@ -3,7 +3,7 @@ import path from "node:path";
 import { appRoot, paths, writeFileAtomic } from "../paths.js";
 import { type DB, nowIso, kvSet, audit } from "../db.js";
 import type { Config } from "../config.js";
-import { getRun, transition, runTitle, isOneShot, browseGrant, FILE_TRIAL_SOURCE, type RunRow } from "../runs/repo.js";
+import { getRun, transition, isOneShot, browseGrant, FILE_TRIAL_SOURCE, type RunRow } from "../runs/repo.js";
 import { loadPersona, personaDir } from "../persona/store.js";
 import type { PersonaSpec, JobSpec, BrowserProfileSpec } from "../persona/schema.js";
 import { computeToolPolicy, approvalInstructions, browserServerName, addonServerName, RUN_SETTINGS, RUN_SETTING_SOURCES } from "../policy.js";
@@ -15,6 +15,8 @@ import { playwrightServer, getProfile, type ProfileNet } from "../browser.js";
 import { guardPersona } from "../persona/guard.js";
 import { gitAvailable } from "../persona/git.js";
 import { notifier, clip } from "../notify.js";
+import { M, E, namaPeran } from "../pesan.js";
+import { judulRun, noticeQuotaExhausted, noticeQuotaResumed } from "../harian.js";
 import { deliverRunOutputs } from "../outputs.js";
 import { logger } from "../log.js";
 import { events, stepThrottle } from "../events.js";
@@ -95,7 +97,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   try {
     const guard = guardPersona(db, run.persona_id, { when: "start", runId: run.id });
     if (guard.error) {
-      void notifier.owner(`⚠️ Run #${run.id} tidak dijalankan. ${guard.error}`);
+      void notifier.owner(M.tidakDijalankan(labelOf(db, run), guard.error));
       return transition(db, run.id, "failed", { error: guard.error, finished_at: nowIso(), log_path: logPath });
     }
     // Tanpa riwayat git tidak ada versi tepercaya: berkas di disk tidak pernah dipakai diam-diam (invarian 4).
@@ -104,7 +106,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
         ? `Persona "${run.persona_id}" belum punya riwayat tersimpan, jadi aturannya tidak bisa dipastikan asli. Simpan ulang persona dari halaman Persona, atau jalankan: claudia persona terapkan ${run.persona_id}`
         : "Git tidak ditemukan di Mac ini, jadi aturan persona tidak bisa dipastikan asli. Pasang dengan: xcode-select --install";
       audit(db, `run:${run.id}`, "persona.guard_failed", run.persona_id, { when: "start", error });
-      void notifier.owner(`⚠️ Run #${run.id} tidak dijalankan. ${error}`);
+      void notifier.owner(M.tidakDijalankan(labelOf(db, run), error));
       return transition(db, run.id, "failed", { error, finished_at: nowIso(), log_path: logPath });
     }
     persona = loadPersona(run.persona_id);
@@ -423,6 +425,7 @@ function settle(
   switch (res.outcome) {
     case "success": {
       if (account) markAccountOk(db, account.id);
+      noticeQuotaResumed(db);
       // Izin jelajah terpakai begitu run ini selesai bekerja, juga bila ia lanjut meminta izin aksi biasa.
       if (run.browse_profiles != null) finalizeApprovedPhase(db, run);
       if (pendingForRun(db, run.id).length > 0) {
@@ -432,7 +435,7 @@ function settle(
       const done = transition(db, run.id, "succeeded", { ...base, finished_at: nowIso(), error: null });
       recordJejak(deps, done);
       if (done.source === "event" || done.chat_ref?.startsWith("hook:")) {
-        void notifier.owner(`✅ ${labelOf(db, done)} selesai. Lihat laporan misi #${done.id} di Aktivitas.`);
+        void notifier.owner(M.selesaiLihat(labelOf(db, done)));
       } else if (done.chat_ref) {
         if (done.session_id) {
           const [channel, ...rest] = done.chat_ref.split(":");
@@ -445,7 +448,7 @@ function settle(
         }
         void notifier.reply(done.chat_ref, clip(done.result_text || "Selesai."));
       } else if (done.source === "schedule" || done.source === "catchup" || done.source === "approval" || done.source === FILE_TRIAL_SOURCE) {
-        void notifier.owner(clip(`✅ ${labelOf(db, done)} selesai.\n\n${done.result_text ?? ""}`));
+        void notifier.owner(clip(M.selesai(labelOf(db, done), done.result_text ?? "")));
       }
       // C4: berkas hasil (folder hasil/) ikut dikirim ke kanal chat pemilik.
       if (done.phase !== "dry") void deliverRunOutputs(db, done, `📎 Hasil ${labelOf(db, done)}`);
@@ -467,6 +470,7 @@ function settle(
       if (!account) {
         kvSet(db, "quota.limited_at", nowIso());
         const nb = new Date(Date.now() + config.runs.rateLimitDelaySec * 1000);
+        noticeQuotaExhausted(db, nb, config.timezone);
         return transition(db, run.id, "queued", { not_before: nowIso(nb), attempt });
       }
       const until = cooldownUntil(res);
@@ -474,10 +478,11 @@ function settle(
       const next = switchTarget(deps, run, account, {});
       if (next) {
         setActiveAccount(db, next.id, "system");
-        void notifier.owner(`🔁 Kuota akun ${account.label} habis, pindah ke ${next.label}.`);
+        void notifier.owner(E.pindahAkun(account.label, next.label));
         return transition(db, run.id, "queued", { not_before: nowIso(), attempt });
       }
       const nb = config.accounts.autoSwitch && boundAccountId(db, run) === undefined ? (earliestCooldown(db, new Date()) ?? until) : until;
+      noticeQuotaExhausted(db, nb, config.timezone);
       return transition(db, run.id, "queued", { not_before: nowIso(nb), attempt });
     }
     case "auth_required": {
@@ -570,9 +575,7 @@ export function retryOrFail(
       .prepare("SELECT id FROM approvals WHERE status = 'uncertain' AND run_id IN (SELECT parent_run_id FROM runs WHERE id = ?)")
       .all(run.id) as { id: number }[];
     if (unsure.length) {
-      void notifier.owner(
-        `⚠️ Pengerjaan keputusan #${unsure.map((u) => u.id).join(", #")} terputus. Claudia TIDAK mengulangnya otomatis supaya tidak terjadi dua kali. Periksa hasilnya di sistem tujuan.`,
-      );
+      void notifier.owner(M.terputus(unsure.map((u) => u.id)));
     }
   }
   if (retryable && run.attempt <= run.max_retries) {
@@ -586,8 +589,8 @@ export function retryOrFail(
 function fail(deps: ExecuteDeps, run: RunRow, base: Partial<RunRow>, error: string, fromTemp = false): RunRow {
   const out = transition(deps.db, run.id, "failed", { ...base, finished_at: nowIso(), error });
   recordJejak(deps, out);
-  const msg = `❌ ${labelOf(deps.db, out)} gagal${fromTemp ? ` setelah ${out.attempt} percobaan` : ""}: ${error}`;
-  if (out.source === "event" || out.chat_ref?.startsWith("hook:")) void notifier.owner(`❌ ${labelOf(deps.db, out)} gagal. Lihat laporan misi #${out.id} di Aktivitas.`);
+  const msg = M.gagal(labelOf(deps.db, out), error, fromTemp ? out.attempt : undefined);
+  if (out.source === "event" || out.chat_ref?.startsWith("hook:")) void notifier.owner(M.gagalLihat(labelOf(deps.db, out)));
   else if (out.chat_ref) void notifier.reply(out.chat_ref, clip(msg));
   else void notifier.owner(clip(msg));
   return out;
@@ -607,8 +610,8 @@ function finalizeApprovedPhase(db: DB, run: RunRow): void {
   void getApproval;
 }
 
+/** Label misi untuk chat: «judul» (Peran). Tanpa nomor run dan tanpa id persona (glosarium, E5). */
 function labelOf(db: DB, r: RunRow): string {
-  if (r.phase === "approved" || r.source === "approval") return runTitle(db, r);
-  if (r.source === FILE_TRIAL_SOURCE) return `Uji pertama dengan berkas (${r.persona_id})`;
-  return r.job_id ? `Misi "${r.job_id}" (${r.persona_id})` : `Misi #${r.id} (${r.persona_id})`;
+  if (r.source === FILE_TRIAL_SOURCE) return M.label("Uji pertama dengan berkas", namaPeran(db, r.persona_id));
+  return M.label(judulRun(db, r), namaPeran(db, r.persona_id));
 }

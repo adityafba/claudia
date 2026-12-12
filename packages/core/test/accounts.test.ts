@@ -256,7 +256,7 @@ describe("E2 — pindah akun", () => {
       expect(new Date(r.not_before).getTime()).toBeLessThanOrEqual(Date.now());
       expect(getAccount(db, a.id)!.cooldown_until).toBe(new Date(4102444800_000).toISOString());
       expect(kvGet(db, ACTIVE_ACCOUNT_KEY)).toBe(b.id);
-      expect(sent.some((t) => t.includes("Kuota akun A habis, pindah ke B"))).toBe(true);
+      expect(sent.some((t) => t.includes("Energi akun A habis, Claudia pindah ke akun B"))).toBe(true);
       expect(sent.join("\n")).not.toContain("@contoh.id");
       const second = await step();
       expect(second.claimed.id).toBe(run.id);
@@ -282,7 +282,9 @@ describe("E2 — pindah akun", () => {
     expect(r.attempt).toBe(0);
     expect(r.not_before).toBe(tB.toISOString());
     expect(getAccount(db, a.id)!.cooldown_until).toBe(new Date(tA).toISOString());
-    expect(sent).toEqual([]);
+    // D2: tidak ada akun pengganti → satu kabar "energi habis" dengan perkiraan pulih
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("Energi Claudia habis");
   });
 
   it("pindah otomatis mati → tidak pindah, ditunda sampai akun aktif pulih (fallback 5 jam)", async () => {

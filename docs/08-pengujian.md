@@ -533,6 +533,38 @@ Catat hasilnya di `docs/catatan-uji.md` (tanggal, versi macOS, versi Claude Code
       stasiun" membuka Chrome di Mac mini, "Periksa" → aktif → misi berjalan lagi tanpa diklik ulang.
 - [ ] Berkas `.xlsx` hasil terbuka di Excel dan Numbers tanpa peringatan perbaikan.
 
+## Putaran harian di HP (Fase U)
+
+### Uji otomatis (claude palsu, klien kanal tiruan)
+
+- `packages/core/test/harian.test.ts`: pindai semua teks `pesan.ts` dan teks yang dirangkai (tanpa "run #", "job",
+  "approval", "persona"), waktu dalam kata per zona waktu, kartu keputusan terpotong (tanpa setuju, dengan tautan),
+  pengingat sekali dan hangus + "Siapkan lagi" dengan jam tiruan, `prepareAgain` (run baru fase normal, sekali, juga dari
+  lanjutan fase approved), kabar energi sekali per jendela + sekali pulih, "Claudia aktif lagi", ringkasan pagi.
+- `apps/daemon/test/harian-chat.test.ts`: perintah Indonesia + alias lama, kartu Telegram/WhatsApp tanpa Setujui bila
+  terpotong, tombol yang dipalsukan ditolak, kode konfirmasi (palsu, chat lain, keputusan lain, kedaluwarsa, sekali pakai,
+  Batal), jalur ketik `setuju`/`ya <kode>`, tombol pilihan hanya perintah yang diizinkan, Siapkan lagi dari chat, foto
+  (izin 0600/0700, kerjakan/simpan, batas ukuran, jenis, pengaturan, pengirim tak dikenal), API `daily`.
+- `apps/web/game/settings/harian.test.ts` + Chrome (Playwright, home sementara): `docs/bukti/u-pengaturan-harian*.png`.
+
+### Uji dengan HP sungguhan (pemilik, belum dijalankan)
+
+- [ ] Telegram: menu `/` menampilkan perintah Indonesia (`/status`, `/keputusan`, `/misi`, `/jalankan`, `/peran`, `/baru`,
+      `/bantuan`); `/jobs` dan `/run` lama masih jalan.
+- [ ] Keputusan pendek: tekan Setujui → muncul "Yakin setujui?" → Ya, setujui → misi lanjut. Menekan Batal, atau menunggu
+      > 2 menit lalu menekan Ya, tidak menyetujui.
+- [ ] Keputusan dengan pratinjau panjang (mis. 40 baris nilai): tidak ada tombol Setujui; tautan "Lihat lengkap di Claudia"
+      membuka layar keputusan lewat Tailscale (Pengaturan → Kanal chat → Alamat Claudia dari HP), atau pesan "buka di Mac".
+- [ ] WhatsApp: "setuju 12" dibalas kode; "ya <kode>" menyetujui; kode dari nomor lain ditolak.
+- [ ] Pengingat datang sekali ±3 jam sebelum hangus; saat hangus datang kabar + "Siapkan lagi"; menekannya membuat misi
+      baru yang meminta Keputusan lagi (keputusan lama tidak dikerjakan).
+- [ ] Kuota habis di instalasi satu akun: satu pesan "energi habis … sekitar pukul X", tidak berulang; satu pesan "energi pulih".
+- [ ] Matikan Mac mini > 10 menit lalu nyalakan: "Claudia aktif lagi" dengan jadwal yang terlewat (WhatsApp ikut menerima
+      bila sudah tersambung dalam 30 detik).
+- [ ] Kirim foto nota dari Telegram dan WhatsApp: pertanyaan simpan/kerjakan; kerjakan → agent membaca foto (log run
+      memuat tool Read pada `masuk/…jpg`); simpan → muncul di Arsip; berkas di Mac berizin `-rw-------`.
+- [ ] Ringkasan pagi menyala jam 07:00: datang sekali, isinya cocok dengan Aktivitas; mati bawaan pada instalasi baru.
+
 ## Fase P — perlengkapan bersama
 
 Tes `packages/core/test/prereqs.test.ts` memakai probe, spawn, dan unduhan palsu: pemeriksaan tanpa pemasangan,

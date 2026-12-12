@@ -272,9 +272,9 @@ describe("uji pertama dengan berkas (A4, C4)", () => {
     expect(runOutputs(db, done)).toEqual(expect.arrayContaining(["rekap-nilai-ringkasan.xlsx", "nilai-akhir.xlsx"]));
     // Pengantaran berjalan asinkron setelah run selesai.
     for (let i = 0; i < 100 && (sent.files.length < 2 || !sent.text.length); i++) await new Promise((res) => setTimeout(res, 20));
-    expect(sent.text.join("\n")).toMatch(/Uji pertama dengan berkas \(dosen\) selesai[\s\S]*Dimas belum punya nilai UAS/);
+    expect(sent.text.join("\n")).toMatch(/Misi «Uji pertama dengan berkas» \([^)]+\) selesai[\s\S]*Dimas belum punya nilai UAS/);
     expect(sent.files.map((f) => f.name).sort()).toEqual(["nilai-akhir.xlsx", "rekap-nilai-ringkasan.xlsx"]);
-    expect(sent.files[0]!.caption).toMatch(/Hasil Uji pertama/);
+    expect(sent.files[0]!.caption).toMatch(/Hasil «Uji pertama/);
   });
 
   it("contoh role pack + Claude palsu: alur utuh tanpa Claude asli", async () => {

@@ -1,8 +1,11 @@
 import {
-  type DB, type Config, enqueueRun, listRuns, listApprovals, decideApproval, listPersonaIds, loadPersona,
-  STATUS_LABEL, kvGet, PAUSE_KEY, nowIso, audit, describeCron, jobRunPrompt, addMemory, forgetMatching, guessMemoryKind, editCustomerDraft,
+  type DB, type Config, enqueueRun, listRuns, listApprovals, listPersonaIds, loadPersona,
+  kvGet, PAUSE_KEY, nowIso, audit, describeCron, jobRunPrompt, addMemory, forgetMatching, guessMemoryKind, editCustomerDraft,
+  BANTUAN, P, K, STATUS_CHAT, statusTeks, namaPeran, judulMisi, judulRun, energiSekarang,
 } from "@claudia/core";
 import type { Worker } from "@claudia/core";
+import { askApprove, confirmApprove, rejectFromChat, pendingList, prepareAgainFromChat } from "./keputusan.js";
+import { photoCommand } from "./foto.js";
 
 /**
  * Logika chat yang sama untuk semua kanal (Telegram, WhatsApp).
@@ -34,90 +37,102 @@ function setPersona(deps: ChatDeps, channel: string, sender: string, personaId: 
     .run(channel, sender, personaId, nowIso());
 }
 
-export const HELP = [
-  "Perintah Claudia:",
-  "/status — ringkasan hari ini",
-  "/persona — lihat persona; /persona <id> — ganti persona aktif",
-  "/jobs — daftar misi persona aktif",
-  "/run <misi> — jalankan misi sekarang",
-  "/approve <id> [catatan] — setujui; /reject <id> [catatan] — tolak",
-  "/ubah <id> <balasan baru> — ubah draf pelanggan sebelum disetujui",
-  "/stop <nomor> — hentikan misi berjalan",
-  "/baru — mulai percakapan baru (lupakan konteks obrolan)",
-  "ingat: <hal> — ingat untuk persona aktif; ingat semua: <hal> — untuk semua persona",
-  "lupakan: <hal> — hapus ingatan tentang hal itu",
-  "Pesan biasa akan dikerjakan oleh persona aktif.",
-].join("\n");
+/** Bantuan chat (satu sumber: pesan.ts). */
+export const HELP = BANTUAN;
 
-/** Proses satu pesan. Mengembalikan teks balasan segera (hasil run menyusul lewat notifier). */
+/**
+ * Balasan teks gaya WhatsApp menjadi perintah: "setuju 12", "tolak 12 alasan", "ya 483920" (kode konfirmasi),
+ * "siapkan 12", "simpan 3", "kerjakan 3". Berlaku di semua kanal supaya petunjuk di kartu sama.
+ */
+export function normalizeChatText(text: string): string {
+  const t = text.trim();
+  return t
+    .replace(/^ya\s+(\d{6})\s*$/i, "/ya $1")
+    .replace(/^ya\s+#?(\d{1,5})\s*$/i, "/setuju $1")
+    .replace(/^setuju\s+#?(\d+)/i, "/setuju $1")
+    .replace(/^(tolak|tidak)\s+#?(\d+)/i, "/tolak $2")
+    .replace(/^(siapkan|simpan|kerjakan)\s+#?(\d+)\s*$/i, "/$1 $2");
+}
+
+/** Perintah lama tetap jalan, tetapi tidak ditampilkan di bantuan. */
+const ALIASES: Record<string, string> = {
+  "/start": "/bantuan", "/help": "/bantuan",
+  "/jobs": "/misi",
+  "/run": "/jalankan",
+  "/approve": "/setuju",
+  "/reject": "/tolak", "/tidak": "/tolak",
+  "/persona": "/peran",
+  "/stop": "/hentikan",
+};
+
+/** Proses satu pesan. Mengembalikan teks balasan segera (hasil misi menyusul lewat notifier). */
 export function handleMessage(deps: ChatDeps, channel: string, sender: string, text: string): string {
   const { db } = deps;
-  const t = text.trim();
-  if (!t) return "Pesan kosong.";
+  const t = normalizeChatText(text);
+  if (!t) return P.kosong;
   const remembered = memoryCommand(deps, channel, sender, t);
   if (remembered !== null) return remembered;
   const [cmdRaw, ...rest] = t.split(/\s+/);
-  const cmd = cmdRaw!.toLowerCase().replace(/@\w+$/, "");
+  const raw = cmdRaw!.toLowerCase().replace(/@\w+$/, "");
+  const cmd = ALIASES[raw] ?? raw;
   const arg = rest.join(" ").trim();
 
   switch (cmd) {
     case "/ubah": {
       const match = arg.match(/^#?(\d+)\s+([\s\S]+)$/);
-      if (!match) return "Format: /ubah <nomor keputusan> <balasan baru>";
+      if (!match) return P.formatUbah;
       try {
         editCustomerDraft(db, Number(match[1]), match[2]!);
-        return `Draf #${match[1]} diperbarui: ${match[2]}\nPeriksa lalu balas /approve ${match[1]} atau /reject ${match[1]}.`;
+        return P.drafDiubah(match[1]!, match[2]!);
       } catch (e) {
-        return `Gagal: ${(e as Error).message}`;
+        return P.gagal((e as Error).message);
       }
     }
-    case "/start":
-    case "/help":
     case "/bantuan":
       return HELP;
     case "/status": {
-      const paused = kvGet(db, PAUSE_KEY);
-      const pend = listApprovals(db, "pending", 10);
-      const recent = listRuns(db, { limit: 5 });
-      return [
-        paused ? `⚠️ Otomasi dijeda: ${paused}` : "✅ Otomasi berjalan.",
-        `Persona aktif: ${personaForSender(deps, channel, sender) ?? "(belum ada)"}`,
-        `Keputusan menunggu: ${pend.length}${pend.length ? " — " + pend.map((a) => `#${a.id} ${a.action}`).join("; ") : ""}`,
-        "Misi terakhir:",
-        ...recent.map((r) => `#${r.id} ${r.job_id ?? r.source} — ${STATUS_LABEL[r.status]}`),
-      ].join("\n");
+      const pid = personaForSender(deps, channel, sender);
+      return statusTeks({
+        dijeda: kvGet(db, PAUSE_KEY) ?? null,
+        peran: pid ? namaPeran(db, pid) : null,
+        menunggu: listApprovals(db, "pending", 10).map((a) => ({ id: a.id, action: a.action })),
+        terakhir: listRuns(db, { limit: 5 }).map((r) => ({ judul: judulRun(db, r), status: STATUS_CHAT[r.status] ?? r.status })),
+        energi: energiSekarang(db, deps.config()),
+      });
     }
-    case "/persona": {
+    case "/peran": {
       const ids = listPersonaIds();
-      if (!arg) {
-        const cur = personaForSender(deps, channel, sender);
-        return `Persona: ${ids.map((i) => (i === cur ? `*${i}*` : i)).join(", ") || "(belum ada)"}\nGanti: /persona <id>`;
-      }
-      if (!ids.includes(arg)) return `Persona "${arg}" tidak ada. Pilihan: ${ids.join(", ")}`;
-      setPersona(deps, channel, sender, arg);
-      return `Persona aktif sekarang: ${arg}. Percakapan dimulai baru.`;
+      const cur = personaForSender(deps, channel, sender);
+      const label = (id: string) => (id === cur ? `*${namaPeran(db, id)}*` : namaPeran(db, id));
+      if (!arg) return P.peranDaftar(ids.map(label));
+      const want = arg.toLowerCase();
+      const hit = ids.find((id) => id === want || namaPeran(db, id).toLowerCase() === want);
+      if (!hit) return P.peranTidakAda(arg, ids.map((id) => namaPeran(db, id)));
+      setPersona(deps, channel, sender, hit);
+      return P.peranAktif(namaPeran(db, hit));
     }
     case "/baru": {
       db.prepare("UPDATE chats SET session_id = NULL WHERE channel = ? AND sender = ?").run(channel, sender);
-      return "Oke, percakapan baru dimulai.";
+      return P.obrolanBaru;
     }
-    case "/jobs": {
+    case "/misi": {
       const pid = personaForSender(deps, channel, sender);
-      if (!pid) return "Belum ada persona.";
-      const spec = loadPersona(pid);
-      const rows = db.prepare("SELECT id, cron, enabled FROM jobs WHERE persona_id = ?").all(pid) as { id: string; cron: string | null; enabled: number }[];
-      return (
-        `Otomasi ${spec.name}:\n` +
-        rows.map((r) => `• ${r.id} — ${r.cron ? describeCron(r.cron) : "manual"}${r.enabled ? "" : " (nonaktif)"}`).join("\n")
+      if (!pid) return P.belumAdaPeran;
+      const rows = db.prepare("SELECT id, cron, enabled FROM jobs WHERE persona_id = ? ORDER BY id").all(pid) as { id: string; cron: string | null; enabled: number }[];
+      return P.misiDaftar(
+        namaPeran(db, pid),
+        rows.map((r) => P.misiBaris(r.id, judulMisi(pid, r.id), r.cron ? describeCron(r.cron) : "dijalankan saat diminta", !!r.enabled)),
       );
     }
-    case "/run": {
+    case "/jalankan": {
       const pid = personaForSender(deps, channel, sender);
-      if (!pid) return "Belum ada persona.";
+      if (!pid) return P.belumAdaPeran;
+      if (!arg) return P.formatJalankan;
       const spec = loadPersona(pid);
-      const job = spec.jobs.find((j) => j.id === arg);
-      if (!job) return `Misi "${arg}" tidak ada. Lihat /jobs.`;
-      const r = enqueueRun(db, {
+      const want = arg.toLowerCase();
+      const job = spec.jobs.find((j) => j.id === want || j.title.trim().toLowerCase() === want);
+      if (!job) return P.misiTidakAda(arg);
+      enqueueRun(db, {
         personaId: pid,
         jobId: job.id,
         source: "chat",
@@ -126,35 +141,43 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
         chatRef: `${channel}:${sender}`,
         maxRetries: deps.config().runs.maxRetries,
       });
-      return `⏳ Misi ${job.id} diantre (#${r.id}).`;
+      return P.misiDiantre(job.title || job.id);
     }
-    case "/approve":
-    case "/setuju":
-    case "/reject":
+    case "/keputusan":
+      return pendingList(deps);
+    case "/setuju": {
+      const m = arg.match(/^#?(\d+)\s*([\s\S]*)$/);
+      if (!m) return K.formatSetuju;
+      return askApprove(deps, channel, sender, Number(m[1]), m[2]?.trim() || undefined, { typed: true }).text;
+    }
+    case "/ya": {
+      if (!/^\d{6}$/.test(arg)) return K.kodeSalah;
+      return confirmApprove(deps, channel, sender, arg);
+    }
     case "/tolak": {
-      const m = arg.match(/^#?(\d+)\s*(.*)$/s);
-      if (!m) return "Format: /approve <id> [catatan]";
-      const decision = cmd === "/approve" || cmd === "/setuju" ? "approved" : "rejected";
-      try {
-        const r = decideApproval(db, Number(m[1]), decision, `${channel}:${sender}`, m[2] || undefined);
-        return decision === "approved"
-          ? `✅ Keputusan #${m[1]} disetujui.${r.resumeRunId ? ` Dikerjakan sebagai misi #${r.resumeRunId}.` : ""}`
-          : `🚫 Keputusan #${m[1]} ditolak.`;
-      } catch (e) {
-        return `Gagal: ${(e as Error).message}`;
-      }
+      const m = arg.match(/^#?(\d+)\s*([\s\S]*)$/);
+      if (!m) return K.formatSetuju.replace("/setuju", "/tolak");
+      return rejectFromChat(deps, channel, sender, Number(m[1]), m[2]?.trim() || undefined);
     }
-    case "/stop": {
+    case "/siapkan": {
       const id = Number(arg.replace("#", ""));
-      if (!id) return "Format: /stop <nomor misi>";
-      return deps.worker.cancel(id) ? `Misi #${id} dihentikan.` : `Misi #${id} tidak bisa dihentikan.`;
+      if (!Number.isInteger(id) || id <= 0) return K.formatSiapkan;
+      return prepareAgainFromChat(deps, channel, sender, id);
+    }
+    case "/simpan":
+    case "/kerjakan":
+      return photoCommand(deps, channel, sender, cmd === "/simpan" ? "simpan" : "kerjakan", arg);
+    case "/hentikan": {
+      const id = Number(arg.replace("#", ""));
+      if (!id) return P.formatHentikan;
+      return deps.worker.cancel(id) ? P.dihentikan(id) : P.tidakBisaDihentikan(id);
     }
   }
 
-  if (cmd.startsWith("/")) return `Perintah tidak dikenal.\n\n${HELP}`;
+  if (cmd.startsWith("/")) return P.tidakDikenal(HELP);
 
   const pid = personaForSender(deps, channel, sender);
-  if (!pid) return "Belum ada persona. Buka web UI Claudia untuk interview dulu.";
+  if (!pid) return P.belumAdaPeran;
   const chat = db.prepare("SELECT session_id, updated_at FROM chats WHERE channel = ? AND sender = ?").get(channel, sender) as
     | { session_id: string | null; updated_at: string }
     | undefined;
@@ -175,7 +198,7 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
     maxRetries: 1,
   });
   audit(db, `${channel}:${sender}`, "chat.message", String(run.id));
-  return `⏳ Sedang dikerjakan (#${run.id}, persona ${pid})…`;
+  return P.sedangDikerjakan(namaPeran(db, pid));
 }
 
 const MEMORY_SLASH = /^\/(ingat|lupakan)(?:@\w+)?\s+(semua\s+)?(?:tentang\s+)?([\s\S]+)$/i;
@@ -193,7 +216,7 @@ export function memoryCommand(deps: ChatDeps, channel: string, sender: string, t
   const body = m[3]!.trim();
   const actor = `${channel}:${sender}`;
   const pid = personaForSender(deps, channel, sender);
-  if (!all && !pid) return "Belum ada persona. Pakai \"ingat semua: …\" atau buat persona dulu di web UI.";
+  if (!all && !pid) return P.ingatButuhPeran;
   try {
     if (verb === "ingat") {
       addMemory(deps.db, {
@@ -205,11 +228,11 @@ export function memoryCommand(deps: ChatDeps, channel: string, sender: string, t
         pinned: true,
         actor,
       });
-      return all ? `🧠 Diingat untuk semua persona: ${body}` : `🧠 Diingat untuk persona ${pid}: ${body}`;
+      return all ? P.ingatSemua(body) : P.ingatPeran(namaPeran(deps.db, pid!), body);
     }
     const n = forgetMatching(deps.db, body, { personaId: all ? null : pid, actor });
-    return n ? `🧹 ${n} ingatan tentang "${body}" dilupakan.` : `Tidak ada ingatan yang cocok dengan "${body}".`;
+    return n ? P.dilupakan(n, body) : P.tidakAdaIngatan(body);
   } catch (e) {
-    return `Gagal: ${(e as Error).message}`;
+    return P.gagal((e as Error).message);
   }
 }
