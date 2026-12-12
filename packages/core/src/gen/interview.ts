@@ -8,6 +8,7 @@ import { getRolePack, type RolePack } from "./rolepacks.js";
 import { runClaude, type ClaudeInvocation, type ClaudeResult } from "../runner/claude.js";
 import { mergeWithPack, writePersona, enqueueDryRuns } from "./generate.js";
 import type { PersonaSpec } from "../persona/schema.js";
+import { seedFromInterview } from "../memory.js";
 
 export interface InterviewRow {
   id: string;
@@ -243,6 +244,7 @@ ${EXTRACT_SPEC}`;
         if (opts.enableJobs) for (const j of spec.jobs) j.enabled = opts.enableJobs.includes(j.id);
         writePersona(db, spec, { message: `Persona dibuat dari interview ${id}` });
         fs.copyFileSync(path.join(interviewDir(id), "meta.json"), path.join(paths().personas, spec.id, "interview-meta.json"));
+        seedInterviewMemory(db, spec.id, summaries);
         const dryRunIds = opts.dryRun === false ? [] : enqueueDryRuns(db, spec);
         db.prepare("UPDATE interviews SET status = 'done', updated_at = ? WHERE id = ?").run(nowIso(), id);
         audit(db, "generator", "persona.generated", spec.id, { interview: id });
@@ -255,5 +257,14 @@ ${EXTRACT_SPEC}`;
   } catch (e) {
     db.prepare("UPDATE interviews SET status = 'failed', updated_at = ? WHERE id = ?").run(nowIso(), id);
     throw e;
+  }
+}
+
+/** Benih ingatan dari ringkasan babak (Fase K). Gagal di sini tidak membatalkan persona yang sudah dibuat. */
+function seedInterviewMemory(db: DB, personaId: string, summaries: Record<string, string>): void {
+  try {
+    seedFromInterview(db, personaId, summaries);
+  } catch {
+    /* ingatan bisa ditambah pemilik nanti */
   }
 }

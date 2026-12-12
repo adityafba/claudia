@@ -152,5 +152,55 @@ server.registerTool(
   },
 );
 
+server.registerTool(
+  "memory_search",
+  {
+    title: "Cari ingatan",
+    description:
+      "Cari ingatan Claudia: preferensi dan keputusan pemilik, koreksi, fakta pekerjaan, dan jejak misi sebelumnya " +
+      "(persona ini + ingatan pemilik). Pakai sebelum menebak hal yang mungkin pernah dibahas.",
+    inputSchema: { query: z.string().min(2).max(300), limit: z.number().int().min(1).max(30).optional() },
+  },
+  async ({ query, limit }) => {
+    try {
+      const r = (await call("POST", "/internal/memory/search", { runId: RUN_ID, query, limit })) as {
+        results: { id: number; scope: string; kind: string; text: string; pinned: boolean; at: string }[];
+      };
+      if (!r.results.length) return ok("Tidak ada ingatan yang cocok.");
+      return ok(
+        r.results
+          .map((m) => `#${m.id} [${m.scope === "owner" ? "pemilik" : "persona"} · ${m.kind}${m.pinned ? " · disematkan" : ""}] ${m.text}`)
+          .join("\n"),
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+server.registerTool(
+  "memory_add",
+  {
+    title: "Simpan ingatan",
+    description:
+      "Simpan SATU hal singkat yang akan berguna lagi: preferensi/koreksi pemilik, keputusan, atau fakta pekerjaan. " +
+      "Cakupan 'persona' (bawaan) langsung aktif untuk persona ini. Cakupan 'pemilik' berlaku untuk semua persona dan " +
+      "menjadi usulan sampai pemilik menyetujuinya. DILARANG menyimpan password, PIN, OTP, token, atau data pribadi pihak ketiga.",
+    inputSchema: {
+      text: z.string().min(3).max(1000),
+      kind: z.enum(["fakta", "preferensi", "keputusan"]).optional(),
+      scope: z.enum(["persona", "pemilik"]).optional(),
+    },
+  },
+  async ({ text, kind, scope }) => {
+    try {
+      const r = (await call("POST", "/internal/memory/add", { runId: RUN_ID, text, kind, scope })) as { id: number; status: string };
+      return ok(r.status === "usulan" ? `Ingatan #${r.id} dicatat sebagai usulan; pemilik akan memutuskan.` : `Ingatan #${r.id} tersimpan.`);
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
 const transport = new StdioServerTransport();
 await server.connect(transport);

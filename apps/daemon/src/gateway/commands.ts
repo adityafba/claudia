@@ -1,6 +1,6 @@
 import {
   type DB, type Config, enqueueRun, listRuns, listApprovals, decideApproval, listPersonaIds, loadPersona,
-  STATUS_LABEL, kvGet, PAUSE_KEY, nowIso, audit, describeCron,
+  STATUS_LABEL, kvGet, PAUSE_KEY, nowIso, audit, describeCron, addMemory, forgetMatching, guessMemoryKind,
 } from "@claudia/core";
 import type { Worker } from "@claudia/core";
 
@@ -43,6 +43,8 @@ export const HELP = [
   "/approve <id> [catatan] — setujui; /reject <id> [catatan] — tolak",
   "/stop <run> — hentikan run",
   "/baru — mulai percakapan baru (lupakan konteks obrolan)",
+  "ingat: <hal> — ingat untuk persona aktif; ingat semua: <hal> — untuk semua persona",
+  "lupakan: <hal> — hapus ingatan tentang hal itu",
   "Pesan biasa akan dikerjakan oleh persona aktif.",
 ].join("\n");
 
@@ -51,6 +53,8 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
   const { db } = deps;
   const t = text.trim();
   if (!t) return "Pesan kosong.";
+  const remembered = memoryCommand(deps, channel, sender, t);
+  if (remembered !== null) return remembered;
   const [cmdRaw, ...rest] = t.split(/\s+/);
   const cmd = cmdRaw!.toLowerCase().replace(/@\w+$/, "");
   const arg = rest.join(" ").trim();
@@ -140,19 +144,61 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
 
   const pid = personaForSender(deps, channel, sender);
   if (!pid) return "Belum ada persona. Buka web UI Claudia untuk interview dulu.";
-  const chat = db.prepare("SELECT session_id FROM chats WHERE channel = ? AND sender = ?").get(channel, sender) as
-    | { session_id: string | null }
+  const chat = db.prepare("SELECT session_id, updated_at FROM chats WHERE channel = ? AND sender = ?").get(channel, sender) as
+    | { session_id: string | null; updated_at: string }
     | undefined;
   if (!chat) setPersona(deps, channel, sender, pid);
+  // Lanjutkan sesi Claude yang sama hanya bila obrolan masih hangat; lewat dari itu mulai baru + ringkasan ingatan (ADR-13).
+  let resume = chat?.session_id ?? null;
+  if (resume && Date.now() - Date.parse(chat!.updated_at) > deps.config().memory.chatResumeHours * 3_600_000) {
+    resume = null;
+    db.prepare("UPDATE chats SET session_id = NULL WHERE channel = ? AND sender = ?").run(channel, sender);
+  }
   const run = enqueueRun(db, {
     personaId: pid,
     source: "chat",
     prompt: t,
     priority: 80,
     chatRef: `${channel}:${sender}`,
-    resumeSessionId: chat?.session_id ?? null,
+    resumeSessionId: resume,
     maxRetries: 1,
   });
   audit(db, `${channel}:${sender}`, "chat.message", String(run.id));
   return `⏳ Sedang dikerjakan (#${run.id}, persona ${pid})…`;
+}
+
+const MEMORY_SLASH = /^\/(ingat|lupakan)(?:@\w+)?\s+(semua\s+)?(?:tentang\s+)?([\s\S]+)$/i;
+const MEMORY_TEXT = /^(ingat|lupakan)(\s+semua)?(?:\s+tentang)?\s*:\s*([\s\S]+)$/i;
+
+/**
+ * "ingat: …" / "ingat semua: …" / "lupakan: …" (juga /ingat, /lupakan). Teks biasa wajib memakai titik dua supaya
+ * kalimat seperti "ingat besok ada rapat?" tetap dikerjakan persona. null = bukan perintah ingatan.
+ */
+export function memoryCommand(deps: ChatDeps, channel: string, sender: string, text: string): string | null {
+  const m = text.match(MEMORY_SLASH) ?? text.match(MEMORY_TEXT);
+  if (!m) return null;
+  const verb = m[1]!.toLowerCase();
+  const all = !!m[2];
+  const body = m[3]!.trim();
+  const actor = `${channel}:${sender}`;
+  const pid = personaForSender(deps, channel, sender);
+  if (!all && !pid) return "Belum ada persona. Pakai \"ingat semua: …\" atau buat persona dulu di web UI.";
+  try {
+    if (verb === "ingat") {
+      addMemory(deps.db, {
+        scope: all ? "owner" : "persona",
+        personaId: all ? null : pid,
+        kind: guessMemoryKind(body),
+        text: body,
+        source: "pemilik",
+        pinned: true,
+        actor,
+      });
+      return all ? `🧠 Diingat untuk semua persona: ${body}` : `🧠 Diingat untuk persona ${pid}: ${body}`;
+    }
+    const n = forgetMatching(deps.db, body, { personaId: all ? null : pid, actor });
+    return n ? `🧹 ${n} ingatan tentang "${body}" dilupakan.` : `Tidak ada ingatan yang cocok dengan "${body}".`;
+  } catch (e) {
+    return `Gagal: ${(e as Error).message}`;
+  }
 }

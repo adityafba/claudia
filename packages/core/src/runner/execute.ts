@@ -14,6 +14,8 @@ import { notifier, clip } from "../notify.js";
 import { logger } from "../log.js";
 import { events, stepThrottle } from "../events.js";
 import { stepsFromStreamEvent } from "./steps.js";
+import { buildMemoryDigest, memoriesSince, recordRunJejak } from "../memory.js";
+import { linkSystemPlugins } from "../plugins.js";
 import {
   getAccount, pickAccount, boundAccountId, setAccountCooldown, markAccountSignedOut, markAccountOk, setActiveAccount,
   earliestCooldown, DEFAULT_COOLDOWN_MS, type ClaudeAccount,
@@ -103,6 +105,14 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
       return transition(db, run.id, "failed", { error: "Akun Claude untuk run ini sudah dihapus.", finished_at: nowIso(), log_path: logPath });
     }
     configDir = acc.home;
+    // Plugin (claude-mem, superpowers, caveman) dipasang di ~/.claude; akun terkelola memakainya lewat symlink.
+    if (Object.values(persona.plugins).some((v) => v !== "off")) {
+      try {
+        linkSystemPlugins(configDir);
+      } catch (e) {
+        log.warn({ err: (e as Error).message }, "plugin akun tidak bisa ditautkan");
+      }
+    }
   }
 
   const addonIds = enabledAddonsFor(db, persona.id).filter((a) => persona.addons.includes(a));
@@ -110,6 +120,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   const approvalMode = job?.approval_mode ?? "policy";
   const policy = computeToolPolicy({ persona, phase: run.phase, approvalMode, addonIds });
   const mcpPath = buildRunMcpConfig(deps, run, profileIds, addonIds);
+  const memory = memoryContext(deps, run);
 
   const system = [
     approvalInstructions(persona, run.phase),
@@ -117,6 +128,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
       ? "Job ini WAJIB approval sebelum aksi keluar apa pun, termasuk pesan ke orang lain."
       : "",
     `Run Claudia #${run.id}. Waktu sekarang: ${new Date().toLocaleString("id-ID", { timeZone: config.timezone })} (${config.timezone}).`,
+    memory.system,
   ]
     .filter(Boolean)
     .join("\n");
@@ -127,7 +139,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   const res = await impl({
     bin: config.claudeBin,
     cwd: personaDir(persona.id),
-    prompt: run.prompt,
+    prompt: memory.promptPrefix + run.prompt,
     allowedTools: policy.allowed,
     disallowedTools: policy.disallowed,
     appendSystemPrompt: system,
@@ -164,6 +176,43 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   return settle(deps, getRun(db, run.id)!, res, base);
 }
 
+/**
+ * Ingatan untuk run ini (ADR-13). Sesi baru: ringkasan di prompt sistem. Sesi lanjutan (--resume): Claude Code memakai
+ * rekaman prompt sistem lama, jadi hanya ingatan baru sejak run chat sebelumnya yang disisipkan di awal pesan.
+ * Fase approved tidak diberi apa-apa: prompt keputusan approval sudah lengkap. Gagal membaca ingatan tidak menggagalkan run.
+ */
+function memoryContext(deps: ExecuteDeps, run: RunRow): { system: string; promptPrefix: string } {
+  const none = { system: "", promptPrefix: "" };
+  try {
+    if (run.phase === "approved") return none;
+    if (run.resume_session_id) {
+      if (run.source !== "chat" || !run.chat_ref) return none;
+      const prev = deps.db
+        .prepare("SELECT created_at FROM runs WHERE chat_ref = ? AND id < ? ORDER BY id DESC LIMIT 1")
+        .get(run.chat_ref, run.id) as { created_at: string } | undefined;
+      return { system: "", promptPrefix: prev ? memoriesSince(deps.db, run.persona_id, prev.created_at) : "" };
+    }
+    const system = buildMemoryDigest(deps.db, run.persona_id, {
+      jobId: run.job_id,
+      chat: run.source === "chat",
+      budgetChars: deps.config.memory.digestChars,
+    });
+    return { system, promptPrefix: "" };
+  } catch (e) {
+    logger().warn({ run: run.id, err: (e as Error).message }, "ingatan tidak terbaca");
+    return none;
+  }
+}
+
+/** Jejak misi setelah run selesai. Tidak pernah menggagalkan run. */
+function recordJejak(deps: ExecuteDeps, run: RunRow): void {
+  try {
+    recordRunJejak(deps.db, run, { keep: deps.config.memory.jejakKeep });
+  } catch (e) {
+    logger().warn({ run: run.id, err: (e as Error).message }, "jejak misi tidak tersimpan");
+  }
+}
+
 function settle(
   deps: ExecuteDeps,
   run: RunRow,
@@ -183,6 +232,7 @@ function settle(
       }
       if (run.phase === "approved") finalizeApprovedPhase(db, run);
       const done = transition(db, run.id, "succeeded", { ...base, finished_at: nowIso(), error: null });
+      recordJejak(deps, done);
       if (done.source === "event" || done.chat_ref?.startsWith("hook:")) {
         void notifier.owner(`✅ ${labelOf(db, done)} selesai. Lihat laporan run #${done.id} di Aktivitas.`);
       } else if (done.chat_ref) {
@@ -334,6 +384,7 @@ export function retryOrFail(
 
 function fail(deps: ExecuteDeps, run: RunRow, base: Partial<RunRow>, error: string, fromTemp = false): RunRow {
   const out = transition(deps.db, run.id, "failed", { ...base, finished_at: nowIso(), error });
+  recordJejak(deps, out);
   const msg = `❌ ${labelOf(deps.db, out)} gagal${fromTemp ? ` setelah ${out.attempt} percobaan` : ""}: ${error}`;
   if (out.source === "event" || out.chat_ref?.startsWith("hook:")) void notifier.owner(`❌ ${labelOf(deps.db, out)} gagal. Lihat laporan run #${out.id} di Aktivitas.`);
   else if (out.chat_ref) void notifier.reply(out.chat_ref, clip(msg));

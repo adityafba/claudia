@@ -8,7 +8,8 @@ import { openDb, integrityOk, kvGet, type DB } from "./db.js";
 import { listPersonaIds, loadPersona } from "./persona/store.js";
 import { listAddonManifests } from "./addons.js";
 import { listProfiles } from "./browser.js";
-import { PLUGINS } from "./plugins.js";
+import { PLUGINS, accountPluginState, linkSystemPlugins, systemClaudeDir } from "./plugins.js";
+import { memoryStats, renderMemoryFiles } from "./memory.js";
 import { readManifest, manifestPath } from "./install-manifest.js";
 import { secrets, secretKeys } from "./secrets.js";
 import { PAUSE_KEY } from "./runner/execute.js";
@@ -145,6 +146,17 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
   }
 
   if (db) for (const a of listAccounts(db)) add(accountCheck(a));
+  if (db) for (const a of listAccounts(db)) add(accountPluginCheck(a));
+  if (!opts.quick) {
+    const usesMem = listPersonaIds().some((id) => {
+      try {
+        return loadPersona(id).plugins["claude-mem"] !== "off";
+      } catch {
+        return false;
+      }
+    });
+    if (usesMem) add(claudeMemWorkerCheck());
+  }
 
   // 4. Browser & remote
   const chrome = fs.existsSync("/Applications/Google Chrome.app") || !!process.env.CLAUDIA_CHROME;
@@ -194,6 +206,15 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
       detail: `${ftsCount} dokumen terindeks`,
       autofix: () => `${reindexAll(db!, ids)} dokumen diindeks ulang`,
     });
+    const mem = memoryStats(db);
+    add({
+      id: "memory",
+      title: "Ingatan",
+      status: mem.chars > 5_000_000 ? "warn" : "ok",
+      detail: `${mem.total} ingatan (${mem.pinned} disematkan, ${mem.jejak} jejak misi${mem.usulan ? `, ${mem.usulan} usulan menunggu` : ""})`,
+      fix: mem.chars > 5_000_000 ? "Ingatan besar sekali; lupakan jejak lama di Ruang mesin → Ingatan." : undefined,
+      autofix: () => (renderMemoryFiles(db!), "file ingatan.md ditulis ulang"),
+    });
   }
   const manifests = listAddonManifests();
   add({ id: "addons", title: "Katalog add-on", status: manifests.length ? "ok" : "warn", detail: `${manifests.length} add-on tersedia` });
@@ -229,6 +250,47 @@ export function accountCheck(a: ClaudeAccount): Check {
     a.cooldown_until && new Date(a.cooldown_until) > new Date() ? `kuota habis sampai ${a.cooldown_until}` : "",
   ].filter(Boolean);
   return { ...base, status: notes.length ? "warn" : "ok", detail: notes.join(", ") || "siap", fix: a.paused ? `claudia akun lanjut ${a.label}` : undefined };
+}
+
+/** Plugin Claude Code di akun terkelola: tanpa tautan, claude-mem/superpowers/caveman tidak aktif saat run memakai akun ini. */
+export function accountPluginCheck(a: ClaudeAccount): Check {
+  const base = { id: `plugin-akun-${a.id}`, title: `Plugin di akun Claude ${a.label}` };
+  if (!fs.existsSync(a.home)) return { ...base, status: "skip", detail: "folder akun tidak ada" };
+  const state = accountPluginState(a.home);
+  if (state !== "none") return { ...base, status: "ok", detail: state === "linked" ? "memakai plugin ~/.claude" : "folder plugin sendiri" };
+  const hasSystem = fs.existsSync(path.join(systemClaudeDir(), "plugins"));
+  return {
+    ...base,
+    status: "warn",
+    detail: hasSystem ? "plugin belum ditautkan (claude-mem tidak aktif untuk akun ini)" : "plugin belum terpasang di ~/.claude",
+    fix: hasSystem ? "claudia doctor --fix (atau otomatis saat run pertama akun ini)" : "Jalankan ulang install.sh untuk memasang plugin.",
+    autofix: hasSystem ? () => `plugin ${linkSystemPlugins(a.home)}` : undefined,
+  };
+}
+
+/** Folder data claude-mem (bawaan ~/.claude-mem; bisa dialihkan dengan CLAUDE_MEM_DATA_DIR). Hanya membaca port & host. */
+export function claudeMemWorkerCheck(): Check {
+  const base = { id: "claude-mem-worker", title: "Worker claude-mem" };
+  const dir = process.env.CLAUDE_MEM_DATA_DIR || path.join(os.homedir(), ".claude-mem");
+  let settings: Record<string, unknown> = {};
+  try {
+    settings = JSON.parse(fs.readFileSync(path.join(dir, "settings.json"), "utf8")) as Record<string, unknown>;
+  } catch {
+    return { ...base, status: "skip", detail: "claude-mem belum pernah berjalan di Mac ini" };
+  }
+  const host = typeof settings.CLAUDE_MEM_WORKER_HOST === "string" ? settings.CLAUDE_MEM_WORKER_HOST : "127.0.0.1";
+  const port = Number(settings.CLAUDE_MEM_WORKER_PORT);
+  if (!Number.isInteger(port) || port < 1 || port > 65535 || !/^[\w.:-]+$/.test(host)) {
+    return { ...base, status: "skip", detail: "port worker tidak terbaca" };
+  }
+  const r = sh("curl", ["-s", "-m", "3", `http://${host}:${port}/api/health`], 5_000);
+  const ok = r.ok && /"status"\s*:\s*"ok"/.test(r.out);
+  return {
+    ...base,
+    status: ok ? "ok" : "warn",
+    detail: ok ? `menjawab di ${host}:${port}` : `tidak menjawab di ${host}:${port}`,
+    fix: ok ? undefined : "Biasanya dinyalakan otomatis oleh hook claude-mem saat sesi Claude dimulai. Bila tetap mati: npx claude-mem restart",
+  };
 }
 
 function diskFreeGb(dir: string): number | null {

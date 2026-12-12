@@ -214,6 +214,31 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX hook_deliveries_recent ON hook_deliveries(persona_id, job_id, received_at);
     `,
   },
+  {
+    version: 4,
+    // Ingatan (Fase K, ADR-13). Teks yang dilupakan dikosongkan; barisnya tinggal sebagai jejak audit tanpa isi.
+    sql: `
+      CREATE TABLE memories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        scope TEXT NOT NULL CHECK (scope IN ('owner','persona')),
+        persona_id TEXT,
+        kind TEXT NOT NULL CHECK (kind IN ('fakta','preferensi','keputusan','jejak')),
+        text TEXT NOT NULL,
+        source TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'aktif' CHECK (status IN ('aktif','usulan')),
+        pinned INTEGER NOT NULL DEFAULT 0,
+        job_id TEXT,
+        run_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        forgotten_at TEXT,
+        CHECK ((scope = 'owner') = (persona_id IS NULL))
+      );
+      CREATE INDEX memories_persona ON memories(persona_id, kind, created_at);
+      CREATE INDEX memories_job ON memories(persona_id, job_id, created_at);
+      CREATE VIRTUAL TABLE memories_fts USING fts5(text);
+    `,
+  },
 ];
 
 export function openDb(file = paths().db): DB {

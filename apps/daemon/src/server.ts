@@ -15,7 +15,7 @@ import {
   listProfiles, openLoginWindow, checkSession,
   listAddonManifests, getAddonRow, configureAddon, testAddon, disableAddon, addonLoginCommand,
   runDoctor, summarize, backup, notifier, activeChannels, secrets, secretKeys, describeCron, resyncPersonas,
-  PAUSE_KEY, logger, paths, stepsFromLog,
+  PAUSE_KEY, logger, paths, stepsFromLog, addMemory, searchMemories,
 } from "@claudia/core";
 import type { Ctx } from "./context.js";
 import { registerSse, type SseOptions } from "./routes/sse.js";
@@ -25,6 +25,7 @@ import { registerHookRoutes } from "./routes/hooks.js";
 import { registerImportRoutes } from "./routes/import.js";
 import { registerUpdateRoutes } from "./routes/update.js";
 import { registerSessionRoutes } from "./routes/sessions.js";
+import { registerMemoryRoutes } from "./routes/memory.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -114,6 +115,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   registerImportRoutes(app, ctx);
   registerUpdateRoutes(app, ctx);
   registerSessionRoutes(app, ctx);
+  registerMemoryRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 
@@ -618,6 +620,45 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   app.post("/internal/knowledge/search", async (req) => {
     const b = parse(z.object({ persona: z.string(), query: z.string(), limit: z.number().int().optional() }), req.body);
     return { results: searchKnowledge(db, b.persona, b.query, b.limit ?? 8) };
+  });
+
+  // Ingatan untuk agent: persona selalu diambil dari run yang sedang berjalan, bukan dari masukan agent.
+  app.post("/internal/memory/search", async (req) => {
+    const b = parse(z.object({ runId: z.number().int(), query: z.string().min(2).max(300), limit: z.number().int().min(1).max(30).optional() }), req.body);
+    const run = runningRun(b.runId);
+    return {
+      results: searchMemories(db, run.persona_id, b.query, b.limit ?? 8).map((m) => ({
+        id: m.id, scope: m.scope, kind: m.kind, text: m.text, pinned: m.pinned === 1, at: m.updated_at,
+      })),
+    };
+  });
+
+  app.post("/internal/memory/add", async (req) => {
+    const b = parse(
+      z.object({
+        runId: z.number().int(),
+        text: z.string().max(2000),
+        kind: z.enum(["fakta", "preferensi", "keputusan"]).default("fakta"),
+        scope: z.enum(["persona", "pemilik"]).default("persona"),
+      }),
+      req.body,
+    );
+    const run = runningRun(b.runId);
+    if (run.phase === "dry") throw new HttpError(403, "Dry-run tidak boleh menulis ingatan.");
+    // Ingatan pemilik berlaku untuk SEMUA persona: dari agent hanya menjadi usulan sampai pemilik menyetujuinya.
+    const owner = b.scope === "pemilik";
+    const m = addMemory(db, {
+      scope: owner ? "owner" : "persona",
+      personaId: owner ? null : run.persona_id,
+      kind: b.kind,
+      text: b.text,
+      source: "agent",
+      status: owner ? "usulan" : "aktif",
+      jobId: run.job_id,
+      runId: run.id,
+      actor: `run:${run.id}`,
+    });
+    return { id: m.id, status: m.status };
   });
 
   return app;

@@ -34,7 +34,7 @@ export const BASE_ALLOWED = [
 ];
 
 /** Tool yang dimatikan saat dry-run (baca saja). */
-export const DRY_DENY = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"];
+export const DRY_DENY = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "mcp__claudia__memory_add"];
 
 export function browserServerName(profileId: string): string {
   return `playwright-${profileId}`;
