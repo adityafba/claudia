@@ -56,6 +56,14 @@ describe("perlengkapan bersama", () => {
     expect(fs.existsSync(m.manifestFile)).toBe(false);
     fs.rmSync(m.home, { recursive: true, force: true });
   });
+  it("CLI AI pilihan diperiksa tanpa menjalankan atau membuka akunnya", () => {
+    const m = machine();
+    m.files.add("/fake/bin/codex"); m.files.add("/fake/bin/gemini");
+    const status = checkPrereqs({ ...m.context(), env: { PATH: "/fake/bin" } });
+    expect(status.filter((item) => ["codex", "gemini"].includes(item.id)).every((item) => item.ready)).toBe(true);
+    expect(m.probe.mock.calls.some(([cmd]) => ["codex", "gemini"].includes(cmd[0]))).toBe(false);
+    fs.rmSync(m.home, { recursive: true, force: true });
+  });
   it("memasang berurutan, hanya mencatat tambahan baru, aman diulang", async () => {
     const m = machine();
     m.formulae.add("milik-pemilik");

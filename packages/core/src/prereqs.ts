@@ -46,6 +46,9 @@ export function prereqContext(overrides: Partial<PrereqContext> = {}): PrereqCon
 /** Presence/version checks only: never npx --help here (it can download packages). */
 export function prerequisiteList(ctx: PrereqContext): Prereq[] {
   const binary = (bin: string, args = ["--version"]) => (c: PrereqContext) => c.probe([bin, ...args]).ok;
+  // Optional AI CLIs can initialize accounts or take a long time even for --version.
+  // Presence is sufficient here; the owner explicitly tests login in Tim bantuan AI.
+  const present = (bin: string) => (c: PrereqContext) => (c.env.PATH ?? "").split(path.delimiter).filter(Boolean).some((dir) => c.exists(path.join(dir, bin)));
   const brew = (id: string, name: string, purpose: string, formula: string, bin: string, required = true, args = ["--version"]): Prereq => ({
     id, name, purpose, required, depends: ["homebrew"], commands: [["brew", "install", formula]], manifestKind: "brew_formula", manifestValue: formula, check: (c) => binary(bin, args)(c),
   });
@@ -77,8 +80,8 @@ export function prerequisiteList(ctx: PrereqContext): Prereq[] {
     { id: "playwright", name: "Alat browser", purpose: "mengerjakan langkah di situs dengan Chrome", required: true, depends: ["npx"],
       commands: [["npx", "-y", `@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}`, "--help"]], manifestKind: "new_cache", manifestValue: path.join(ctx.dataHome, "cache/npm"),
       check: (c) => { const root = path.join(c.dataHome, "cache/npm/_npx"); try { return fs.readdirSync(root).some((d) => { try { return JSON.parse(fs.readFileSync(path.join(root, d, "node_modules/@playwright/mcp/package.json"), "utf8")).version === PLAYWRIGHT_MCP_VERSION; } catch { return false; } }); } catch { return false; } } },
-    { ...brew("codex", "Codex", "meminta pendapat kedua dari Tim bantuan AI", "codex", "codex", false), commands: [["brew", "install", "--cask", "codex"]], manifestKind: "brew_cask", global: true },
-    brew("gemini", "Gemini", "meminta pendapat kedua dari Tim bantuan AI", "gemini-cli", "gemini", false),
+    { ...brew("codex", "Codex", "meminta pendapat kedua dari Tim bantuan AI", "codex", "codex", false), commands: [["brew", "install", "--cask", "codex"]], manifestKind: "brew_cask", global: true, check: present("codex") },
+    { ...brew("gemini", "Gemini", "meminta pendapat kedua dari Tim bantuan AI", "gemini-cli", "gemini", false), check: present("gemini") },
   ];
 }
 export function checkPrereqs(ctx = prereqContext()): PrereqStatus[] {
