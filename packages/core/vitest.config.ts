@@ -7,5 +7,7 @@ export default defineConfig({
     pool: "forks",
     poolOptions: { forks: { singleFork: false } },
     testTimeout: 30_000,
+    // Persiapan tes menulis persona lewat git; di mesin yang sibuk bisa lebih dari 10 detik bawaan.
+    hookTimeout: 60_000,
   },
 });
