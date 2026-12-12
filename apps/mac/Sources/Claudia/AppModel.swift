@@ -10,6 +10,8 @@ final class AppModel: ObservableObject {
     @Published var activeIDs: Set<Int> = []
     @Published var errorMessage: String?
     @Published var changingAutomation = false
+    @Published var changingServices = false
+    @Published var serviceStatus = "Layanan aplikasi belum diaktifkan."
     private var streamTask: Task<Void, Never>?
     private var mainWindow: MainWindow?
     private var setupWindow: SetupAssistant?
@@ -22,6 +24,7 @@ final class AppModel: ObservableObject {
         guard streamTask == nil else { return }
         Notifications.shared.model = self
         Notifications.shared.configure()
+        serviceStatus = BackgroundServices.status
         streamTask = Task { await listen() }
         if !UserDefaults.standard.bool(forKey: "setupAssistantShown") {
             UserDefaults.standard.set(true, forKey: "setupAssistantShown")
@@ -140,5 +143,22 @@ final class AppModel: ObservableObject {
         UserDefaults.standard.set(true, forKey: "setupAssistantCompleted")
         setupWindow?.close()
         if openPersona { openMain("/persona-baru") }
+    }
+
+    func registerServices() {
+        guard !changingServices else { return }
+        changingServices = true
+        Task {
+            defer { changingServices = false; serviceStatus = BackgroundServices.status }
+            do { try await BackgroundServices.register(); errorMessage = nil }
+            catch { errorMessage = (error as? LocalizedError)?.errorDescription ?? "Layanan belum berhasil diaktifkan." }
+        }
+    }
+
+    func unregisterServices() {
+        Task {
+            do { try await BackgroundServices.unregister(); serviceStatus = BackgroundServices.status }
+            catch { errorMessage = "Layanan belum berhasil dinonaktifkan. Periksa Item Masuk di Pengaturan Sistem." }
+        }
     }
 }

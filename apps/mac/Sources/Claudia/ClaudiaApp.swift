@@ -19,6 +19,11 @@ struct ClaudiaApp: App {
             Button("Pemeriksaan sistem") { model.openMain("/mesin/setup") }
             Button("Panduan awal") { model.openSetup() }
             Toggle("Beri tahu saat misi selesai", isOn: $notifyMissionFinished)
+            Menu("Layanan latar belakang") {
+                Button("Aktifkan layanan aplikasi") { model.registerServices() }.disabled(model.changingServices)
+                Button("Nonaktifkan layanan aplikasi") { model.unregisterServices() }
+                Button("Buka Item Masuk") { BackgroundServices.openSettings() }
+            }
             Divider()
             Button("Keluar") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
         } label: {

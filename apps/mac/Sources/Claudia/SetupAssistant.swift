@@ -150,9 +150,13 @@ private struct SetupView: View {
         case 3:
             Text("Claudia bekerja lewat dua layanan lokal: mesin otomasi dan ruang kerja. Keduanya hanya menerima sambungan dari Mac ini.")
             status("Mesin Claudia", ready: checks.health)
-            Text("Jika layanan belum tersedia, jalankan pemasangan Claudia dari Terminal. Bundle dengan runtime dapat mendaftarkan layanan dari layar ini.").foregroundStyle(.secondary)
-            command("claudia init\nclaudia service install")
-            action("Periksa ulang", symbol: "arrow.clockwise") { Task { try? await app.refresh() } }
+            Text(app.serviceStatus).foregroundStyle(.secondary)
+            HStack {
+                action(app.changingServices ? "Menyiapkan…" : "Aktifkan layanan Claudia", symbol: "power") { app.registerServices() }
+                    .disabled(app.changingServices)
+                action("Buka Item Masuk", symbol: "gearshape") { BackgroundServices.openSettings() }
+            }
+            Text("Bundle tanpa runtime memakai layanan yang sudah dipasang dari Terminal. Pemeriksaan mesin diperbarui otomatis.").foregroundStyle(.secondary)
         case 4:
             Text("Claude Code memakai akun Claude milikmu. Login dilakukan sendiri di Terminal dan browser.")
             status("Claude Code ditemukan", ready: checks.claudeInstalled)
