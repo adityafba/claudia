@@ -9,7 +9,7 @@ import type {
   GalaxyJob,
   RunPhase,
   StationSession,
-} from "./types.js";
+} from "./types";
 
 const TWO_PI = Math.PI * 2;
 

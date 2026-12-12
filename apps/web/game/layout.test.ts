@@ -18,8 +18,8 @@ import {
   satelliteAngle,
   satelliteOrbitRadius,
   stationPosition,
-} from "./layout.js";
-import type { Galaxy, GalaxyJob, GalaxyPersona } from "./types.js";
+} from "./layout";
+import type { Galaxy, GalaxyJob, GalaxyPersona } from "./types";
 
 const DEG = Math.PI / 180;
 
