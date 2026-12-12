@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useApi, api } from "@/lib/client";
 import { PageHeader, ErrorNote, ActionButton, Badge } from "@/components/ui";
 import UpdateCard from "./UpdateCard";
+import Link from "next/link";
 
 interface Settings {
   owner: { name: string; defaultPersona?: string };
@@ -133,6 +134,7 @@ export default function Pengaturan() {
   return (
     <div className="stack">
       <PageHeader title="Pengaturan" />
+      <p><Link href="/mesin/orca">Orca — diagnosis mesin bantuan dan proposal bot</Link></p>
       {msg && <div className="notice ok">{msg}</div>}
       <ErrorNote error={err} />
 

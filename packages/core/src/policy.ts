@@ -1,5 +1,6 @@
 import type { PersonaSpec } from "./persona/schema.js";
 import { COMPUTER_USE_TOOLS } from "./computer-use.js";
+import { ORCA_WRITE_TOOLS } from "./orca/connectors.js";
 
 export type RunPhase = "normal" | "approved" | "dry";
 
@@ -89,6 +90,13 @@ export function computeToolPolicy(input: PolicyInput): ToolPolicy {
 
   if (phase === "dry") for (const d of DRY_DENY) disallowed.add(d);
 
+  // Sambungan mesin bantuan WAJIB approval, bahkan job yang memilih approval:none.
+  for (const tool of ORCA_WRITE_TOOLS) {
+    const name = `mcp__addon-orca-konektor__${tool}`;
+    if (phase !== "approved") disallowed.add(name);
+  }
+  if (phase === "dry") disallowed.add("mcp__claudia__orca_delegate");
+
   // deny selalu menang
   for (const d of disallowed) allowed.delete(d);
   return { allowed: [...allowed], disallowed: [...disallowed] };
@@ -106,6 +114,7 @@ export function approvalInstructions(persona: PersonaSpec, phase: RunPhase): str
     "- Setelah request_approval berhasil, BERHENTI dan tulis ringkasan singkat. Sesi akan dilanjutkan otomatis setelah pemilik memutuskan.",
     "- Jangan pernah mencoba melewati CAPTCHA, OTP, atau halaman login. Jika muncul, laporkan lewat mcp__claudia__notify_owner dan berhenti.",
     "- Jangan mengirim data pribadi pihak ketiga ke siapa pun selain pemilik.",
+    "- Tool mcp__addon-orca-konektor__slack_post menangani mark_executing/mark_executed sendiri. Jangan menandainya manual. Pratinjau approval harus JSON {tool: 'slack_post', ref, text} dengan tujuan dan isi persis.",
   ];
   if (persona.policy.private_data.length) {
     lines.push(`- Data pribadi yang dilindungi: ${persona.policy.private_data.join(", ")}.`);
@@ -113,7 +122,7 @@ export function approvalInstructions(persona: PersonaSpec, phase: RunPhase): str
   if (phase === "approved") {
     lines.push(
       "- Fase ini SETELAH approval. Kerjakan HANYA aksi yang disetujui, tepat satu kali.",
-      "- Sebelum mengeksekusi, panggil mcp__claudia__mark_executing dengan id approval; setelah selesai panggil mcp__claudia__mark_executed.",
+      "- Untuk aksi selain mcp__addon-orca-konektor__slack_post, sebelum mengeksekusi panggil mcp__claudia__mark_executing dengan id approval; setelah selesai panggil mcp__claudia__mark_executed. Slack post menandainya sendiri.",
     );
   }
   if (phase === "dry") {

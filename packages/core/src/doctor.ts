@@ -16,6 +16,7 @@ import { reindexAll } from "./knowledge.js";
 import { listAccounts, readOauthIdentity, type ClaudeAccount } from "./accounts.js";
 import { remoteStatus } from "./remote.js";
 import { speechModelStatus } from "./speech.js";
+import { detectOrca } from "./orca/cli.js";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skip";
 
@@ -112,6 +113,10 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
   }
 
   // 3. Claude Code
+  const orcaAvailable = detectOrca();
+  add({ id: "orca", title: "Orca (mesin bantuan opsional)", status: orcaAvailable ? "ok" : cfg?.orca.enabled ? "warn" : "skip",
+    detail: orcaAvailable ? `CLI orkestrasi terdeteksi; integrasi ${cfg?.orca.enabled ? "aktif" : "mati"}. Runtime diperiksa di Ruang mesin.` : "CLI tidak terdeteksi. Claudia tetap bekerja tanpa mesin bantuan.",
+    fix: "Lihat Ruang mesin → Pengaturan → diagnosis mesin bantuan. Tidak ada bot, akun, atau sambungan yang diubah doctor." });
   const bin = cfg?.claudeBin ?? "claude";
   const cv = sh(bin, ["--version"]);
   if (cv.missing || !cv.ok) {

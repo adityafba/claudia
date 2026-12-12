@@ -80,3 +80,27 @@ akun sistem setelah status akun host dipastikan. Kegagalan balasan launch Orca t
 **Konsekuensi:** daftar aplikasi bukan sandbox OS; dialog per aplikasi Claude tetap keputusan pemilik. Status remote
 hanya membaca layanan dan memberi petunjuk izin; tidak mengaktifkan Screen Sharing/Tailscale. Fakta, batas versi,
 ketidakpastian dan kontrak peluncur dicatat di [dokumen 12](12-sesi-interaktif.md).
+
+### ADR-14 — Orca opsional di balik Claudia; delegasi memakai pagar alat yang terverifikasi
+
+PRD menyebut Orca kokpit. Pemilik memperjelas bahwa orang awam tetap berinteraksi seluruhnya di Claudia; nama mesin hanya
+di Ruang mesin. Inspeksi CLI 1.4.306 membuktikan worker-start tidak mengekspos read-only/tool-deny, bot create hanya
+menawarkan kartu yang diterima owner di chat bot, dan Slack memerlukan konteks bot. Lihat [dokumen 15](15-orca-untuk-claudia.md).
+
+**Keputusan:** integrasi mati bawaan, aktif hanya bila CLI terdeteksi. Gunakan CLI JSON sebagai kontrak, bukan file/DB
+internal Orca. Runtime yang sudah aktif dipakai kembali; child headless milik Claudia hanya pada bukti runtime mati,
+`serve --supervise --bind 127.0.0.1 --refuse-public --no-pairing`, runtime orcad, tanpa force/reclaim lock.
+`orca_delegate` memakai CLI Codex langsung dengan sandbox read-only dan tool shell/exec/browser/apps/plugins/hooks/MCP
+dinonaktifkan, cwd sementara kosong, env allowlist, cap harian dan pemantauan daemon. Agent lain ditolak sampai pagar
+setara terverifikasi. Larangan di spec worker bukan penegakan; tidak ada worker-start produksi yang mengandalkannya.
+Pemanggil CLI dibagi dengan add-on Pendapat kedua tanpa dependensi baru.
+
+Kru selalu siaga tetap persona + jadwal + webhook Fase F. Proposal SOUL dan tautan bot terverifikasi tersedia di Ruang
+mesin sebagai metadata; tidak membuat bot, memalsukan acceptance, atau menyuruh pemilik berpindah ke Orca. Login Gmail
+dibungkus Claudia sebagai URL Google + callback sekali pakai maksimal lima menit; kunci tetap dikelola mesin/provider.
+Slack/Composio yang belum memiliki kontrak headless ditandai terbatas.
+
+**Konsekuensi:** tools kirim Orca wajib diblokir pada normal/dry walau approval:none; hanya approved dengan payload sama
+persis dan approval yang sah dapat memanggil CLI sekali. Timeout/receipt ambigu tidak diulang, audit tanpa rahasia.
+Delegasi multi-agent penuh lewat Orca ditunda sampai read-only dapat ditegakkan; bantuan Codex terisolasi tersedia
+sebagai irisan aman. Tidak ada kewajiban bot Orca untuk menjalankan Claudia. Runtime/login nyata tetap gerbang uji pemilik.

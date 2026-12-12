@@ -1,0 +1,15 @@
+id: orca-konektor
+name: Sambungan Gmail dan Slack
+version: 0.1.0
+category: komunikasi
+description: >
+  Baca Gmail dan Slack melalui mesin bantuan opsional. Kirim Slack hanya sesudah persetujuan pemilik.
+  Slack memerlukan konteks bot yang belum tersedia dari daemon biasa; kesalahan akan dijelaskan tanpa mengirim ulang.
+cost_note: Menggunakan akun dan batas layanan yang sudah tersambung pada mesin bantuan.
+permissions: [cli:orca, network:local]
+requires: []
+installs:
+  mcp:
+    command: "{{node}}"
+    args: ["{{app_root}}/packages/mcp/dist/addons/orca.js"]
+    env: {}
