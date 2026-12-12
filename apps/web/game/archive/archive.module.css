@@ -1,0 +1,624 @@
+/* Layar Arsip (L7: /arsip). Hanya token dari styles/tokens.css; tenang, kaca gelap, tanpa emas dekoratif. */
+
+.shell {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-space-0);
+  background-image:
+    radial-gradient(ellipse 68% 44% at 50% 0%, color-mix(in srgb, var(--color-teal-500) 9%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 42% at 14% 88%, color-mix(in srgb, var(--color-class-umum) 7%, transparent), transparent 68%),
+    radial-gradient(1px 1px at 16% 24%, rgba(255, 246, 224, 0.48), transparent),
+    radial-gradient(1.2px 1.2px at 84% 16%, rgba(255, 246, 224, 0.4), transparent),
+    radial-gradient(1px 1px at 66% 72%, rgba(255, 246, 224, 0.36), transparent),
+    radial-gradient(1.3px 1.3px at 24% 68%, rgba(232, 236, 246, 0.3), transparent),
+    radial-gradient(1px 1px at 91% 58%, rgba(255, 246, 224, 0.36), transparent);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+
+/* ---------- Header HUD ---------- */
+.topBar {
+  position: relative;
+  z-index: var(--layer-hud);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.topLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out);
+}
+.backLink:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-line-strong);
+  background: var(--color-line-faint);
+  text-decoration: none;
+}
+.backLink:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+.brandMark {
+  display: inline-flex;
+  align-items: center;
+}
+
+.topRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* ---------- Kontainer utama (>= 48px ruang bawah untuk Footer overlay) ---------- */
+.main {
+  position: relative;
+  z-index: var(--layer-panel);
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-6) max(var(--space-8), calc(56px + env(safe-area-inset-bottom)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.pageHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--color-teal-300);
+}
+
+.headingRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  color: var(--color-text-primary);
+}
+
+.countMeta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.subtitle {
+  margin: 0;
+  max-width: 700px;
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Rak persona + Bersama ---------- */
+.shelfRail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.shelfTab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-space-2) 72%, transparent);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out);
+}
+.shelfTab:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-line-strong);
+  background: var(--color-space-2);
+}
+.shelfTab:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+.shelfTab[aria-selected="true"] {
+  color: var(--color-text-primary);
+  border-color: var(--color-teal-500);
+  background: color-mix(in srgb, var(--color-teal-500) 14%, var(--color-space-2));
+}
+
+.shelfDot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--shelf-color, var(--color-teal-300));
+}
+
+/* ---------- Grid kerja: pencarian + unggah + daftar ---------- */
+.workspaceGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.leftColumn,
+.rightColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* ---------- Pencarian teks penuh ---------- */
+.searchPanel {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.sectionHint {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.searchForm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-space-1);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  transition: border-color var(--motion-fast) var(--motion-ease-out);
+}
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--color-teal-500);
+}
+.input:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+.input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.searchResults {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--color-line-faint);
+  list-style: none;
+}
+
+.hitCard {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-faint);
+  background: color-mix(in srgb, var(--color-space-1) 85%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hitTitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.hitSnippet {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.mark {
+  background: color-mix(in srgb, var(--color-teal-500) 24%, transparent);
+  color: var(--color-teal-300);
+  padding: 0 3px;
+  border-radius: 4px;
+  font-weight: var(--font-weight-medium);
+}
+
+/* ---------- Zona unggah seret & lepas ---------- */
+.uploadPanel {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-line-strong);
+  background: color-mix(in srgb, var(--color-space-1) 76%, transparent);
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-fast) var(--motion-ease-out);
+}
+.dropzone[data-dragging="true"] {
+  border-color: var(--color-teal-500);
+  background: color-mix(in srgb, var(--color-teal-500) 11%, var(--color-space-1));
+  box-shadow: 0 0 28px color-mix(in srgb, var(--color-teal-500) 18%, transparent);
+}
+.dropzone[data-busy="true"] {
+  opacity: 0.72;
+}
+
+.dropIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-soft);
+  background: var(--color-space-2);
+  color: var(--color-teal-300);
+  display: grid;
+  place-items: center;
+}
+
+.dropTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.dropSub {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.hiddenInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fieldLabel {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.progressWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.progressTrack {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-space-3);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-teal-500);
+  transition: width var(--motion-base) var(--motion-ease-out);
+}
+
+.progressLabel {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-teal-300);
+}
+
+/* ---------- Daftar dokumen ---------- */
+.docsPanel {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.docList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-faint);
+  background: color-mix(in srgb, var(--color-space-1) 82%, transparent);
+  transition: border-color var(--motion-fast) var(--motion-ease-out);
+}
+.docRow:hover {
+  border-color: var(--color-line-soft);
+}
+
+.docLead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1;
+}
+
+.extBadge {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 var(--space-2);
+  flex: none;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line-soft);
+  background: var(--color-space-2);
+  color: var(--color-teal-300);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  display: inline-grid;
+  place-items: center;
+}
+
+.docInfo {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.docName {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.docMeta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.docActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.confirmPrompt {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.dangerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-status-bad) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-status-bad) 14%, transparent);
+  color: var(--color-status-bad);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out);
+}
+.dangerButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-status-bad) 24%, transparent);
+  border-color: var(--color-status-bad);
+}
+.dangerButton:focus-visible {
+  outline: 2px solid var(--color-status-bad);
+  outline-offset: 2px;
+}
+.dangerButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Pesan status ---------- */
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-soft);
+  background: var(--color-space-2);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+.noticeOk {
+  border-color: color-mix(in srgb, var(--color-status-ok) 45%, transparent);
+  background: color-mix(in srgb, var(--color-status-ok) 10%, var(--color-space-2));
+}
+.noticeErr {
+  border-color: color-mix(in srgb, var(--color-status-bad) 50%, transparent);
+  background: color-mix(in srgb, var(--color-status-bad) 12%, var(--color-space-2));
+}
+
+.emptyState {
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  line-height: 1.55;
+}
+
+/* ---------- Responsif tablet & HP (390×844) ---------- */
+@media (max-width: 900px) {
+  .workspaceGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .topBar {
+    padding: var(--space-3) var(--space-4);
+    flex-wrap: wrap;
+  }
+
+  .main {
+    padding: var(--space-2) var(--space-4) max(var(--space-8), calc(56px + env(safe-area-inset-bottom)));
+    gap: var(--space-4);
+  }
+
+  .heading {
+    font-size: 24px;
+  }
+
+  .searchPanel,
+  .uploadPanel,
+  .docsPanel {
+    padding: var(--space-4);
+  }
+
+  .searchForm {
+    flex-wrap: wrap;
+  }
+
+  .docRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .docActions {
+    justify-content: flex-end;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-line-faint);
+  }
+}
