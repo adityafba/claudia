@@ -56,6 +56,7 @@ export interface HookDto {
 
 export interface DaemonJobDto {
   persona_id: string;
+  persona_name?: string;
   id: string;
   title?: string;
   kind: string;

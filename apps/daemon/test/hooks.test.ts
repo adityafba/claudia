@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHmac } from "node:crypto";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
-import { initHome, writePersona, mergeWithPack, JobSpecSchema, Worker, Scheduler, paths, type DB, type Config } from "@claudia/core";
+import { initHome, writePersona, loadPersona, mergeWithPack, JobSpecSchema, Worker, Scheduler, paths, type DB, type Config } from "@claudia/core";
 import { buildServer } from "../src/server.js";
 
 let db: DB;
@@ -30,6 +30,16 @@ const send = (payload: string, headers: Record<string, string> = {}, job = "issu
 const runs = () => (db.prepare("SELECT COUNT(*) AS n FROM runs").get() as { n: number }).n;
 
 describe("webhook daemon", () => {
+  it("daftar misi menyertakan nama persona dan judul dari file untuk pemilih pemicu", async () => {
+    const r = await app.inject({ url: "/api/jobs", headers: auth });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toContainEqual(expect.objectContaining({ persona_id: "bot", persona_name: "Bot", id: "issue", title: "Isu", kind: "event" }));
+    const original = loadPersona("bot");
+    try {
+      writePersona(db, { ...original, name: "Bot Berganti", jobs: original.jobs.map((j) => j.id === "issue" ? { ...j, title: "Isu terbaru" } : j) });
+      expect((await app.inject({ url: "/api/jobs", headers: auth })).json().find((j: { id: string }) => j.id === "issue")).toMatchObject({ persona_name: "Bot Berganti", title: "Isu terbaru" });
+    } finally { writePersona(db, original); }
+  });
   it("menerima HMAC GitHub byte asli dan duplikat tanpa run tambahan", async () => {
     const payload = '{ "action": "opened" }';
     const signature = `sha256=${createHmac("sha256", secret).update(payload).digest("hex")}`;

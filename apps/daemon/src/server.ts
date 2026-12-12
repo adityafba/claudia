@@ -200,7 +200,15 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   app.get("/api/jobs", async () => {
     const rows = db.prepare("SELECT * FROM jobs ORDER BY persona_id, id").all() as Record<string, unknown>[];
-    return rows.map((r) => ({ ...r, schedule_label: r.cron ? describeCron(String(r.cron)) : "Manual" }));
+    const specs = new Map<string, ReturnType<typeof loadPersona> | null>();
+    return rows.map((r) => {
+      const personaId = String(r.persona_id);
+      if (!specs.has(personaId)) {
+        try { specs.set(personaId, loadPersona(personaId)); } catch { specs.set(personaId, null); }
+      }
+      const spec = specs.get(personaId);
+      return { ...r, persona_name: spec?.name ?? personaId, title: spec?.jobs.find((j) => j.id === r.id)?.title ?? String(r.id), schedule_label: r.cron ? describeCron(String(r.cron)) : "Manual" };
+    });
   });
 
   app.post<{ Params: { persona: string; job: string } }>("/api/jobs/:persona/:job/run", async (req) => {

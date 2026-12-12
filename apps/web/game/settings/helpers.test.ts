@@ -19,7 +19,13 @@ import {
   validateTelegramToken,
   validateWhatsappAllowlist,
   updateSourceChange,
+  eventJobLabel,
 } from "./helpers";
+
+it("pilihan dan daftar pemicu memakai nama persona serta judul misi, dengan id sebagai cadangan", () => {
+  expect(eventJobLabel({ persona_id: "dosen-qa", persona_name: "Dosen Informatika", id: "issue", title: "Tugas baru masuk" })).toBe("Dosen Informatika · Tugas baru masuk");
+  expect(eventJobLabel({ persona_id: "hilang", persona_name: " ", id: "job", title: "" })).toBe("hilang · job");
+});
 
 it("sumber pembaruan: rapikan tepi, jaga spasi path, jangan simpan kosong/URL tersamar yang belum diedit", () => {
   expect(updateSourceChange("  /tmp/repo lokal  ", null)).toEqual({ url: "/tmp/repo lokal", canSave: true });

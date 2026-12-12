@@ -3,18 +3,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { useApi, api, fmtDate } from "@/lib/client";
 import { ActionButton, Empty, ErrorNote, PageHeader } from "@/components/ui";
+import { eventJobLabel } from "@/game/settings/helpers";
+import type { DaemonJobDto } from "@/game/settings/types";
 
 interface Hook {
   persona: string; job: string; title: string; url: string; enabled: boolean; created_at: string; rotated_at: string | null;
   deliveries: { id: number; status: string; received_at: string; run_id: number | null }[];
 }
-interface Job { persona_id: string; id: string; kind: string; enabled: number }
 const STATUS: Record<string, string> = { accepted: "Diterima", duplicate: "Ganda, dilewati", rejected: "Verifikasi ditolak", limited: "Melebihi batas", filtered: "Tidak cocok dengan penyaring" };
 const endpoint = (persona: string, job: string) => `/hooks/${encodeURIComponent(persona)}/${encodeURIComponent(job)}`;
 
 export default function Pemicu() {
   const { data, error, loading, reload } = useApi<Hook[]>("/hooks", 20_000);
-  const jobs = useApi<Job[]>("/jobs");
+  const jobs = useApi<DaemonJobDto[]>("/jobs");
   const [selected, setSelected] = useState("");
   const [revealed, setRevealed] = useState<{ secret: string; path: string; url: string } | null>(null);
   const [message, setMessage] = useState("");
@@ -49,7 +50,7 @@ export default function Pemicu() {
       {candidates.length ? <>
         <div className="field"><label htmlFor="hook-job">Pekerjaan</label><select id="hook-job" value={selected} onChange={(e) => setSelected(e.target.value)}>
           <option value="">Pilih pekerjaan…</option>
-          {candidates.map((j) => <option key={`${j.persona_id}/${j.id}`} value={`${j.persona_id}/${j.id}`}>{j.persona_id} / {j.id}{j.enabled ? "" : " (nonaktif)"}</option>)}
+          {candidates.map((j) => <option key={`${j.persona_id}/${j.id}`} value={`${j.persona_id}/${j.id}`}>{eventJobLabel(j)}{j.enabled ? "" : " (nonaktif)"}</option>)}
         </select></div>
         <div><ActionButton className="primary" disabled={!selected || !data} onClick={async () => { const [p, j] = selected.split("/"); await reveal(endpoint(p!, j!)); setSelected(""); }}>Buat pemicu</ActionButton></div>
       </> : <p>{jobs.loading ? "Memuat pekerjaan…" : "Belum ada pekerjaan kejadian yang belum memiliki pemicu. Atur pekerjaan di halaman Persona terlebih dahulu."} <Link href="/mesin/persona">Buka Persona</Link></p>}
@@ -58,7 +59,7 @@ export default function Pemicu() {
     {loading ? <p role="status">Memuat pemicu…</p> : null}
     {data?.length === 0 ? <Empty>Belum ada pemicu. Pilih pekerjaan kejadian di atas untuk menghubungkannya.</Empty> : null}
     {data?.map((hook) => <section key={`${hook.persona}/${hook.job}`} className="card stack" aria-label={`Pemicu ${hook.persona}/${hook.job}`}>
-      <div><h2>{hook.title}</h2><p className="muted">{hook.persona} / {hook.job} · {hook.enabled ? "Aktif" : "Nonaktif"}</p></div>
+      <div><h2>{eventJobLabel({ persona_id: hook.persona, persona_name: jobs.data?.find((j) => j.persona_id === hook.persona)?.persona_name, id: hook.job, title: hook.title })}</h2><p className="muted">{hook.persona} / {hook.job} · {hook.enabled ? "Aktif" : "Nonaktif"}</p></div>
       <p className="small">Dibuat {fmtDate(hook.created_at)} · Rahasia diganti {fmtDate(hook.rotated_at)}</p>
       <p style={{ overflowWrap: "anywhere" }}><code>{hook.url}</code></p>
       <div className="row">

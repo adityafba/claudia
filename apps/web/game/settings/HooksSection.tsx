@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, fmtDate } from "@/lib/client";
 import { Button, Panel } from "../ui";
 import { InlineConfirm, SectionHeader, StatusPill } from "./Controls";
-import { DELIVERY_STATUS_LABEL, deliveryStatusTone } from "./helpers";
+import { DELIVERY_STATUS_LABEL, deliveryStatusTone, eventJobLabel } from "./helpers";
 import type { DaemonJobDto, HookDto } from "./types";
 import styles from "./settings.module.css";
 
@@ -178,7 +178,7 @@ export function HooksSection({
                 <option value="">Pilih misi…</option>
                 {candidates.map((j) => (
                   <option key={`${j.persona_id}/${j.id}`} value={`${j.persona_id}/${j.id}`}>
-                    {j.persona_id} / {j.title || j.id}
+                    {eventJobLabel(j)}
                     {j.enabled ? "" : " (nonaktif)"}
                   </option>
                 ))}
@@ -220,7 +220,7 @@ export function HooksSection({
                 <div className={styles.subCardHead}>
                   <div className={styles.itemMeta}>
                     <div className={styles.itemTitleRow}>
-                      <span className={styles.itemName}>{hook.title}</span>
+                      <span className={styles.itemName}>{eventJobLabel({ persona_id: hook.persona, persona_name: jobs.find((j) => j.persona_id === hook.persona)?.persona_name, id: hook.job, title: hook.title })}</span>
                       <StatusPill tone={hook.enabled ? "ok" : "muted"}>
                         {hook.enabled ? "Aktif" : "Nonaktif"}
                       </StatusPill>
