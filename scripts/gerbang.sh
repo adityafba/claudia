@@ -23,9 +23,13 @@ run() { # run <nama> <perintah...>
 }
 run core-test "${PNPM[@]}" --filter @claudia/core run test
 run daemon-test "${PNPM[@]}" --filter @claudia/daemon run test
-run typecheck "${PNPM[@]}" typecheck
 run web-test "${PNPM[@]}" --filter @claudia/web run test
-[ $WEBBUILD = 1 ] && run web-build "${PNPM[@]}" --filter @claudia/web run build
+# next build menulis ulang .next/types yang dibaca typecheck web, jadi keduanya berurutan dalam satu jalur.
+if [ $WEBBUILD = 1 ]; then
+  run typecheck-web-build bash -c '"$@" typecheck && "$@" --filter @claudia/web run build' _ "${PNPM[@]}"
+else
+  run typecheck "${PNPM[@]}" typecheck
+fi
 [ $SWIFT = 1 ] && run swift bash -c "cd apps/mac && swift build && swift test"
 
 fail=0
