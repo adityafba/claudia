@@ -22,6 +22,7 @@ import { listAccounts, readOauthIdentity, type ClaudeAccount } from "./accounts.
 import { remoteStatus } from "./remote.js";
 import { checkPrereqs, prereqContext } from "./prereqs.js";
 import { detectOrca } from "./orca/cli.js";
+import { STATION_READING, stationReadingRows } from "./stations.js";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skip";
 
@@ -139,6 +140,16 @@ export function securityChecks(db: DB): Check[] {
       ? `${withBash.join(", ")}: boleh menjalankan perintah (Bash) tanpa izin. Pagar berkas tidak berlaku untuk perintah; yang tersisa hanya penjaga aturan persona.`
       : "tidak ada",
     fix: withBash.length ? "Hapus pola Bash dari bagian 'auto' persona itu bila tidak diperlukan (halaman Persona)." : undefined,
+  });
+  // Membaca di stasiun sensitif (ADR-16): tunjukkan dua jalan tengah sebelum pemilik tergoda melepas pagarnya.
+  const stuck = stationReadingRows().filter((r) => r.missions > 0 && r.pages === 0 && r.browseMissions.length === 0);
+  const how = `Pilihan: (1) ${STATION_READING.options[0].title}: tempel alamatnya di layar Stasiun. (2) "${STATION_READING.options[1].title}": nyalakan di misinya; Claudia bertanya sekali tiap misi jalan.`;
+  out.push({
+    id: "stasiun-baca", title: "Membaca di stasiun sensitif", status: stuck.length ? "warn" : "ok",
+    detail: stuck.length
+      ? `${stuck.map((r) => `${r.label} (${r.personaName})`).join(", ")}: klik terkunci, belum ada halaman langsung, dan belum ada misi yang diizinkan klik. Misi yang hanya membaca pun bisa gagal bila datanya ada di balik menu.`
+      : "setiap stasiun sensitif yang dipakai misi punya halaman langsung atau misi berizin klik (atau belum ada misinya)",
+    fix: stuck.length ? `${how} Jangan mematikan tanda sensitif hanya supaya bisa membaca.` : undefined,
   });
   const loose = looseSecretPaths();
   out.push({

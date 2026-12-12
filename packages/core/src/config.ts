@@ -84,6 +84,8 @@ export const ConfigSchema = z.object({
       retryDelaysSec: z.array(z.number().int()).default([60, 300]),
       rateLimitDelaySec: z.number().int().default(1800),
       approvalTtlHours: z.number().int().min(1).default(24),
+      /** Jelajah sekali izin (ADR-16): batas waktu menjawab izin klik, dan umur izin itu sejak disetujui. Sengaja pendek. */
+      browseApprovalTtlHours: z.number().int().min(1).max(24).default(2),
       catchUpHours: z.number().int().min(0).default(24),
       logRetentionDays: z.number().int().min(1).default(90),
     })

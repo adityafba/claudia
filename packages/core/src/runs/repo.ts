@@ -31,6 +31,11 @@ export interface RunRow {
   log_path: string | null;
   /** akun Claude terkelola yang dipakai run (diisi saat diambil worker); null = akun sistem */
   account_id: string | null;
+  /**
+   * Jelajah sekali izin (ADR-16): JSON id stasiun yang kliknya disetujui pemilik untuk run ini; null = run biasa.
+   * Run seperti ini memakai izin sekali pakai, jadi tidak pernah diulang otomatis (lihat `isOneShot`).
+   */
+  browse_profiles: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -47,14 +52,32 @@ export interface EnqueueInput {
   resumeSessionId?: string | null;
   parentRunId?: number | null;
   chatRef?: string | null;
+  /** jelajah sekali izin: stasiun yang kliknya sudah disetujui (hanya diisi dari keputusan approval) */
+  browseProfiles?: string[] | null;
+}
+
+/** Run yang memakai izin sekali pakai (fase approved, atau jelajah yang disetujui): tidak pernah diulang otomatis. */
+export function isOneShot(run: Pick<RunRow, "phase" | "browse_profiles">): boolean {
+  return run.phase === "approved" || run.browse_profiles != null;
+}
+
+/** Stasiun yang kliknya disetujui untuk run ini (kosong untuk run biasa atau isi kolom yang rusak). */
+export function browseGrant(run: Pick<RunRow, "browse_profiles">): string[] {
+  if (!run.browse_profiles) return [];
+  try {
+    const ids = JSON.parse(run.browse_profiles) as unknown;
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 export function enqueueRun(db: DB, i: EnqueueInput): RunRow {
   const r = db
     .prepare(
       `INSERT INTO runs(persona_id, job_id, source, prompt, status, phase, priority, max_retries, not_before,
-         resume_session_id, parent_run_id, chat_ref)
-       VALUES (?,?,?,?,'queued',?,?,?,?,?,?,?) RETURNING *`,
+         resume_session_id, parent_run_id, chat_ref, browse_profiles)
+       VALUES (?,?,?,?,'queued',?,?,?,?,?,?,?,?) RETURNING *`,
     )
     .get(
       i.personaId,
@@ -68,6 +91,7 @@ export function enqueueRun(db: DB, i: EnqueueInput): RunRow {
       i.resumeSessionId ?? null,
       i.parentRunId ?? null,
       i.chatRef ?? null,
+      i.browseProfiles ? JSON.stringify(i.browseProfiles) : null,
     ) as unknown as RunRow;
   return r;
 }

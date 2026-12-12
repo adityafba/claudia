@@ -245,6 +245,15 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE VIRTUAL TABLE memories_fts USING fts5(text);
     `,
   },
+  {
+    version: 6,
+    // Jelajah sekali izin (Fase R, ADR-16). Di approvals: stasiun yang kliknya diminta (JSON; NULL = approval aksi biasa).
+    // Di runs: stasiun yang kliknya SUDAH disetujui untuk run itu (JSON; NULL = run biasa). Fase run tetap `normal`.
+    sql: `
+      ALTER TABLE approvals ADD COLUMN browse_profiles TEXT;
+      ALTER TABLE runs ADD COLUMN browse_profiles TEXT;
+    `,
+  },
 ];
 
 export function openDb(file = paths().db): DB {

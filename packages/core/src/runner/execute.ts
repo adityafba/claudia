@@ -3,12 +3,13 @@ import path from "node:path";
 import { appRoot, paths, writeFileAtomic } from "../paths.js";
 import { type DB, nowIso, kvSet, audit } from "../db.js";
 import type { Config } from "../config.js";
-import { getRun, transition, runTitle, type RunRow } from "../runs/repo.js";
+import { getRun, transition, runTitle, isOneShot, browseGrant, type RunRow } from "../runs/repo.js";
 import { loadPersona, personaDir } from "../persona/store.js";
-import type { PersonaSpec } from "../persona/schema.js";
+import type { PersonaSpec, JobSpec, BrowserProfileSpec } from "../persona/schema.js";
 import { computeToolPolicy, approvalInstructions, browserServerName, addonServerName, RUN_SETTINGS, RUN_SETTING_SOURCES } from "../policy.js";
 import { runClaude, type ClaudeResult, type ClaudeInvocation } from "./claude.js";
-import { pendingForRun, getApproval } from "../approvals.js";
+import { pendingForRun, getApproval, requestApproval } from "../approvals.js";
+import { createBrowseWatch } from "./browse-watch.js";
 import { enabledAddonsFor, addonMcpServer } from "../addons.js";
 import { playwrightServer, getProfile, type ProfileNet } from "../browser.js";
 import { guardPersona } from "../persona/guard.js";
@@ -150,15 +151,35 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
 
   const addonIds = enabledAddonsFor(db, persona.id).filter((a) => persona.addons.includes(a));
   const approvalMode = job?.approval_mode ?? "policy";
-  const privateData = isPrivateRun(persona, run.job_id);
+
+  // Jelajah sekali izin (ADR-16). Run biasa pada misi ber-`browse_clicks`: minta izin SATU kali lalu berhenti di sini,
+  // sebelum Claude dipanggil. Run lanjutan membawa daftar stasiun yang disetujui; yang dipakai hanya stasiun yang
+  // MASIH diminta misinya menurut persona tepercaya, dan hanya selama izinnya belum lewat batas waktu.
+  const jobSpec = run.job_id ? persona.jobs.find((j) => j.id === run.job_id) : undefined;
+  const browseStations = browseStationsFor(persona, jobSpec, approvalMode);
+  if (run.phase === "normal" && run.browse_profiles == null && browseStations.length) {
+    return askBrowseApproval(deps, run, persona, jobSpec!, browseStations, logPath);
+  }
+  let browseIds: string[] = [];
+  if (run.phase === "normal" && run.browse_profiles != null) {
+    const ageMs = Date.now() - new Date(run.created_at).getTime();
+    if (ageMs > config.runs.browseApprovalTtlHours * 3_600_000) {
+      return fail(deps, run, { log_path: logPath }, "Izin klik untuk misi ini sudah lewat batas waktunya. Jalankan misinya lagi untuk meminta izin baru.");
+    }
+    const still = new Set(browseStations.map((s) => s.id));
+    browseIds = browseGrant(run).filter((id) => still.has(id));
+  }
+
+  // Selama jelajah, misi selalu diperlakukan sebagai data pribadi: web mati, semua browser dibatasi ke stasiunnya.
+  const privateData = isPrivateRun(persona, run.job_id) || browseIds.length > 0;
   // Keputusan pemilik S4: obrolan tanpa misi pada persona bersitus sensitif → web hanya setelah izin.
   const chatWebGated = isChatWebGated(persona, run.job_id);
-  const policy = computeToolPolicy({ persona, phase: run.phase, approvalMode, addonIds, privateData, chatWebGated });
+  const policy = computeToolPolicy({ persona, phase: run.phase, approvalMode, addonIds, privateData, chatWebGated, browseProfiles: browseIds });
   const mcpPath = buildRunMcpConfig(deps, run, persona.browser_profiles, addonIds, privateData);
   const memory = memoryContext(deps, run);
 
   const system = [
-    approvalInstructions(persona, run.phase, { chatWebGated }),
+    approvalInstructions(persona, run.phase, { chatWebGated, browseProfiles: browseIds }),
     approvalMode === "required" && run.phase === "normal"
       ? "Job ini WAJIB approval sebelum aksi keluar apa pun, termasuk pesan ke orang lain."
       : "",
@@ -172,7 +193,21 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   const impl = deps.runClaudeImpl ?? runClaude;
   log.info({ phase: run.phase, attempt: run.attempt }, "run mulai");
   const steps = stepThrottle(run.id);
-  const res = await impl({
+  // Pengawas jelajah: catat setiap klik, dan hentikan run bila tombol di luar daftar berpindah ditekan.
+  const stop = new AbortController();
+  let violation: string | null = null;
+  const watch = browseIds.length
+    ? createBrowseWatch(browseIds, {
+        click: (c) => audit(db, `run:${run.id}`, "browse.click", c.station, c),
+        violation: (reason) => {
+          if (violation) return;
+          violation = reason;
+          audit(db, `run:${run.id}`, "browse.violation", run.persona_id, { reason });
+          stop.abort();
+        },
+      })
+    : null;
+  let res = await impl({
     bin: config.claudeBin,
     cwd: personaDir(persona.id),
     prompt: memory.promptPrefix + run.prompt,
@@ -190,12 +225,20 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
     env: { CLAUDIA_RUN_ID: String(run.id) },
     configDir,
     allowEnvAuth: config.claude.allowEnvAuth,
-    signal: deps.signal,
+    signal: watch ? AbortSignal.any([stop.signal, ...(deps.signal ? [deps.signal] : [])]) : deps.signal,
     onSpawn: (pid) => db.prepare("UPDATE runs SET pid = ? WHERE id = ?").run(pid, run.id),
     onEvent: (ev) => {
+      watch?.(ev);
       for (const s of stepsFromStreamEvent(ev)) steps.push(s);
     },
   }).finally(() => steps.stop());
+  if (violation) {
+    res = {
+      ...res,
+      outcome: "error",
+      error: `Dihentikan: Claudia ${violation as string} di stasiun, padahal izin jelajah hanya untuk klik menu dan tombol berpindah.`,
+    };
+  }
   try {
     fs.unlinkSync(mcpPath);
   } catch {
@@ -262,6 +305,72 @@ function recordJejak(deps: ExecuteDeps, run: RunRow): void {
  * Misi menyentuh data pribadi? Nilai `private_data` di job menang; bila kosong, true jika job memakai profil sensitif.
  * Run tanpa job (chat) tidak dianggap pribadi; lihat sisa risiko di ADR-15.
  */
+/**
+ * Stasiun yang kliknya boleh diminta untuk misi ini (ADR-16): misi ber-`browse_clicks`, stasiun sensitif yang ada di
+ * `requires_profiles`. Kosong bila pemilik sudah melonggarkan misi (`approval: none`): tool tulisnya memang terbuka.
+ */
+export function browseStationsFor(
+  persona: PersonaSpec,
+  job: JobSpec | undefined,
+  approvalMode: "policy" | "none" | "required" = job?.approval ?? "policy",
+): BrowserProfileSpec[] {
+  if (!job?.browse_clicks || approvalMode === "none") return [];
+  return persona.browser_profiles.filter((p) => p.sensitive && job.requires_profiles.includes(p.id));
+}
+
+/** Teks kartu Keputusan untuk izin jelajah. Dipakai juga oleh tes supaya isinya tidak diam-diam menyusut. */
+export function browseApprovalText(persona: PersonaSpec, job: JobSpec, stations: BrowserProfileSpec[], ttlHours: number) {
+  const names = stations.map((s) => s.label).join(", ");
+  const host = (url: string) => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return url;
+    }
+  };
+  return {
+    action: `Izinkan Claudia mengklik menu di ${names} untuk misi ini`,
+    summary: [
+      `Misi "${job.title}" perlu membuka menu di ${names} untuk sampai ke datanya.`,
+      "Kalau disetujui, Claudia boleh mengklik menu, tautan, dan tab di situs itu selama satu kali jalan misi ini.",
+      "Mengetik, mengisi form, mengunggah berkas, dan menjawab kotak konfirmasi tetap terkunci.",
+      'Perlu kamu tahu: satu klik tetap bisa memicu aksi di situs, misalnya tautan "Hapus" atau tombol "Simpan" pada form yang sudah terisi. Claudia diperintahkan tidak menyentuhnya, tetapi itu bukan jaminan.',
+    ].join(" "),
+    preview: [
+      `Misi: ${job.title} (${persona.name})`,
+      ...stations.map((s) => `Stasiun: ${s.label} (${host(s.login_url)})`),
+      "Dibuka: klik, memilih dari daftar, tombol berpindah (Enter, Tab, panah, Esc)",
+      "Tetap terkunci: mengetik, mengisi form, mengunggah berkas, seret-lepas, menjawab kotak konfirmasi, menjalankan skrip",
+      "Pencarian web: dimatikan selama jelajah; browser hanya boleh membuka situs stasiunnya",
+      `Berlaku: satu kali jalan misi ini, paling lama ${ttlHours} jam sejak disetujui, tidak diulang otomatis`,
+      "Catatan: setiap klik dan alamat halamannya dicatat",
+    ].join("\n"),
+  };
+}
+
+/** Minta izin jelajah lalu parkir run di `waiting_approval` (lewat transition). Claude belum dipanggil sama sekali. */
+async function askBrowseApproval(
+  deps: ExecuteDeps,
+  run: RunRow,
+  persona: PersonaSpec,
+  job: JobSpec,
+  stations: BrowserProfileSpec[],
+  logPath: string,
+): Promise<RunRow> {
+  const ttlHours = deps.config.runs.browseApprovalTtlHours;
+  try {
+    await requestApproval(deps.db, {
+      runId: run.id,
+      ...browseApprovalText(persona, job, stations, ttlHours),
+      ttlHours,
+      browseProfiles: stations.map((s) => s.id),
+    });
+  } catch (e) {
+    return fail(deps, run, { log_path: logPath }, `Izin klik tidak bisa diminta: ${(e as Error).message}`);
+  }
+  return transition(deps.db, run.id, "waiting_approval", { log_path: logPath });
+}
+
 /** Obrolan tanpa misi pada persona yang punya stasiun sensitif: web butuh izin pemilik (S4). */
 export function isChatWebGated(persona: PersonaSpec, jobId: string | null): boolean {
   return !jobId && persona.browser_profiles.some((p) => p.sensitive);
@@ -289,6 +398,8 @@ function settle(
   switch (res.outcome) {
     case "success": {
       if (account) markAccountOk(db, account.id);
+      // Izin jelajah terpakai begitu run ini selesai bekerja, juga bila ia lanjut meminta izin aksi biasa.
+      if (run.browse_profiles != null) finalizeApprovedPhase(db, run);
       if (pendingForRun(db, run.id).length > 0) {
         return transition(db, run.id, "waiting_approval", base);
       }
@@ -316,8 +427,8 @@ function settle(
     case "aborted":
       return transition(db, run.id, "canceled", { ...base, finished_at: nowIso(), error: res.error ?? null });
     case "rate_limited": {
-      // Invarian 2: eksekusi approval tidak pernah diulang otomatis, juga tidak di akun lain.
-      if (run.phase === "approved") {
+      // Invarian 2: eksekusi approval (dan jelajah yang disetujui) tidak pernah diulang otomatis, juga tidak di akun lain.
+      if (isOneShot(run)) {
         if (account) setAccountCooldown(db, account.id, cooldownUntil(res));
         return retryOrFail(deps, run, base, "interrupted", res.error ?? "Kuota habis saat mengerjakan keputusan.");
       }
@@ -361,11 +472,11 @@ function settle(
       }
       setActiveAccount(db, other.id, "system");
       // Invarian 2: run fase approved tidak diantre ulang; run lanjutan (--resume) menunggu akun asalnya login lagi.
-      const movable = run.phase !== "approved" && boundAccountId(db, run) === undefined;
+      const movable = !isOneShot(run) && boundAccountId(db, run) === undefined;
       void notifier.owner(
         `⚠️ Login akun ${account.label} habis; otomasi memakai ${other.label}. Login ulang dengan \`${login}\`.`,
       );
-      if (run.phase === "approved") return retryOrFail(deps, run, base, "interrupted", res.error ?? "Login akun Claude habis.");
+      if (isOneShot(run)) return retryOrFail(deps, run, base, "interrupted", res.error ?? "Login akun Claude habis.");
       transition(db, run.id, "interrupted", { ...base, error: res.error ?? "Login akun Claude habis." });
       return transition(db, run.id, "queued", {
         not_before: nowIso(),
@@ -424,7 +535,8 @@ export function retryOrFail(
         | { retryable: number }
         | undefined)
     : undefined;
-  const retryable = (job?.retryable ?? 1) === 1 && run.phase !== "approved";
+  const retryable = (job?.retryable ?? 1) === 1 && !isOneShot(run);
+  if (run.browse_profiles != null) error = `${error} Izin klik hanya berlaku untuk satu kali jalan dan tidak diulang otomatis; jalankan misinya lagi bila perlu.`;
   transition(db, run.id, temp, { ...base, error });
   if (run.phase === "approved") {
     const unsure = db
