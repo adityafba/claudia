@@ -28,6 +28,7 @@ import { PrivacySection } from "./PrivacySection";
 import type { ImportSourceDto, SettingsDto } from "./types";
 import { UpdateSection } from "./UpdateSection";
 import { RemoteSection } from "./RemoteSection";
+import { PrereqsSection } from "./PrereqsSection";
 import { SpeechSection } from "./SpeechSection";
 import { TeamSection } from "./TeamSection";
 import { WhatsAppConnect } from "./WhatsAppConnect";
@@ -39,6 +40,7 @@ const ANCHORS = [
   { id: "energi", label: "Energi" },
   { id: "akun", label: "Akun Claude" },
   { id: "kanal", label: "Kanal chat" },
+  { id: "perlengkapan", label: "Perlengkapan" },
   { id: "suara", label: "Suara" },
   { id: "pemicu", label: "Bot & pemicu" },
   { id: "tim-bantuan", label: "Tim bantuan AI" },
@@ -550,6 +552,7 @@ export function SettingsScreen() {
 
           {/* 3. AKUN CLAUDE */}
           <AccountsSection onFeedback={feedback} />
+          <PrereqsSection />
           <SpeechSection />
 
           {/* 4. KANAL CHAT */}

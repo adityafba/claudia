@@ -40,7 +40,9 @@ if [[ "$WITH_RUNTIME" == 1 ]]; then
     [[ -f "$required" ]] || { echo "Hasil build belum ada: $required. Jalankan build:core dan build web dengan pnpm 10.28.0." >&2; exit 1; }
   done
   mkdir -p "$CONTENTS/Resources/runtime"
-  cp -L "$NODE_BIN" "$CONTENTS/Resources/runtime/node"
+  "$NODE_BIN" "$MAC_ROOT/scripts/copy-node-tools.mjs" "$NODE_BIN" "$CONTENTS/Resources/runtime"
+  PATH="$CONTENTS/Resources/runtime:/usr/bin:/bin" "$CONTENTS/Resources/runtime/npx" --help >/dev/null
+  "$CONTENTS/Resources/runtime/node" --version
   RUNTIME_APP="$CONTENTS/Resources/app"
   ditto apps/web/.next/standalone "$RUNTIME_APP"
   "$NODE_BIN" "$MAC_ROOT/scripts/copy-runtime.mjs" "$REPO_ROOT" "$RUNTIME_APP"

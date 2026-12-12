@@ -30,8 +30,15 @@ case "$cmd" in
     done
     exit 0 ;;
   npx)
-    if [[ "$*" == *@playwright/mcp* ]]; then mkdir -p "$HOME/.npm/_npx/9f8e7d6c5b4a/node_modules/@playwright/mcp"; fi
+    if [[ "$*" == *@playwright/mcp* ]]; then
+      model_dir="${npm_config_cache:-$HOME/.npm}/_npx/9f8e7d6c5b4a/node_modules/@playwright/mcp"
+      mkdir -p "$model_dir"
+      printf '{"version":"0.0.87"}\n' > "$model_dir/package.json"
+    fi
     exit 0 ;;
+  whisper-cli) has brew_formulae whisper-cpp || exit 1 ;;
+  ffmpeg) has brew_formulae ffmpeg || exit 1 ;;
+  pdftotext) has brew_formulae poppler || exit 1 ;;
   brew)
     case "${1:-}" in
       shellenv) echo 'export HOMEBREW_PREFIX="/opt/homebrew";' ;;

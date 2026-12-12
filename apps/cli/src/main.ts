@@ -16,7 +16,7 @@ import {
   detectSources, readSource, planImport, applyImport, summarizePlan, isImportSource, IMPORT_SOURCES, type ImportPlan,
   checkAndStore, applyUpdate, rollback as rollbackUpdate, setUpdateSource, getUpdateSource, releaseLabel, runTrial, resolvePnpm,
   SERVICE_LABELS, UpdateError, type CheckResult, type UpdateChannel,
-  installClaudePlugins, addManifestEntry, manifestPath, cleanUninstall, type UninstallReport,
+  preparePrereqs, prereqContext, checkPrereqs, installClaudePlugins, addManifestEntry, manifestPath, cleanUninstall, type UninstallReport,
 } from "@claudia/core";
 
 const program = new Command();
@@ -847,6 +847,28 @@ program
     }
     console.log(JSON.stringify({ claudiaSelfTest: report }));
   });
+
+program
+  .command("siapkan")
+  .description("Periksa dan siapkan perlengkapan Claudia")
+  .option("--ya", "setujui pemasangan perlengkapan yang kurang")
+  .option("--opsional", "sertakan suara, Codex, dan Gemini")
+  .option("--coba", "lewati plugin global dan aplikasi tambahan")
+  .option("--dry-run", "tampilkan rencana tanpa memasang apa pun")
+  .option("--id <id>", "siapkan satu perlengkapan beserta kebutuhannya")
+  .option("--interaktif", "izinkan langkah manual di Terminal")
+  .option("--json", "kemajuan satu objek JSON per baris")
+  .option("--cek", "hanya periksa perlengkapan")
+  .action(run(async (o: { ya?: boolean; opsional?: boolean; coba?: boolean; dryRun?: boolean; id?: string; interaktif?: boolean; json?: boolean; cek?: boolean }) => {
+    let claudeBin = "claude";
+    try { claudeBin = loadConfig().claudeBin; } catch { /* dapat berjalan sebelum init */ }
+    if (o.cek) { console.log(JSON.stringify(checkPrereqs(prereqContext({ claudeBin })))); return; }
+    if (!o.ya && !o.dryRun && !(await confirm("Pasang perlengkapan yang belum siap?"))) return;
+    const events = await preparePrereqs({ optional: o.opsional, coba: o.coba, dryRun: o.dryRun, id: o.id,
+      interactive: !!o.interaktif && !!process.stdin.isTTY, context: () => prereqContext({ claudeBin }),
+      onProgress: (event) => console.log(o.json ? JSON.stringify(event) : `${event.state === "ready" ? "✓" : event.state === "installing" ? "→" : "!"} ${event.name}: ${event.detail}`) });
+    if (events.some((e) => e.state === "error")) process.exitCode = 1;
+  }));
 
 program
   .command("plugins")

@@ -17,6 +17,7 @@ struct ClaudiaApp: App {
             Button("Buka Claudia") { model.openMain() }.keyboardShortcut("o")
             Button(model.paused ? "Lanjutkan otomasi" : "Jeda otomasi") { model.toggleAutomation() }
                 .disabled(!model.connected || model.changingAutomation)
+            Button("Periksa perlengkapan") { model.openPrerequisites() }
             Button("Pemeriksaan sistem") { model.openMain("/mesin/setup") }
             Button(model.checkingUpdate ? "Memeriksa pembaruan…" : "Periksa pembaruan") { model.checkForUpdates() }
                 .disabled(!model.connected || model.checkingUpdate)

@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..", "..");
 const INSTALL = path.join(repo, "install.sh");
 const CLI = path.join(repo, "apps", "cli", "dist", "main.js");
-const STUBBED = ["uname", "sw_vers", "df", "xcode-select", "fdesetup", "open", "launchctl", "sudo", "curl", "npx", "brew", "fnm", "security", "pmset"];
+const STUBBED = ["uname", "sw_vers", "df", "xcode-select", "fdesetup", "open", "launchctl", "sudo", "curl", "npx", "brew", "fnm", "security", "pmset", "pdftotext", "whisper-cli", "ffmpeg"];
 const isMac = process.platform === "darwin";
 
 interface Sandbox {
@@ -93,6 +93,15 @@ function sandbox(s: Setup = {}): Sandbox {
 const a = process.argv.slice(2);
 fs.appendFileSync(process.env.STUB_LOG, "claudia " + a.join(" ") + "\\n");
 if (a[0] === "init") fs.mkdirSync(process.env.CLAUDIA_HOME, { recursive: true });
+if (a[0] === "siapkan") {
+  (async () => {
+    const { spawnSync } = require("child_process");
+    const { preparePrereqs, prereqContext } = await import(${JSON.stringify(new URL("../dist/prereqs.js", import.meta.url).href)});
+    await preparePrereqs({ context: () => prereqContext({ home: process.env.HOME, dataHome: process.env.CLAUDIA_HOME, env: { ...process.env, npm_config_cache: path.join(process.env.CLAUDIA_HOME, "cache/npm") } }),
+      spawnImpl: async ([bin, ...args], env) => spawnSync(bin, args, { env, stdio: "pipe" }).status === 0 });
+  })().catch(() => { process.exitCode = 1; });
+}
+
 if (a[0] === "service" && a[1] === "install") {
   const d = path.join(process.env.HOME, "Library", "LaunchAgents");
   fs.mkdirSync(d, { recursive: true });
@@ -235,25 +244,13 @@ describe("install.sh + uninstall --bersih (stub, HOME palsu)", () => {
     const before = tree(sb.home);
     await install(sb);
     const first = readManifest(sb.manifest)!;
-    expect(kinds(first)).toEqual([
-      "new_file ~/.zprofile", 'zprofile_line eval "$(/opt/homebrew/bin/brew shellenv)" # claudia',
-      "brew_formula git",
-      "new_dir ~/.local", "new_dir ~/.local/share", "new_cache ~/.local/share/fnm",
-      "new_dir ~/Library", "new_dir ~/Library/Application Support", "new_cache ~/Library/Application Support/fnm",
-      "new_cache ~/.fnm", "new_dir ~/Library/Caches", "new_cache ~/Library/Caches/fnm_multishells",
-      "brew_formula fnm",
-      "brew_formula cairo", "brew_formula glib", "brew_formula poppler",
-      "zprofile_line eval \"$(fnm env --use-on-cd --shell zsh)\" # claudia",
-      "fnm_node 22", "fnm_default default",
-      "brew_cask google-chrome",
-      "new_dir ~/.local/bin", "new_file ~/.local/bin/claude", "new_cache ~/.local/share/claude", "new_cache ~/.claude", "new_file ~/.claude.json",
-      "claude_code native",
-      "shim ~/.local/bin/claudia", "zprofile_line export PATH=\"$HOME/.local/bin:$PATH\" # claudia",
-      "new_cache ~/.npm",
-      "pmset sleep", "pmset disksleep", "pmset displaysleep", "pmset autorestart", "pmset womp",
-      "brew_cask tailscale", "tailscale_serve https:443",
-      "new_dir ~/Library/LaunchAgents", "launch_agent dev.claudia.daemon", "launch_agent dev.claudia.web",
-    ]);
+    expect(calls(sb)).toContain("claudia siapkan --ya");
+    expect(kinds(first)).toEqual(expect.arrayContaining([
+      "brew_formula git", "brew_formula fnm", "brew_formula poppler", "brew_formula cairo", "brew_formula glib",
+      "brew_cask google-chrome", "claude_code native", "claude_plugin caveman@caveman", "claude_marketplace thedotmack",
+      "new_cache ~/claudia/cache/npm", "pmset sleep", "tailscale_serve https:443", "launch_agent dev.claudia.daemon",
+    ]));
+    expect(new Set(first.map((e) => `${e.kind}:${e.value}`)).size).toBe(first.length);
     expect(fs.readFileSync(path.join(sb.home, ".zprofile"), "utf8")).toBe(
       'eval "$(/opt/homebrew/bin/brew shellenv)" # claudia\neval "$(fnm env --use-on-cd --shell zsh)" # claudia\nexport PATH="$HOME/.local/bin:$PATH" # claudia\n',
     );
@@ -271,12 +268,9 @@ describe("install.sh + uninstall --bersih (stub, HOME palsu)", () => {
     // ulang: tidak ada entri ganda, nilai prev asli tetap
     await install(sb);
     const second = readManifest(sb.manifest)!;
-    expect(second.length).toBe(first.length + 5);
+    expect(second.length).toBe(first.length);
     expect(second.slice(0, first.length)).toEqual(first);
-    expect(kinds(second.slice(first.length))).toEqual([
-      "claude_marketplace thedotmack", "claude_plugin claude-mem@thedotmack", "claude_plugin superpowers@claude-plugins-official",
-      "claude_marketplace caveman", "claude_plugin caveman@caveman",
-    ]);
+    expect(second).toEqual(first);
 
     fs.writeFileSync(sb.log, "");
     const r = await cli(sb, ["uninstall", "--bersih", "--ya"]);
@@ -287,7 +281,7 @@ describe("install.sh + uninstall --bersih (stub, HOME palsu)", () => {
     expect(log.some((l) => l.endsWith("serve reset"))).toBe(true);
     expect(log).toContain("sudo pmset -c sleep 1 disksleep 10 displaysleep 10 autorestart 0 womp 1");
     expect(log).toContain("fnm uninstall 22");
-    expect(log).toContain("brew uninstall --formula poppler glib cairo fnm git");
+    expect(log.some((l) => l.startsWith("brew uninstall --formula") && ["poppler", "cairo", "glib", "fnm", "git"].every((f) => l.split(" ").includes(f)))).toBe(true);
     if (isMac) expect(log.filter((l) => l.startsWith("security delete-generic-password")).every((l) => l === "security delete-generic-password -s dev.claudia")).toBe(true);
     // keadaan kembali seperti semula
     expect(stateOf(sb, "brew_formulae")).toBe("");
@@ -308,7 +302,7 @@ describe("install.sh + uninstall --bersih (stub, HOME palsu)", () => {
     const userServe = '{"TCP":{"8443":{"HTTPS":true}},"Web":{"mini.tail1234.ts.net:8443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:3000"}}}}}';
     const sb = sandbox({
       claude: true,
-      formulae: ["git", "fnm", "poppler", "glib", "owner-tool"],
+      formulae: ["git", "fnm", "poppler", "glib", "owner-tool", "whisper-cpp", "ffmpeg"],
       casks: ["google-chrome", "tailscale"],
       fnmVersions: ["v20.10.0", "v22.11.0"],
       fnmDefault: "v20.10.0",
@@ -322,21 +316,17 @@ describe("install.sh + uninstall --bersih (stub, HOME palsu)", () => {
     const before = tree(sb.home);
     await install(sb);
     const m = readManifest(sb.manifest)!;
-    expect(kinds(m)).toEqual([
-      'zprofile_line eval "$(fnm env --use-on-cd --shell zsh)" # claudia',
-      "fnm_default default",
-      "shim ~/.local/bin/claudia",
-      "new_cache ~/.npm/_npx/9f8e7d6c5b4a",
-      "pmset sleep", "pmset disksleep", "pmset displaysleep", "pmset autorestart", "pmset womp",
-      "tailscale_serve https:443",
-      "new_dir ~/Library", "new_dir ~/Library/LaunchAgents", "launch_agent dev.claudia.daemon", "launch_agent dev.claudia.web",
-    ]);
+    expect(kinds(m)).toEqual(expect.arrayContaining([
+      "fnm_default default", "shim ~/.local/bin/claudia", "new_cache ~/claudia/cache/npm",
+      "claude_marketplace caveman", "claude_plugin caveman@caveman", "pmset sleep", "launch_agent dev.claudia.daemon",
+    ]));
+    expect(m.some((e) => e.kind === "brew_formula" || e.kind === "brew_cask" || e.kind === "claude_code")).toBe(false);
     expect(m[0]!.nl).toBe("1");
     expect(m[1]!.prev).toBe("v20.10.0");
     expect(m.find((e) => e.kind === "tailscale_serve")!.prev).toBe(userServe);
     expect(calls(sb).some((l) => /^brew install/.test(l))).toBe(false);
     installClaudePlugins({ claudeBin: "claude", home: sb.home, manifestFile: sb.manifest, env: sb.env, stdio: "pipe" });
-    expect(kinds(readManifest(sb.manifest)!).slice(-2)).toEqual(["claude_marketplace caveman", "claude_plugin caveman@caveman"]);
+    expect(readManifest(sb.manifest)).toEqual(m);
 
     fs.writeFileSync(sb.log, "");
     const r = await cli(sb, ["uninstall", "--bersih", "--ya"]);
@@ -351,7 +341,7 @@ describe("install.sh + uninstall --bersih (stub, HOME palsu)", () => {
     // milik pemilik utuh
     expect(fs.readFileSync(path.join(sb.home, ".zprofile"), "utf8")).toBe(zprofile);
     expect(fs.readFileSync(path.join(sb.home, ".zprofile.claudia-backup"), "utf8")).toBe(`${zprofile}\n${m[0]!.value}\n`);
-    expect(stateOf(sb, "brew_formulae")).toBe("git\nfnm\npoppler\nglib\nowner-tool\n");
+    expect(stateOf(sb, "brew_formulae")).toBe("git\nfnm\npoppler\nglib\nowner-tool\nwhisper-cpp\nffmpeg\n");
     expect(stateOf(sb, "fnm_versions")).toBe("v20.10.0\nv22.11.0\n");
     expect(stateOf(sb, "fnm_default").trim()).toBe("v20.10.0");
     expect(stateOf(sb, "claude_plugins")).toBe("claude-mem@thedotmack\nsuperpowers@claude-plugins-official\n");
@@ -373,8 +363,19 @@ describe("install.sh + uninstall --bersih (stub, HOME palsu)", () => {
     expect(log.filter((l) => l.startsWith("brew install --cask"))).toEqual([]);
     const k = readManifest(sb.manifest)!.map((e) => e.kind);
     for (const x of ["pmset", "tailscale_serve", "brew_cask", "claude_plugin", "claude_marketplace"]) expect(k).not.toContain(x);
-    expect(out).toContain("Mode coba");
+    expect(out).toMatch(/mode coba/i);
   }, 120_000);
+
+  it("CLI siapkan --dry-run menampilkan rencana JSON tanpa pemasangan", async () => {
+    const sb = sandbox({ claude: true });
+    const r = await cli(sb, ["siapkan", "--dry-run", "--json", "--opsional"]);
+    expect(r.status, r.stderr).toBe(0);
+    const events = r.stdout.trim().split("\n").map((line) => JSON.parse(line));
+    expect(events.some((e) => e.id === "speech-model" && e.state === "planned")).toBe(true);
+    expect(events.some((e) => e.id === "chrome" && e.state === "planned")).toBe(true);
+    expect(calls(sb).some((line) => /brew install|plugin install|claude.ai\/install.sh/.test(line))).toBe(false);
+    expect(fs.existsSync(sb.manifest)).toBe(false);
+  });
 
   it("uninstall --bersih tanpa --ya di luar terminal menolak tanpa mengubah apa pun", async () => {
     const sb = sandbox();

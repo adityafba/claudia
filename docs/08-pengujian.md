@@ -388,3 +388,25 @@ Fase I (jangan dijalankan otomatis oleh tes):
 - [ ] Backup harian muncul di `~/claudia/backups`, restore bekerja
 
 Catat hasilnya di `docs/catatan-uji.md` (tanggal, versi macOS, versi Claude Code, hasil, perbaikan).
+
+
+## Fase P — perlengkapan bersama
+
+Tes `packages/core/test/prereqs.test.ts` memakai probe, spawn, dan unduhan palsu: pemeriksaan tanpa pemasangan,
+array perintah resmi, urutan kebutuhan, idempotensi, manifest tambahan baru, mode coba, serta model small pilihan.
+Tes `apps/daemon/test/prereqs.test.ts` memeriksa autentikasi, id yang diizinkan, petunjuk manual, 202, polling, dan penolakan pemasangan bersamaan.
+Fixture installer menjalankan core dengan spawn yang diinjeksi dan seluruh alat sistem berupa stub di HOME sementara.
+Tes Swift `PrerequisiteTests` memeriksa model status berbahasa Indonesia.
+Tes runtime: `node --test apps/mac/scripts/copy-node-tools.test.mjs` (salinan distribusi palsu, tanpa memasang apa pun).
+
+Checklist pada Mac pemilik baru (memerlukan tindakan pemilik; belum diuji dengan pemasangan sungguhan):
+
+- [ ] Jalur Terminal dan `.dmg` menampilkan daftar sama; Claude, plugin, Chrome, PDF, dan alat browser siap.
+- [ ] Homebrew membuka Terminal, meminta kata sandi di sana, kembali ke aplikasi, lalu diperiksa ulang.
+- [ ] Login Claude dilakukan pemilik sendiri; status berubah menjadi siap tanpa menampilkan kredensial.
+- [ ] Menu **Periksa perlengkapan** bekerja sebelum daemon aktif dan aman dijalankan ulang.
+- [ ] Suara: pilih pemasangan model small; whisper-cpp + ffmpeg tersedia; model terverifikasi di `$CLAUDIA_HOME/models`.
+- [ ] Tim bantuan AI: Codex/Gemini pilihan, petunjuk login sendiri, lalu uji pendapat kedua.
+- [ ] Mode coba tidak memasang plugin global atau cask; manifest tidak mengklaim alat yang sudah ada.
+- [ ] Pindahkan Claudia.app ke folder dengan spasi; bundled node/npm/npx tetap berjalan; browser MCP dapat mulai setelah prefetch.
+- [ ] Copot bersih menghapus tambahan baru dan mempertahankan alat pemilik; Homebrew/login sistem tetap mengikuti petunjuk pencopotan manual.

@@ -164,6 +164,11 @@ final class AppModel: ObservableObject {
         mainWindow?.open(path: path)
     }
 
+    func openPrerequisites() {
+        setupWindow = SetupAssistant(model: self, initialStep: 4)
+        setupWindow?.present()
+    }
+
     func openSetup() {
         if setupWindow == nil { setupWindow = SetupAssistant(model: self) }
         setupWindow?.present()

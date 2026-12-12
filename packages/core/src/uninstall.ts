@@ -398,12 +398,15 @@ export async function cleanUninstall(o: UninstallOptions): Promise<UninstallRepo
     /* 10. berkas, cache, dan folder yang dibuat installer */
     const zprofile = path.join(home, ".zprofile");
     const fresh = of("new_cache", "new_file", "new_dir").filter((e) => e.value !== zprofile).reverse();
-    const unsafe = fresh.filter((e) => !insideHome(e.value, home) || e.value === claudiaHome || e.value.startsWith(claudiaHome + path.sep));
+    // Models and the private browser cache belong to the final data confirmation.
+    const inData = fresh.filter((e) => e.value === claudiaHome || e.value.startsWith(claudiaHome + path.sep));
+    for (const e of inData) done.add(e);
+    const unsafe = fresh.filter((e) => !inData.includes(e) && !insideHome(e.value, home));
     for (const e of unsafe) {
       left.push({ item: e.value, reason: "di luar HOME atau di folder data; tidak dihapus otomatis" });
       done.add(e);
     }
-    const todo = fresh.filter((e) => !unsafe.includes(e));
+    const todo = fresh.filter((e) => !unsafe.includes(e) && !inData.includes(e));
     const existing = todo.filter((e) => fs.existsSync(e.value) || fs.lstatSync(e.value, { throwIfNoEntry: false }));
     for (const e of todo) if (!existing.includes(e)) done.add(e);
     if (existing.length) {
