@@ -17,6 +17,7 @@ import { enqueueRun } from "../runs/repo.js";
 import { getAddonManifest } from "../addons.js";
 import { COMPUTER_USE_TOOLS } from "../computer-use.js";
 import { ensureMemoryGitignored, renderPersonaMemoryFile } from "../memory.js";
+import { ensureOutputsGitignored } from "../outputs.js";
 
 Handlebars.registerHelper("eq", (a: unknown, b: unknown) => a === b);
 Handlebars.registerHelper("join", (arr: unknown, sep: unknown) =>
@@ -43,7 +44,8 @@ export function mergeWithPack(spec: Partial<PersonaSpec> & { id: string; name: s
     role_pack: spec.role_pack ?? pack?.id ?? "umum",
     agents: byId(d.agents, spec.agents),
     skills: byId(d.skills, spec.skills),
-    jobs: byId(d.jobs, spec.jobs),
+    // C2: misi bawaan role pack hanya usulan nonaktif sampai pemilik menyalakannya atau wawancara memilihnya.
+    jobs: byId((d.jobs ?? []).map((j) => ({ ...j, enabled: false })), spec.jobs),
     browser_profiles: byId(d.browser_profiles, spec.browser_profiles),
     rules: [...new Set([...(d.rules ?? []), ...(spec.rules ?? [])])],
     policy: {
@@ -97,6 +99,7 @@ export function validateReferences(p: PersonaSpec): void {
     }
     if (new Set(b.pages.map((x) => x.url)).size !== b.pages.length) errs.push(`stasiun ${b.id}: alamat halaman tidak boleh berulang`);
   }
+  if (p.first_mission && !p.jobs.some((j) => j.id === p.first_mission)) errs.push(`misi pertama "${p.first_mission}" tidak ada di daftar job`);
   if (errs.length) throw new Error(`Referensi persona tidak konsisten:\n- ${errs.join("\n- ")}`);
 }
 
@@ -183,9 +186,11 @@ export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string
   fs.mkdirSync(path.join(dir, "knowledge"), { recursive: true });
   const idx = path.join(dir, "knowledge", "INDEX.md");
   if (!fs.existsSync(idx)) put("knowledge/INDEX.md", "# Knowledge\n\nDaftar dokumen rujukan persona ini. Diperbarui otomatis saat unggah.\n");
-  if (!fs.existsSync(path.join(dir, ".gitignore"))) put(".gitignore", "*.tmp\n.DS_Store\ningatan.md\n");
+  if (!fs.existsSync(path.join(dir, ".gitignore"))) put(".gitignore", "*.tmp\n.DS_Store\ningatan.md\nhasil/\n");
   // Ingatan disematkan (dimuat CLAUDE.md lewat @ingatan.md). Hasil generator dari database, tidak masuk git.
   ensureMemoryGitignored(dir);
+  // Berkas hasil misi adalah data pemilik, bukan aturan: tidak masuk riwayat persona.
+  ensureOutputsGitignored(dir);
   writeFileAtomic(path.join(dir, "ingatan.md"), renderPersonaMemoryFile(db, spec.id));
 
   syncPersonaToDb(db, spec, toCron);

@@ -206,6 +206,8 @@ export const PersonaSpecSchema = z.object({
   agents: z.array(AgentSpecSchema).default([]),
   skills: z.array(SkillSpecSchema).default([]),
   jobs: z.array(JobSpecSchema).default([]),
+  /** Misi pertama yang dicoba dengan berkas pemilik di akhir wizard (dipilih saat wawancara). Lihat first-mission.ts. */
+  first_mission: id.optional(),
   rules: z.array(z.string()).default([]),
   policy: PolicySchema.default({}),
   report_to: z.array(z.string()).default([]),

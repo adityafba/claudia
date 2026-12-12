@@ -5,6 +5,7 @@ import { paths, assertId } from "./paths.js";
 import { type DB, nowIso, audit } from "./db.js";
 import { prereqEnvironment } from "./prereqs.js";
 import { events } from "./events.js";
+import { transition } from "./runs/repo.js";
 
 /** Versi Playwright MCP yang sudah diuji. Dinaikkan hanya setelah lolos uji. */
 export const PLAYWRIGHT_MCP_VERSION = "0.0.87";
@@ -175,5 +176,22 @@ export async function checkSession(db: DB, id: string): Promise<BrowserProfileRo
   }
   db.prepare("UPDATE browser_profiles SET session_status = ?, checked_at = ? WHERE id = ?").run(status, nowIso(), id);
   events.emit({ type: "profile.session", data: { id, status } });
+  if (status === "active") resumeBlockedRuns(db, id);
   return status;
+}
+
+/**
+ * Misi yang tertahan karena stasiun ini belum login/kedaluwarsa diantre lagi begitu pemeriksaan menyatakan sesi aktif.
+ * Pemeriksaan ulang di awal run tetap berlaku (stasiun lain yang belum siap menahannya lagi).
+ */
+export function resumeBlockedRuns(db: DB, profileId: string): number[] {
+  const rows = db
+    .prepare(
+      `SELECT r.id FROM runs r JOIN jobs j ON j.persona_id = r.persona_id AND j.id = r.job_id
+       WHERE r.status = 'blocked' AND j.requires_profiles LIKE ?`,
+    )
+    .all(`%${JSON.stringify(profileId)}%`) as { id: number }[];
+  for (const r of rows) transition(db, r.id, "queued", { not_before: nowIso(), error: null });
+  if (rows.length) audit(db, "system", "run.unblocked", profileId, { runs: rows.map((r) => r.id) });
+  return rows.map((r) => r.id);
 }

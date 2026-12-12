@@ -34,7 +34,11 @@ beforeAll(() => {
     pack,
   );
   spec.jobs.find((j) => j.id === "input-nilai")!.requires_profiles = ["siakad"];
+  // C2: misi bawaan role pack mati sampai pemilik menyalakannya; di sini pemilik menyalakan rekap mingguan.
+  spec.jobs.find((j) => j.id === "rekap-tugas-mingguan")!.enabled = true;
   writePersona(db, spec);
+  // Pemilik sudah login ke SIAKAD (stasiun `unknown` menahan misi).
+  db.prepare("UPDATE browser_profiles SET session_status = 'active' WHERE id = 'siakad'").run();
 });
 
 /** Ambil run berikutnya dan eksekusi dengan pemanggil Claude buatan. */

@@ -18,7 +18,7 @@ import {
   addStationPage, removeStationPage, setMissionBrowse, stationPagesFor, stationReadingRows, STATION_READING, browseGrant,
   listAddonManifests, getAddonRow, configureAddon, testAddon, disableAddon, addonLoginCommand,
   runDoctor, summarize, backupArchive, MIN_PASSPHRASE, privacyStatus, acknowledgePrivacy, notifier, activeChannels, secrets, secretKeys, describeCron, resyncPersonas,
-  PAUSE_KEY, logger, paths, stepsFromLog, jobRunPrompt, addMemory, searchMemories,
+  PAUSE_KEY, logger, paths, stepsFromLog, jobRunPrompt, addMemory, searchMemories, runOutputs,
 } from "@claudia/core";
 import type { Ctx } from "./context.js";
 import { registerSse, type SseOptions } from "./routes/sse.js";
@@ -33,6 +33,7 @@ import { registerOrcaRoutes } from "./routes/orca.js";
 import { registerMemoryRoutes } from "./routes/memory.js";
 import { registerChannelRoutes } from "./routes/channels.js";
 import { registerInboxRoutes } from "./routes/inbox.js";
+import { registerResultRoutes } from "./routes/results.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -128,6 +129,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   registerMemoryRoutes(app, ctx);
   registerChannelRoutes(app, ctx);
   registerInboxRoutes(app, ctx);
+  registerResultRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 
@@ -297,7 +299,11 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
         ? stepsFromLog(fs.readFileSync(run.log_path, "utf8").split("\n").slice(-2000).join("\n"))
         : [];
     const approvals = db.prepare("SELECT * FROM approvals WHERE run_id = ?").all(run.id);
-    return { run: { ...run, title: runTitle(db, run), status_label: STATUS_LABEL[run.status] }, steps: steps.slice(-300), approvals };
+    return {
+      run: { ...run, title: runTitle(db, run), status_label: STATUS_LABEL[run.status] }, steps: steps.slice(-300), approvals,
+      // C4: berkas hasil run ini (unduh lewat /api/personas/:id/results/:name)
+      outputs: run.started_at || run.source === "file" ? runOutputs(db, run) : [],
+    };
   });
 
   app.post("/api/runs", async (req) => {

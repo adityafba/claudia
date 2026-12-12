@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { paths, assertId } from "./paths.js";
 import { type DB, audit } from "./db.js";
 import { personaDir } from "./persona/store.js";
 import { PRIVATE_KNOWLEDGE_DIR } from "./policy.js";
 
-const TEXT_EXT = new Set([".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".html", ".htm"]);
+const TEXT_EXT = new Set([".md", ".txt", ".csv", ".tsv", ".json", ".yaml", ".yml", ".html", ".htm"]);
 const MAX_BYTES = 50 * 1024 * 1024;
 
 export function knowledgeDir(personaId: string | "shared"): string {
@@ -19,10 +20,20 @@ function safeName(name: string): string {
   return base.slice(0, 180);
 }
 
-/** Ambil teks dari dokumen: teks biasa langsung, PDF lewat pdftotext, Office lewat textutil (macOS). */
+/** Pengubah Excel → teks (table/to-text.js), dijalankan sebagai proses anak supaya extractText tetap sinkron. */
+const SHEET_TO_TEXT = fileURLToPath(new URL("./table/to-text.js", import.meta.url));
+
+/**
+ * Ambil teks dari dokumen: teks biasa langsung, Excel (.xlsx) per lembar sebagai CSV, PDF lewat pdftotext,
+ * Office lewat textutil (macOS). Gagal = teks kosong (dokumen tetap tersimpan, hanya tidak bisa dicari).
+ */
 export function extractText(file: string): string {
   const ext = path.extname(file).toLowerCase();
   if (TEXT_EXT.has(ext)) return fs.readFileSync(file, "utf8");
+  if (ext === ".xlsx") {
+    const r = spawnSync(process.execPath, [SHEET_TO_TEXT, file], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 120_000 });
+    return r.status === 0 ? r.stdout : "";
+  }
   if (ext === ".pdf") {
     const r = spawnSync("pdftotext", ["-layout", file, "-"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     if (r.status === 0) return r.stdout;

@@ -42,6 +42,17 @@ export const RolePackSchema = z.object({
   limitations: z.array(z.string()).default([]),
   /** contoh peran Claudia yang cocok untuk profesi ini (bahan usulan peran) */
   roles: z.array(RoleTemplateSchema).default([]),
+  /** berkas contoh (di folder pack `contoh/`) untuk uji pertama tanpa berkas pemilik */
+  samples: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/),
+        file: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,80}\.(csv|xlsx)$/, "berkas contoh: nama .csv/.xlsx di folder contoh/"),
+        label: z.string().min(3),
+        description: z.string().min(3),
+      }),
+    )
+    .default([]),
 }).superRefine((p, ctx) => {
   const seen = new Set<string>();
   for (const s of p.stages)

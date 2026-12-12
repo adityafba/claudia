@@ -147,3 +147,8 @@ defaults:
         approval_points: []
         on_failure: "Sebutkan hari yang datanya hilang dan buat laporan dari data yang ada"
       respect_working_hours: false
+samples:
+  - id: ekspor-pesanan
+    file: ekspor-pesanan.csv
+    label: "Ekspor pesanan toko"
+    description: "10 pesanan seminggu: produk, jumlah, total, status, kota."

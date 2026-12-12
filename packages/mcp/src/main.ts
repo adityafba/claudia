@@ -234,5 +234,113 @@ server.registerTool(
   },
 );
 
+/* ---------------- tabel (C5): baca dan hitung pasti, tanpa jaringan ---------------- */
+
+type Cell = string | number | boolean | null;
+const cellText = (c: Cell) => (c === null ? "" : String(c).replace(/\s+/g, " ").slice(0, 200));
+const tableText = (header: string[], rows: Cell[][]) =>
+  [header.join(" | "), header.map(() => "---").join(" | "), ...rows.map((r) => r.map(cellText).join(" | "))].join("\n");
+const fileArg = z
+  .string()
+  .min(1)
+  .max(300)
+  .describe('Berkas .xlsx/.csv di Arsip persona ("knowledge/rekap.xlsx"), folder hasil ("hasil/x.csv"), atau Arsip Bersama ("bersama/x.xlsx")');
+const sheetArg = z.union([z.string().max(100), z.number().int().min(1)]).optional().describe("Nama lembar atau nomor mulai 1; bawaan lembar pertama yang berisi");
+
+server.registerTool(
+  "table_read",
+  {
+    title: "Baca tabel",
+    description: "Baca tabel Excel/CSV dari Arsip atau folder hasil persona ini, per halaman. Menampilkan lembar, kolom, dan baris.",
+    inputSchema: { file: fileArg, sheet: sheetArg, offset: z.number().int().min(0).optional(), limit: z.number().int().min(1).max(200).optional() },
+  },
+  async (a) => {
+    try {
+      const r = (await call("POST", "/internal/table/read", { runId: RUN_ID, ...a })) as {
+        sheet: string; sheets: string[]; header: string[]; total: number; offset: number; rows: Cell[][];
+      };
+      const end = r.offset + r.rows.length;
+      return ok(
+        `Lembar "${r.sheet}" (semua lembar: ${r.sheets.join(", ")}). ${r.total} baris data; menampilkan ${r.rows.length ? `${r.offset + 1}–${end}` : "0"}.\n\n${tableText(r.header, r.rows)}` +
+          (end < r.total ? `\n\nMasih ada ${r.total - end} baris: panggil lagi dengan offset ${end}.` : ""),
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+const filterSchema = z.object({
+  column: z.string(),
+  op: z.enum(["=", "!=", ">", ">=", "<", "<=", "contains", "empty", "not_empty"]),
+  value: z.union([z.string(), z.number()]).optional(),
+});
+
+server.registerTool(
+  "table_query",
+  {
+    title: "Hitung tabel",
+    description:
+      "Hitung secara pasti atas tabel Excel/CSV: saring, kolom berbobot (mis. nilai akhir 0.3*Tugas+0.3*UTS+0.4*UAS), huruf mutu dari ambang, " +
+      "kelompok + jumlah/total/rata-rata/terkecil/terbesar, urutkan. Angka format Indonesia (1.250.000; 85,5; Rp) dikenali. " +
+      "Pakai ini, jangan menghitung di kepala.",
+    inputSchema: {
+      file: fileArg,
+      sheet: sheetArg,
+      filter: z.array(filterSchema).optional(),
+      derive: z.array(z.object({ as: z.string(), weights: z.record(z.number()), round: z.number().int().min(0).max(6).optional() })).optional()
+        .describe('Kolom baru = jumlah berbobot, mis. [{"as":"Nilai Akhir","weights":{"Tugas":0.3,"UTS":0.3,"UAS":0.4},"round":2}]'),
+      bands: z.array(z.object({ column: z.string(), as: z.string(), scale: z.array(z.object({ min: z.number(), label: z.string() })) })).optional()
+        .describe('Label dari ambang, mis. huruf mutu: [{"column":"Nilai Akhir","as":"Huruf","scale":[{"min":85,"label":"A"},{"min":70,"label":"B"},{"min":0,"label":"C"}]}]'),
+      groupBy: z.array(z.string()).optional(),
+      aggregate: z.array(z.object({ fn: z.enum(["count", "sum", "avg", "min", "max"]), column: z.string().optional(), as: z.string().optional() })).optional(),
+      sort: z.array(z.object({ column: z.string(), dir: z.enum(["asc", "desc"]).optional() })).optional(),
+      columns: z.array(z.string()).optional().describe("Kolom yang ditampilkan (urut)"),
+      limit: z.number().int().min(1).max(1000).optional(),
+      offset: z.number().int().min(0).optional(),
+    },
+  },
+  async ({ file, sheet, ...query }) => {
+    try {
+      const r = (await call("POST", "/internal/table/query", { runId: RUN_ID, file, sheet, query })) as {
+        sheet: string; header: string[]; rows: Cell[][]; total: number; notes: string[];
+      };
+      return ok(
+        `Hasil dari lembar "${r.sheet}": ${r.total} baris${r.rows.length < r.total ? ` (ditampilkan ${r.rows.length})` : ""}.` +
+          `${r.notes.length ? `\nCatatan: ${r.notes.join(" ")}` : ""}\n\n${tableText(r.header, r.rows)}`,
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+const cellSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+server.registerTool(
+  "table_write",
+  {
+    title: "Simpan tabel hasil",
+    description:
+      "Simpan tabel hasil sebagai berkas .xlsx (disarankan, bisa beberapa lembar) atau .csv (lembar pertama saja) di folder hasil/ persona ini. " +
+      "Berkas muncul di layar Hasil dan dikirim ke pemilik saat misi selesai. Hanya bisa menulis di folder hasil/.",
+    inputSchema: {
+      name: z.string().min(1).max(120).describe('Nama berkas tanpa folder, mis. "nilai-akhir-kelas-a.xlsx"'),
+      sheets: z
+        .array(z.object({ name: z.string().min(1).max(60), header: z.array(z.string()).min(1), rows: z.array(z.array(cellSchema)) }))
+        .min(1)
+        .max(10),
+    },
+  },
+  async ({ name, sheets }) => {
+    try {
+      const r = (await call("POST", "/internal/table/write", { runId: RUN_ID, name, sheets }, 60_000)) as { path: string; bytes: number };
+      return ok(`Tersimpan: ${r.path} (${Math.ceil(r.bytes / 1024)} KB).`);
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
 const transport = new StdioServerTransport();
 await server.connect(transport);

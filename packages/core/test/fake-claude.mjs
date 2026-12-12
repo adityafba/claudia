@@ -167,6 +167,38 @@ if ((mode === "success" || mode === "interview") && fs.existsSync(metaFile) && f
   }
 }
 
+// Uji pertama dengan berkas (Fase Q): pakai tool tabel lewat API internal daemon seperti server MCP claudia,
+// lalu tulis ringkasan latihan. Tanpa daemon (tes core), cukup ringkasan dari angka pasti di prompt.
+if (mode === "success" && prompt.startsWith("[UJI BERKAS]")) {
+  const file = prompt.match(/"knowledge\/([^"]+)"/)?.[1];
+  const pasti = (prompt.split("(dari kode, boleh dipakai dan dirujuk):\n")[1] ?? "").split("\n\nBerkas hasil")[0];
+  let wrote = "";
+  try {
+    const cfg = args.includes("--mcp-config") ? JSON.parse(fs.readFileSync(args[args.indexOf("--mcp-config") + 1], "utf8")) : null;
+    const env = cfg?.mcpServers?.claudia?.env;
+    if (env && file) {
+      const post = (p, body) =>
+        fetch(`${env.CLAUDIA_API}${p}`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${env.CLAUDIA_TOKEN}`, "content-type": "application/json" },
+          body: JSON.stringify({ runId: Number(env.CLAUDIA_RUN_ID), ...body }),
+          signal: AbortSignal.timeout(5000),
+        }).then((r) => r.json());
+      const t = await post("/internal/table/read", { file: `knowledge/${file}`, limit: 200 });
+      if (Array.isArray(t.header)) {
+        const w = await post("/internal/table/write", { name: "hasil-latihan.xlsx", sheets: [{ name: "Data diperiksa", header: t.header, rows: t.rows }] });
+        wrote = w.path ?? "";
+      }
+    }
+  } catch {
+    /* daemon tidak berjalan: cukup ringkasan */
+  }
+  okResult(
+    `Ringkasan latihan (Claude palsu, bukan hasil Claude asli):\n${pasti.split("\n").slice(0, 6).join("\n")}` +
+      `${wrote ? `\nTabel diperiksa tersimpan di ${wrote}.` : ""}\nSaran: nyalakan misi ini supaya berjalan rutin.`,
+  );
+}
+
 switch (mode) {
   case "success":
     okResult();

@@ -147,3 +147,8 @@ defaults:
         recipient: "pemilik"
         approval_points: ["input atau ubah nilai di sistem akademik"]
         on_failure: "Berhenti, simpan tabel di hasil/, dan laporkan baris yang gagal"
+samples:
+  - id: rekap-nilai
+    file: rekap-nilai.csv
+    label: "Rekap nilai satu mata kuliah"
+    description: "12 mahasiswa, dua kelas: tugas, UTS, UAS, kehadiran."
