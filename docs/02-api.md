@@ -258,6 +258,7 @@ Jadwal tidak dikenali → 400; persona tidak ada → 404.
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
 | GET/PUT | `/api/settings` | lihat `server.ts`; PUT menerima ownerName, defaultPersona, timezone, concurrency, energyBudget24h, defaultTimeoutSec, approvalTtlHours, telegram/whatsapp enabled + allowlist, `accounts: {autoSwitch}`; GET memuat `energyBudget24h` dan `accounts: {autoSwitch}` |
+| — | `/api/settings` → `daily` | Fase U: `{reminderHours 0–48, morningBrief {enabled, time "HH:MM"}, photos "tanya"\|"arsip"\|"mati", webUrl ""\|https://…}`; PUT menerima sebagian |
 | POST | `/api/settings/telegram-token` | `{token}` → Keychain |
 | GET | `/api/channels/whatsapp/qr` | `{status: "mati"\|"menunggu-scan"\|"tersambung"\|"galat", message, paired, qrDataUrl?, expiresAt?}`. QR berupa PNG data URL, `cache-control: no-store`, tidak pernah dicatat ke log |
 | POST | `/api/channels/whatsapp/connect` | `{}` → mengaktifkan kanal dan memulai sambungan baru (kode QR baru); balasan seperti GET |

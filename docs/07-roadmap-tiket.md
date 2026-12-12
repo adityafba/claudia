@@ -314,6 +314,25 @@ Bukti: [bukti/q-nilai-pertama.md](bukti/q-nilai-pertama.md).
 dalam tes; tool tulis tabel hanya bisa menulis di `hasil/`; teks layar utama Bahasa Indonesia tanpa istilah teknis dan tidak
 mengklaim data tetap di Mac.
 
+## Fase U — Putaran harian di HP
+
+Temuan: [13-analisa-kekurangan.md](13-analisa-kekurangan.md) D2, D3, E2, E4, E5, H2, H3 dan bagian 3 nomor 3.
+Bukti: [bukti/u-putaran-harian.md](bukti/u-putaran-harian.md).
+
+| Tiket | Hasil | Status |
+| --- | --- | --- |
+| U1 | E5: satu sumber teks chat `core/pesan.ts` (glosarium: misi, Keputusan, energi, stasiun, Arsip, peran); perintah Indonesia `/misi`, `/jalankan`, `/keputusan`, `/setuju`, `/tolak`, `/peran`, `/hentikan`, `/bantuan` dengan alias lama (`/jobs`, `/run`, `/approve`, `/reject`, `/persona`, `/stop`, `/help`) yang tidak ditampilkan; menu Telegram berbahasa Indonesia; label misi «judul» (Peran) di notifikasi selesai/gagal; tes memindai semua teks `pesan.ts` dan balasan chat untuk "run #", "job", "approval", "persona" | Selesai dengan kanal tiruan |
+| U2 | E4: kartu keputusan yang isinya tidak muat satu pesan tidak punya tombol/petunjuk Setujui, hanya ringkasan + "Lihat lengkap di Claudia" (`daily.webUrl`) atau "buka Claudia di Mac"; menyetujui dari chat selalu dua langkah lewat kode 6 angka sekali pakai (2 menit, terikat chat + nomor keputusan) yang diperiksa di `gateway/keputusan.ts`, juga untuk tombol yang dipalsukan dan jalur ketik WhatsApp (`setuju 12` → `ya <kode>`) | Selesai dengan kanal tiruan |
+| U3 | D3: pengingat sekali `daily.reminderHours` (bawaan 3) jam sebelum keputusan hangus (kartu yang sama bertanda pengingat; izin berumur lebih pendek tidak diingatkan); kabar saat hangus dengan pilihan "Siapkan lagi" → `prepareAgain()` membuat run BARU fase normal dari misi asal (tanpa sesi, izin klik, atau induk; draf pelanggan ditolak) | Selesai dengan kanal tiruan |
+| U4 | D2/H3: satu kabar "energi habis, dilanjutkan sekitar pukul X" per jendela cooldown (juga saat semua akun habis), satu kabar "energi pulih" saat misi pertama berhasil lagi; daemon yang mati > 10 menit mengirim "Claudia aktif lagi" berisi lama mati, jadwal yang dikerjakan/dilewati, dan misi terputus | Selesai dengan kanal tiruan |
+| U5 | E2: foto Telegram (`message:photo`) dan gambar WhatsApp (maks 10 MB, JPG/PNG/WEBP/HEIC) disimpan di `<persona>/masuk/` (folder 0700, berkas 0600, tidak ikut git persona), lalu ditanya "Simpan ke Arsip atau kerjakan sekarang?"; kerjakan = misi obrolan dengan path foto untuk tool Read; simpan = Arsip 0600; pengaturan bisa langsung ke Arsip atau menolak foto | Selesai dengan kanal tiruan |
+| U6 | H2 + Pengaturan: ringkasan pagi (bawaan mati, jam disetel, zona waktu pemilik, sampai 3 jam terlambat) berisi misi selesai, gagal, keputusan menunggu, energi; kartu "Putaran harian di HP" di Pengaturan → Kanal chat (pengingat, ringkasan pagi, foto, alamat Claudia dari HP) | Selesai; diperiksa di Chrome |
+| U7 | Uji di HP sungguhan: Telegram dan WhatsApp asli, kartu panjang, dua kali tekan, pengingat, hangus + Siapkan lagi, foto, ringkasan pagi, kabar energi dan "aktif lagi" | Belum; wajib pemilik (checklist di `docs/08`) |
+
+**Terima bila:** tes core/daemon/web hijau dengan claude palsu dan klien kanal tiruan (tidak pernah menghubungi
+Telegram/WhatsApp asli); approval tetap ditegakkan lewat tool; run fase approved tidak pernah diulang (Siapkan lagi selalu
+run baru fase normal); tidak ada rahasia di log; teks chat tanpa istilah teknis.
+
 ## Templat tiket baru
 
 ```
