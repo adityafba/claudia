@@ -18,6 +18,19 @@ mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$CONTENTS/Library/LaunchAgents
 cp "$BIN_DIR/Claudia" "$CONTENTS/MacOS/Claudia"
 cp "$MAC_ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 cp "$MAC_ROOT/Resources/LaunchAgents/"*.plist "$CONTENTS/Library/LaunchAgents/"
+ICON_SOURCE="$REPO_ROOT/apps/web/app/icon.svg"
+if [[ -f "$ICON_SOURCE" ]]; then
+  qlmanage -t -s 1024 -o "$STAGE" "$ICON_SOURCE" >/dev/null 2>&1
+  ICON_PNG="$STAGE/icon.svg.png"
+  ICON_SET="$STAGE/AppIcon.iconset"
+  mkdir -p "$ICON_SET"
+  for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" "$ICON_PNG" --out "$ICON_SET/icon_${size}x${size}.png" >/dev/null
+    retina=$((size * 2))
+    sips -z "$retina" "$retina" "$ICON_PNG" --out "$ICON_SET/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICON_SET" -o "$CONTENTS/Resources/AppIcon.icns"
+fi
 
 if [[ "$WITH_RUNTIME" == 1 ]]; then
   cd "$REPO_ROOT"

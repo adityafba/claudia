@@ -128,6 +128,7 @@ private struct SetupView: View {
                         .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(gold).foregroundStyle(.black)
                         .controlSize(.large)
                 }
+                Text("Claudia by a.f.b.a").font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 12)
             }.padding(.horizontal, 52).padding(.top, 48).padding(.bottom, 32)
         }.frame(width: 860, height: 600)
             .task(id: step) { await checks.poll(step: step) }

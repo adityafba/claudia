@@ -24,6 +24,11 @@ struct ClaudiaApp: App {
                 Button("Nonaktifkan layanan aplikasi") { model.unregisterServices() }
                 Button("Buka Item Masuk") { BackgroundServices.openSettings() }
             }
+            Button("Tentang Claudia") {
+                NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Claudia",
+                    .credits: NSAttributedString(string: "Claudia by a.f.b.a")])
+                NSApp.activate(ignoringOtherApps: true)
+            }
             Divider()
             Button("Keluar") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
         } label: {
