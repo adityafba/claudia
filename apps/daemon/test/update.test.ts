@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
-import { initHome, Worker, Scheduler, loadConfig, openDb, kvGet, setUpdateState, getUpdateState, paths, type DB, type Config } from "@claudia/core";
+import { initHome, Worker, Scheduler, loadConfig, openDb, kvGet, kvSet, maskUrl, setUpdateState, getUpdateState, paths, type DB, type Config } from "@claudia/core";
 import { buildServer } from "../src/server.js";
 import { liveConfig } from "../src/context.js";
 
@@ -66,6 +66,26 @@ const get = async (url: string) => app.inject({ url, headers: auth });
 const send = async (method: "POST" | "PUT", url: string, payload: unknown = {}) => app.inject({ method, url, headers: auth, payload: payload as object });
 
 describe("API pembaruan", () => {
+  it("PUT sumber memerlukan token, memvalidasi HTTPS/SSH/path absolut, dan menghapus cache sumber lama", async () => {
+    expect((await app.inject({ method: "PUT", url: "/api/update/source", payload: { url: remote } })).statusCode).toBe(401);
+    for (const url of ["", "repo/relatif", "http://example.com/a.git", "file:///tmp/a.git", "ext::sh -c evil", "--upload-pack=x", "https://", "https://example.com/a\n.git"]) {
+      const r = await send("PUT", "/api/update/source", { url });
+      expect(r.statusCode, url).toBe(400);
+      expect(r.json().error).toMatch(/sumber/i);
+    }
+    expect((await send("PUT", "/api/update/source", {})).statusCode).toBe(400);
+    for (const url of ["https://github.com/pemilik/claudia.git", "ssh://git@github.com/pemilik/claudia.git", "git@github.com:pemilik/claudia.git", remote]) {
+      kvSet(db, "update.check", "hasil sumber lama");
+      const r = await send("PUT", "/api/update/source", { url: ` ${url} ` });
+      expect(r.statusCode, r.body).toBe(200);
+      expect(r.json().source).toEqual({ configured: true, url: maskUrl(url) });
+      expect(g(appDir, "remote", "get-url", "origin")).toBe(url);
+    }
+    setUpdateState(db, { state: "applying", message: "Uji", pid: process.pid });
+    expect((await send("PUT", "/api/update/source", { url: remote })).statusCode).toBe(409);
+    setUpdateState(db, { state: "idle", message: "" });
+    expect(kvGet(db, "update.check")).toBe("");
+  });
   it("wajib token; /api/health memuat versi dan commit", async () => {
     expect((await app.inject({ url: "/api/update" })).statusCode).toBe(401);
     expect((await app.inject({ method: "POST", url: "/api/update/apply", payload: {} })).statusCode).toBe(401);

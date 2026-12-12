@@ -4,6 +4,12 @@
  */
 import type { ClaudeAccountDto } from "./types";
 
+/** Jangan menyimpan ulang URL tersamar yang belum diedit; validasi transport tetap di daemon. */
+export function updateSourceChange(raw: string, current: string | null): { url: string; canSave: boolean } {
+  const url = raw.trim();
+  return { url, canSave: url.length > 0 && url !== (current ?? "").trim() };
+}
+
 // ---------------------------------------------------------------------------
 // Zona waktu
 

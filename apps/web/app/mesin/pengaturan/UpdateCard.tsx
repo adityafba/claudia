@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useApi, api, fmtDate } from "@/lib/client";
 import { ActionButton, Badge, ErrorNote } from "@/components/ui";
+import { UpdateSourceField } from "@/game/settings/UpdateSourceField";
 
 /** Bentuk respons GET /api/update (docs/02-api.md "Pembaruan"). */
 interface UpdateStatus {
@@ -87,9 +88,10 @@ export default function UpdateCard() {
       {msg && <div className="notice ok">{msg}</div>}
       <ErrorNote error={err} />
 
+      <UpdateSourceField url={data.source.url} disabled={applying} onSaved={reload} />
       {!data.source.configured ? (
         <div className="notice warn">
-          Sumber pembaruan belum diatur. Di Terminal Mac mini jalankan: <code>claudia update --sumber &lt;url-git&gt;</code>
+          Isi sumber pembaruan di atas, lalu tekan Simpan sumber.
         </div>
       ) : (
         <>

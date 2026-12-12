@@ -146,6 +146,7 @@ Tidak ada rahasia; URL sumber yang memuat kredensial disamarkan (`https://***@ho
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
 | GET | `/api/update` | Status dari hasil periksa TERAKHIR (tanpa jaringan). Bentuk di bawah. |
+| PUT | `/api/update/source` | `{url: string}` → status. HTTPS, SSH (`ssh://` atau `git@host:repo`), atau path lokal absolut; memakai `setUpdateSource` seperti CLI. 400 untuk alamat salah, 409 saat memperbarui/bukan repo git. Menghapus hasil pemeriksaan sumber lama. Tersedia di Pengaturan → Pembaruan dan Ruang mesin. |
 | POST | `/api/update/check` | Periksa sekarang (`git fetch --tags`, batas 60 dtk) → status yang sama + `error: string \| null` (mis. tanpa internet, sumber belum diatur; HTTP tetap 200). 409 bila sedang memperbarui |
 | POST | `/api/update/apply` | `{skipDryRun?: boolean}` → **202** `{state: "applying", message}`. Menjalankan `claudia update --ya` sebagai proses TERLEPAS (`detached`, tahan restart daemon). 409 bila sudah berjalan atau sumber belum diatur |
 | POST | `/api/update/rollback` | `{restoreDb?: "auto"\|"yes"\|"no"}` → **202**. Menjalankan `claudia rollback --ya`. 409 bila tidak ada versi sebelumnya |

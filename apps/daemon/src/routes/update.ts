@@ -5,7 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   appRoot, paths, updateConfig, updateStatus, checkAndStore, getUpdateState, setUpdateState, getUpdateSource, currentRelease,
-  readPrevious, checkForUpdate, UpdateError, NO_SOURCE_MESSAGE, logger, type ReleaseInfo,
+  readPrevious, checkForUpdate, setUpdateSource, kvSet, UpdateError, NO_SOURCE_MESSAGE, logger, type ReleaseInfo,
 } from "@claudia/core";
 import type { Ctx } from "../context.js";
 
@@ -76,6 +76,21 @@ export function registerUpdateRoutes(app: FastifyInstance, ctx: Ctx): void {
   };
 
   app.get("/api/update", async () => status());
+
+  app.put("/api/update/source", async (req) => {
+    const { url } = parse(z.object({ url: z.string({ required_error: "Alamat sumber wajib diisi.", invalid_type_error: "Alamat sumber harus berupa teks." }).trim().min(1, "Alamat sumber wajib diisi.").max(4096, "Alamat sumber terlalu panjang.") }), req.body);
+    mustNotBeApplying();
+    try {
+      await setUpdateSource(url, deps().appDir);
+    } catch (e) {
+      if (e instanceof UpdateError) throw httpError(e.code === "bad-source" ? 400 : 409, e.message);
+      throw e;
+    }
+    // Hasil pemeriksaan repo lama tidak berlaku untuk sumber yang baru.
+    kvSet(db, "update.check", "");
+    updateConfig((c) => { c.update.available = undefined; });
+    return status();
+  });
 
   app.post("/api/update/check", async () => {
     mustNotBeApplying();

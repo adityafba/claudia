@@ -18,7 +18,15 @@ import {
   validateTelegramAllowlist,
   validateTelegramToken,
   validateWhatsappAllowlist,
+  updateSourceChange,
 } from "./helpers";
+
+it("sumber pembaruan: rapikan tepi, jaga spasi path, jangan simpan kosong/URL tersamar yang belum diedit", () => {
+  expect(updateSourceChange("  /tmp/repo lokal  ", null)).toEqual({ url: "/tmp/repo lokal", canSave: true });
+  expect(updateSourceChange("  ", null).canSave).toBe(false);
+  expect(updateSourceChange("https://***@github.com/a/b.git", "https://***@github.com/a/b.git").canSave).toBe(false);
+  expect(updateSourceChange(" https://github.com/a/b.git ", null).canSave).toBe(true);
+});
 
 describe("preset energi & validasi", () => {
   it("memetakan preset Hemat / Sedang / Banyak dan custom dengan tepat", () => {

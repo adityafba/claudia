@@ -6,6 +6,7 @@ import { InlineConfirm, SectionHeader, StatusPill, SwitchRow } from "./Controls"
 import { fetchDaemon, formatUpdateVersion } from "./helpers";
 import type { UpdateStatusDto } from "./types";
 import styles from "./settings.module.css";
+import { UpdateSourceField } from "./UpdateSourceField";
 
 export function UpdateSection({
   onFeedback,
@@ -208,10 +209,10 @@ export function UpdateSection({
             </p>
           )}
 
+          <UpdateSourceField url={data.source.url} disabled={applying || busy} onSaved={load} />
           {!data.source.configured ? (
             <div className={styles.inlineWarn}>
-              Sumber pembaruan belum diatur. Jalankan di Terminal Mac mini:{" "}
-              <code className={styles.codeInline}>claudia update --sumber &lt;url-git&gt;</code>
+              Isi sumber pembaruan di atas, lalu tekan Simpan sumber.
             </div>
           ) : (
             <>

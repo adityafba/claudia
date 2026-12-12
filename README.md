@@ -148,7 +148,7 @@ Satu versi sebelumnya selalu disimpan untuk `claudia rollback`. Cadangan databas
 memulihkannya bila skema database berubah (paksa dengan `--db`, tolak dengan `--tanpa-db`). Log: `~/claudia/logs/update.log`.
 
 - **Kanal**: `stable` (bawaan; tag `v0.1.1`, `v0.2.0`, …) atau `main` (commit terbaru): `claudia update --kanal main`.
-- **Sumber**: remote `origin` repo aplikasi. Belum ada? `claudia update --sumber https://github.com/pemilik/claudia.git`.
+- **Sumber**: isi **Sumber pembaruan** di Pengaturan → Pembaruan (juga di Ruang mesin), lalu **Simpan sumber**. Ini mengatur remote `origin` repo aplikasi; CLI alternatif: `claudia update --sumber https://github.com/pemilik/claudia.git`.
 - **Otomatis**: Claudia memeriksa sekali sehari dini hari dan memberi tahu lewat Telegram/WhatsApp sekali per versi. "Pasang otomatis" (mati secara bawaan)
   hanya memasang dini hari saat tidak ada pekerjaan berjalan.
 - Memakai `corepack pnpm` (atau `npx -y pnpm@<versi di package.json>`), tidak pernah `pnpm` global.
