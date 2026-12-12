@@ -1,14 +1,16 @@
 /* Kit UI bersama layar game. Hanya token dari styles/tokens.css; durasi gerak jadi 0 saat "Kurangi gerakan"
    (token --motion-* ditimpa di app/globals.css). */
 
-/* ---------- Panel: kaca gelap ---------- */
+/* ---------- Panel: kaca gelap berlapis (Apple-like material) ---------- */
 .panel {
   background: var(--panel-background);
-  -webkit-backdrop-filter: blur(var(--panel-blur));
-  backdrop-filter: blur(var(--panel-blur));
+  -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--panel-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--panel-highlight),
+    var(--panel-shadow);
   color: var(--color-text-primary);
   font-family: var(--font-body);
 }
@@ -32,13 +34,20 @@
   font-family: var(--font-body);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
+  letter-spacing: 0.01em;
   line-height: 1.2;
   cursor: pointer;
+  user-select: none;
   transition:
     background-color var(--motion-fast) var(--motion-ease-out),
     border-color var(--motion-fast) var(--motion-ease-out),
     box-shadow var(--motion-fast) var(--motion-ease-out),
-    color var(--motion-fast) var(--motion-ease-out);
+    color var(--motion-fast) var(--motion-ease-out),
+    transform var(--motion-fast) var(--motion-ease-out);
+}
+
+.button:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.985);
 }
 
 .button:focus-visible {
@@ -48,35 +57,53 @@
 
 .button:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.5;
   box-shadow: none;
+  transform: none;
 }
 
 .primary {
   background: var(--color-teal-500);
-  color: var(--color-space-0);
+  color: var(--color-text-on-teal);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    var(--panel-shadow-sm);
 }
 .primary:hover:not(:disabled) {
   background: var(--color-teal-300);
-  box-shadow: 0 0 24px var(--color-teal-glow);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    var(--panel-shadow-sm);
+}
+.primary:disabled {
+  background: var(--color-space-3);
+  border-color: var(--color-line-faint);
+  color: var(--color-text-muted);
+  opacity: 1;
 }
 
 .gold {
   background: var(--color-gold-500);
   color: var(--color-text-on-gold);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    var(--panel-shadow-sm);
 }
 .gold:hover:not(:disabled) {
   background: var(--color-gold-300);
-  box-shadow: 0 0 24px var(--color-gold-glow);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    var(--panel-shadow-sm);
 }
 .gold:focus-visible {
   outline-color: var(--color-gold-300);
 }
 
 .ghost {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.03);
   border-color: var(--color-line-soft);
   color: var(--color-text-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 .ghost:hover:not(:disabled) {
   border-color: var(--color-line-strong);
@@ -84,9 +111,88 @@
 }
 
 .small {
-  min-height: 32px;
+  min-height: 36px;
   padding: var(--space-1) var(--space-3);
   font-size: var(--font-size-sm);
+}
+
+/* ---------- Switch: sakelar on/off bersama ---------- */
+.switchControl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out);
+}
+.switchControl:hover:not(:disabled) {
+  border-color: var(--color-line-strong);
+  background: var(--color-line-faint);
+  color: var(--color-text-primary);
+}
+.switchControl:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 3px;
+}
+.switchControl:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.switchControl[aria-checked="true"] {
+  border-color: color-mix(in srgb, var(--color-teal-500) 45%, var(--color-line-soft));
+  color: var(--color-text-primary);
+}
+
+.switchTrack {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-line-soft);
+  background: var(--color-space-3);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out);
+}
+.switchTrack::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-secondary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition:
+    transform var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out);
+}
+.switchControl[aria-checked="true"] .switchTrack {
+  background: var(--color-teal-500);
+  border-color: var(--color-teal-500);
+}
+.switchControl[aria-checked="true"] .switchTrack::after {
+  transform: translateX(16px);
+  background: var(--color-text-on-teal);
+}
+.switchLabel {
+  min-width: 6ch;
+  text-align: left;
 }
 
 /* ---------- ConnectionIndicator ---------- */
@@ -94,14 +200,26 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 36px;
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-line-faint);
+  border: 1px solid var(--panel-border);
   border-radius: var(--radius-pill);
   background: var(--panel-background);
+  -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  box-shadow:
+    inset 0 1px 0 var(--panel-highlight),
+    var(--panel-shadow-sm);
   color: var(--color-text-secondary);
   font-family: var(--font-body);
   font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   letter-spacing: var(--letter-spacing-label);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .connection {
+    background: var(--color-space-2);
+  }
 }
 
 .dot {
@@ -143,7 +261,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   pointer-events: auto;
   animation: transmissionIn var(--motion-base) var(--motion-ease-out) both;
 }
@@ -153,7 +271,7 @@
   flex: none;
   width: 8px;
   height: 8px;
-  margin-top: 0.5em;
+  margin-top: 0.48em;
   border-radius: 50%;
   background: var(--tx-accent);
 }
@@ -174,7 +292,7 @@
   flex: 1;
   margin: 0;
   font-size: var(--font-size-sm);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .transmissionActions {
@@ -197,10 +315,12 @@
   cursor: pointer;
   transition:
     color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out),
     border-color var(--motion-fast) var(--motion-ease-out);
 }
 .iconButton:hover:not(:disabled) {
   color: var(--color-text-primary);
+  background: var(--color-line-faint);
   border-color: var(--color-line-soft);
 }
 .iconButton:focus-visible {
@@ -208,8 +328,9 @@
   outline-offset: 2px;
 }
 .iconButton[aria-pressed="true"] {
-  color: var(--color-gold-300);
-  border-color: var(--color-gold-glow);
+  color: var(--color-teal-300);
+  border-color: color-mix(in srgb, var(--color-teal-500) 45%, transparent);
+  background: color-mix(in srgb, var(--color-teal-500) 12%, transparent);
 }
 
 @keyframes transmissionIn {
@@ -238,16 +359,29 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 36px;
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-line-soft);
+  border: 1px solid var(--panel-border);
   border-radius: var(--radius-pill);
-  background: transparent;
+  background: var(--panel-background);
+  -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  box-shadow:
+    inset 0 1px 0 var(--panel-highlight),
+    var(--panel-shadow-sm);
   color: var(--color-text-secondary);
   font-family: var(--font-body);
   font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--motion-ease-out);
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .toggle {
+    background: var(--color-space-2);
+  }
 }
 .toggle:hover:not(:disabled) {
   border-color: var(--color-line-strong);
@@ -276,17 +410,22 @@
   height: 12px;
   border-radius: var(--radius-pill);
   background: var(--color-text-secondary);
-  transition: transform var(--motion-fast) var(--motion-ease-out);
+  transition:
+    transform var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out);
 }
 .toggle[aria-pressed="true"] .switch {
   background: var(--color-teal-500);
 }
 .toggle[aria-pressed="true"] .switch::after {
   transform: translateX(12px);
-  background: var(--color-space-0);
+  background: var(--color-text-on-teal);
 }
 
-/* Bila "Kurangi gerakan" aktif, animasi masuk ikut berhenti (token durasi sudah 0, ini pengaman). */
+/* Bila "Kurangi gerakan" aktif, animasi masuk dan transform tekan berhenti. */
 :global(:root[data-reduced-motion="true"]) .transmission {
   animation: none;
+}
+:global(:root[data-reduced-motion="true"]) .button:active {
+  transform: none;
 }

@@ -30,15 +30,15 @@
   padding: var(--space-5) var(--space-4) var(--space-4);
 }
 
-/* Di layar game: garis tipis di tepi bawah, di bawah HUD (HUD menjaga jarak 28px dari bawah). */
+/* Di layar game: garis tipis di tepi bawah, di atas panel konten (20) dan di bawah transmisi (30)/keputusan (40). */
 .footerOverlay {
   position: fixed;
   left: 0;
   right: 0;
   bottom: max(6px, env(safe-area-inset-bottom));
   pointer-events: none;
-  text-shadow: 0 0 8px var(--color-space-0);
-  z-index: 1;
+  text-shadow: 0 0 8px var(--color-space-0), 0 0 2px var(--color-space-0);
+  z-index: 25;
 }
 
 .by {
