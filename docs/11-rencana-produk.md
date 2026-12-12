@@ -17,7 +17,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Antre |
 | C10 | Suara (mati bawaan) | Antre |
 | C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, impor, tampilan, PIN) | Dikerjakan |
-| Desain | Design pass seluruh layar (web + app Mac) oleh Antigravity gemini-4-neon, material ala Apple, Ruang mesin bertema gelap | Dikerjakan |
+| Desain | Design pass seluruh layar (web + app Mac) oleh Antigravity gemini-4-neon, material ala Apple, Ruang mesin bertema gelap | Selesai (kontras 33/33 ≥ 4.5:1) |
 | Merek | Logo bintang + orbit, favicon, footer "Claudia by a.f.b.a" di semua layar, ikon app Mac | Selesai (ikon app di Fase D) |
 | Fase E | Multi-akun Claude (pola Orca), pindah akun saat kuota habis | Selesai |
 | Fase F | Bot: pemicu webhook (F1–F2); antena di peta (F3) | F1–F2 selesai, F3 dikerjakan |
