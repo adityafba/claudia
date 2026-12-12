@@ -5,7 +5,7 @@ import {
   initHome, updateConfig, listRolePacks, getRolePack, mergeWithPack, loadPersona, personaDir,
   startInterview, interviewTurn, chooseRoles, addInterviewAttachment, generateFromInterview, getInterview, interviewDir,
   interviewMessages, interviewStateView, parseTrailer, cleanForDisplay, visiblePartial, coverageOf, effectiveStages,
-  parseState, emptyState, statusBlock, assessJob, missionFromForm, addMissionFromForm, jobRunPrompt, writePersona,
+  parseState, emptyState, statusBlock, assessJob, missionFromForm, addMissionFromForm, jobRunPrompt, writePersona, updateSummary,
   type ClaudeInvocation, type ClaudeResult, type DB, type Config, type TurnStreamEvent,
 } from "../src/index.js";
 
@@ -51,6 +51,12 @@ describe("role pack J2", () => {
       const spec = mergeWithPack({ id: `uji-${p.id}`, name: p.name }, p);
       for (const j of spec.jobs) expect(j.contract, `${p.id}/${j.id}`).toBeTruthy();
     }
+  });
+  it("CLAUDE.md persona tidak menyebut berkas yang tidak pernah dibuat", () => {
+    writePersona(db, mergeWithPack({ id: "peta", name: "Peta", browser_profiles: [{ id: "toko", label: "Toko", login_url: "https://example.com", sensitive: true }] }, getRolePack("umum")));
+    const md = fs.readFileSync(path.join(personaDir("peta"), "CLAUDE.md"), "utf8");
+    expect(md).toContain("playwright-toko");
+    expect(md).not.toContain("knowledge/sites");
   });
   it("marketplace dan CS mewajibkan izin untuk kirim/ubah", () => {
     const m = getRolePack("marketplace");
@@ -185,6 +191,28 @@ describe("giliran wawancara", () => {
     for (const e of events) shown = e.type === "delta" ? shown + e.text : e.text;
     expect(shown).toBe(t.reply);
     expect(events.map((e) => e.text).join("")).not.toContain("[[");
+  });
+  it("lampiran dan suntingan ringkasan tidak tertimpa giliran yang sedang berjalan atau diubah", async () => {
+    const iv = startInterview(db, { personaId: "balapan", personaName: "Balapan", rolePack: "umum" });
+    const tutup = "Baik.\n[[SLOT:siapa_dilayani=terisi|warga]]\n[[SLOT:konteks_kerja=terisi|admin RW]]\n<ringkasan>Admin RW</ringkasan>\n[[BABAK_SELESAI:1]]";
+    const s = scripted([tutup, "Lalu?", "Sip.", "Oke."]);
+    const deps = { db, config, runClaudeImpl: s.impl };
+    await interviewTurn(deps, iv.id, "Saya admin RW");
+    // Pemilik melampirkan berkas dan menyunting ringkasan selagi Claudia masih menjawab.
+    await interviewTurn({ db, config, runClaudeImpl: async (inv: ClaudeInvocation) => {
+      addInterviewAttachment(db, iv.id, "selagi-menjawab.csv", Buffer.from("a\n1"));
+      updateSummary(db, iv.id, 1, "Disunting pemilik");
+      return s.impl(inv);
+    } }, iv.id, "Rekap iuran");
+    const names = () => interviewStateView(getInterview(db, iv.id)!).attachments.map((a) => a.name);
+    expect(names()).toEqual(["selagi-menjawab.csv"]);
+    expect(JSON.parse(getInterview(db, iv.id)!.summaries_json)["1"]).toBe("Disunting pemilik");
+    // Lalu melampirkan lagi dan mengubah jawaban terakhir.
+    addInterviewAttachment(db, iv.id, "sesudah.csv", Buffer.from("b\n2"));
+    await interviewTurn(deps, iv.id, "Rekap iuran warga", { editLast: true });
+    expect(names()).toEqual(["selagi-menjawab.csv", "sesudah.csv"]);
+    expect(s.prompts.at(-1)).toContain("lampiran/sesudah.csv");
+    expect(JSON.parse(getInterview(db, iv.id)!.summaries_json)["1"]).toBe("Disunting pemilik");
   });
 });
 
