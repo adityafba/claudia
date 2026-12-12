@@ -60,7 +60,7 @@ export default function Setup() {
       {data && (
         <div className="card">
           <div className="row between">
-            <h2>Pemeriksaan</h2>
+            <h2>Pemeriksaan</h2><Link href="/pengaturan#perlengkapan">Siapkan perlengkapan →</Link>
             <span className="small">{data.summary.ok} baik · {data.summary.warn} peringatan · {data.summary.fail} gagal</span>
           </div>
           <table>

@@ -56,4 +56,6 @@ function copy(source) {
 }
 
 for (const relative of workspace) copy(path.join(repo, relative));
+// Core Orca and MCP second-opinion import this shared ESM helper at runtime.
+fs.cpSync(path.join(repo, "packages/shared"), path.join(destination, "packages/shared"), { recursive: true });
 console.log(`Runtime: ${completed.size} paket produksi disalin dari instalasi lokal.`);

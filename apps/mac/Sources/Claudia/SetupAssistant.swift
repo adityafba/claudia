@@ -6,14 +6,14 @@ import ClaudiaKit
 
 @MainActor
 final class SetupAssistant: NSWindowController {
-    init(model: AppModel) {
+    init(model: AppModel, initialStep: Int = 1) {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 600),
                               styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Selamat datang di Claudia"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SetupView(app: model).preferredColorScheme(.dark))
+        window.contentView = NSHostingView(rootView: SetupView(app: model, initialStep: initialStep).preferredColorScheme(.dark))
         window.center()
         super.init(window: window)
     }
@@ -24,8 +24,9 @@ final class SetupAssistant: NSWindowController {
 @MainActor
 private final class SetupChecks: ObservableObject {
     @Published var health = false
-    @Published var claudeInstalled = false
-    @Published var claudeLoggedIn = false
+    @Published var items: [Prerequisite] = []
+    @Published var progress: [String: PrerequisiteProgress] = [:]
+    @Published var preparing = false
     @Published var accessibility = false
     @Published var screenCapture = false
     @Published var tailscale: URL?
@@ -43,13 +44,7 @@ private final class SetupChecks: ObservableObject {
                 else { health = false }
             }
             if step == 4 {
-                let home = FileManager.default.homeDirectoryForCurrentUser.path
-                let paths = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
-                    + ["\(home)/.local/bin", "\(home)/.claude/local", "/opt/homebrew/bin", "/usr/local/bin"]
-                claudeInstalled = paths.contains { FileManager.default.isExecutableFile(atPath: $0 + "/claude") }
-                if let doctor: Doctor = try? await DaemonClient.get("api/doctor") {
-                    claudeLoggedIn = doctor.checks.contains { $0.id == "claude-login" && $0.status == "ok" }
-                } else { claudeLoggedIn = false }
+                if !preparing { await checkPrerequisites() }
             }
             if step == 5 {
                 accessibility = AXIsProcessTrusted()
@@ -73,30 +68,103 @@ private final class SetupChecks: ObservableObject {
 
     func requestScreenCapture() { screenCapture = CGRequestScreenCaptureAccess() }
 
-    func openClaude() {
-        do {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("claudia-login-\(UUID().uuidString)")
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
-            let file = directory.appendingPathComponent("Login Claude.command")
-            let script = "#!/bin/zsh\nexport PATH=\"$HOME/.local/bin:$HOME/.claude/local:/opt/homebrew/bin:/usr/local/bin:$PATH\"\ntrap 'rm -f -- \"$0\"; rmdir -- \"${0:h}\"' EXIT\nclaude\n"
-            guard FileManager.default.createFile(atPath: file.path, contents: Data(script.utf8),
-                                                  attributes: [.posixPermissions: 0o700]) else { throw ClientError.unavailable }
-            let task = Process()
-            task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-            task.arguments = ["-a", "Terminal", file.path]
-            try task.run()
-        } catch { message = "Terminal belum terbuka. Buka Terminal dan jalankan claude sendiri." }
+    private func runCLI(_ arguments: [String], stream: Bool) async -> Data? {
+        guard let resources = Bundle.main.resourceURL else { return nil }
+        let node = resources.appendingPathComponent("runtime/node")
+        let root = resources.appendingPathComponent("app")
+        guard FileManager.default.isExecutableFile(atPath: node.path) else {
+            message = "Gunakan bundle Claudia dengan runtime lengkap, atau jalankan claudia siapkan di Terminal."
+            return nil
+        }
+        let receiver = self
+        return await Task.detached {
+            let process = Process()
+            process.executableURL = node
+            process.arguments = [root.appendingPathComponent("apps/cli/dist/main.js").path, "siapkan"] + arguments
+            var env = ProcessInfo.processInfo.environment
+            env["CLAUDIA_HOME"] = AppConfiguration.home.path
+            env["CLAUDIA_APP_ROOT"] = root.path
+            env["PATH"] = resources.appendingPathComponent("runtime").path + ":" + (env["PATH"] ?? "/usr/bin:/bin")
+            process.environment = env
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = FileHandle.nullDevice
+            process.standardInput = FileHandle.nullDevice
+            do {
+                try process.run()
+                var all = Data()
+                var pending = Data()
+                while true {
+                    let chunk = pipe.fileHandleForReading.availableData
+                    if chunk.isEmpty { break }
+                    all.append(chunk)
+                    if stream {
+                        pending.append(chunk)
+                        while let newline = pending.firstIndex(of: 10) {
+                            let line = pending.prefix(upTo: newline)
+                            pending.removeSubrange(...newline)
+                            if let event = try? JSONDecoder().decode(PrerequisiteProgress.self, from: Data(line)) {
+                                await MainActor.run { receiver.progress[event.id] = event }
+                            }
+                        }
+                    }
+                }
+                process.waitUntilExit()
+                return all
+            } catch { return nil }
+        }.value
     }
+
+    func checkPrerequisites() async {
+        if let data = await runCLI(["--cek"], stream: false),
+           let result = try? JSONDecoder().decode([Prerequisite].self, from: data) { items = result }
+    }
+
+    func prepare(id: String? = nil) {
+        guard !preparing else { return }
+        preparing = true
+        progress = [:]
+        Task {
+            var args = ["--ya", "--json"]
+            if let id { args += ["--id", id] }
+            _ = await runCLI(args, stream: true)
+            preparing = false
+            await checkPrerequisites()
+        }
+    }
+
+    func openOwnerStep(_ item: Prerequisite) {
+        // Only the fixed Homebrew installer and manual Claude login need Terminal.
+        guard ["homebrew", "claude-login"].contains(item.id),
+              let resources = Bundle.main.resourceURL else { return }
+        do {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("claudia-setup-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let file = directory.appendingPathComponent("Siapkan Claudia.command")
+            func quote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+            let command = [resources.appendingPathComponent("runtime/node").path,
+                           resources.appendingPathComponent("app/apps/cli/dist/main.js").path,
+                           "siapkan", "--ya", "--interaktif", "--id", item.id].map(quote).joined(separator: " ")
+            let script = "#!/bin/zsh\nexport CLAUDIA_HOME=\(quote(AppConfiguration.home.path))\ntrap 'rm -f -- \"$0\"; rmdir -- \"${0:h}\"' EXIT\n\(command)\n"
+            try Data(script.utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            process.arguments = ["-a", "Terminal", file.path]
+            try process.run()
+        } catch { message = "Terminal belum terbuka. Ikuti petunjuk perlengkapan di Pengaturan." }
+    }
+
 }
 
 private struct SetupView: View {
     @ObservedObject var app: AppModel
     @StateObject private var checks = SetupChecks()
-    @State private var step = 1
+    @State private var step: Int
+    init(app: AppModel, initialStep: Int) { self.app = app; _step = State(initialValue: initialStep) }
     @State private var greetingDrawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let titles = ["Halo, saya Claudia", "Mari berkenalan", "Siapkan mesin", "Hubungkan Claude Code",
+    private let titles = ["Halo, saya Claudia", "Mari berkenalan", "Siapkan mesin", "Siapkan perlengkapan",
                           "Izinkan saya membantu", "Mac yang selalu siap", "Bawa Claudia bersamamu", "Pilih tempat mengobrol",
                           "Lindungi ruang kerjamu", PrivacySummary.title, "Ceritakan pekerjaanmu"]
 
@@ -194,12 +262,32 @@ private struct SetupView: View {
             }
             Text("Bundle tanpa runtime memakai layanan yang sudah dipasang dari Terminal. Pemeriksaan mesin diperbarui otomatis.").foregroundStyle(.secondary)
         case 4:
-            Text("Claude Code memakai akun Claude milikmu. Login dilakukan sendiri di Terminal dan browser.")
-            status("Claude Code ditemukan", ready: checks.claudeInstalled)
-            status("Login Claude terdeteksi", ready: checks.claudeLoggedIn)
+            Text("Saya memeriksa alat yang diperlukan untuk bekerja. Login dan kata sandi tetap kamu isi sendiri.")
             HStack {
-                action("Login di Terminal", symbol: "terminal") { checks.openClaude() }
-                action("Panduan pemasangan", symbol: "arrow.up.right") { external("https://code.claude.com/docs/en/setup") }
+                action(checks.preparing ? "Sedang menyiapkan…" : "Siapkan perlengkapan", symbol: "wrench.and.screwdriver") { checks.prepare() }
+                    .disabled(checks.preparing)
+                action("Periksa lagi", symbol: "arrow.clockwise") { Task { await checks.checkPrerequisites() } }
+                    .disabled(checks.preparing)
+            }
+            ForEach(checks.items) { item in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(item.name)\(item.required ? "" : " · pilihan")").fontWeight(.semibold)
+                    Text(item.purpose).foregroundStyle(.secondary)
+                    Text(item.ready ? "✓ Siap" : checks.progress[item.id]?.label ?? item.status)
+                    if !item.ready {
+                        if let instruction = item.ownerAction {
+                            Text(instruction).font(.system(size: 13))
+                            if ["homebrew", "claude-login"].contains(item.id) {
+                                Button("Lanjutkan di Terminal") { checks.openOwnerStep(item) }
+                            }
+                        } else {
+                            Button("Pasang") { checks.prepare(id: item.id) }.disabled(checks.preparing)
+                        }
+                    }
+                    if ["codex", "gemini"].contains(item.id) {
+                        Text("Setelah terpasang, jalankan \(item.id) di Terminal untuk login sendiri, lalu uji di Tim bantuan AI.").font(.system(size: 13))
+                    }
+                }.padding(.vertical, 6)
             }
         case 5:
             Text("Izin ini membantu otomasi memakai aplikasi di Mac. macOS mungkin meminta kamu membuka ulang Claudia setelah memberi izin.")
