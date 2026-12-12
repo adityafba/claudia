@@ -286,7 +286,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   /* ---------------- interview ---------------- */
 
-  app.get("/api/rolepacks", async () => listRolePacks().map((p) => ({ id: p.id, name: p.name, description: p.description, stages: p.stages })));
+  app.get("/api/rolepacks", async () => listRolePacks().map((p) => ({ id: p.id, name: p.name, description: p.description, stages: p.stages, automationIdeas: p.automation_ideas })));
   app.get("/api/interviews", async () => listInterviews(db));
 
   app.post("/api/interviews", async (req) => {

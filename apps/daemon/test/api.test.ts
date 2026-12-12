@@ -33,6 +33,11 @@ describe("API daemon", () => {
     const jobs = (await app.inject({ url: "/api/jobs", headers: auth })).json();
     expect(jobs.find((j: { id: string }) => j.id === "rekap-tugas-mingguan").schedule_label).toBe("Senin pukul 07:00");
   });
+  it("role pack memuat gagasan otomasi untuk kartu kelas", async () => {
+    const packs = (await app.inject({ url: "/api/rolepacks", headers: auth })).json();
+    const dosen = packs.find((p: { id: string }) => p.id === "dosen");
+    expect(dosen.automationIdeas.length).toBeGreaterThan(0);
+  });
   it("YAML persona tidak valid ditolak tanpa menulis apa pun", async () => {
     const r = await app.inject({ method: "PUT", url: "/api/personas/dosen/yaml", headers: auth, payload: { yaml: "id: dosen\nname: 5\njobs: [{id: X}]" } });
     expect(r.statusCode).toBe(400);

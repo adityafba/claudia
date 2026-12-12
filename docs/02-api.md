@@ -43,7 +43,7 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 ### Interview
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
-| GET | `/api/rolepacks` | `[{id,name,description,stages[]}]` |
+| GET | `/api/rolepacks` | `[{id,name,description,stages[],automationIdeas[]}]` |
 | GET | `/api/interviews` | daftar |
 | POST | `/api/interviews` | `{personaId, personaName, rolePack}` |
 | GET | `/api/interviews/:id` | `{interview, summaries{n:text}, messages[], stages[]}` |
