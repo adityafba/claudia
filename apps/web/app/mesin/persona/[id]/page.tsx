@@ -1,5 +1,6 @@
 "use client";
 import { use, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useApi, api, fmtDate } from "@/lib/client";
 import { PageHeader, ErrorNote, ActionButton } from "@/components/ui";
 
@@ -26,6 +27,8 @@ export default function PersonaDetail({ params }: { params: Promise<{ id: string
   const [yaml, setYaml] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const router = useRouter();
+  const [form, setForm] = useState({ what: "", when: "", source: "", needsApproval: true });
 
   useEffect(() => {
     if (data?.files["persona.yaml"]) setYaml(data.files["persona.yaml"]);
@@ -39,6 +42,10 @@ export default function PersonaDetail({ params }: { params: Promise<{ id: string
     <div className="stack">
       <PageHeader title={s?.name ?? id} sub={s?.summary}>
         <ActionButton onClick={async () => { const r = await api<{ runIds: number[] }>("POST", `/personas/${id}/dry-run`, {}); setMsg(`${r.runIds.length} uji kering diantre. Lihat di Aktivitas.`); }}>Uji kering semua</ActionButton>
+        <ActionButton onClick={async () => {
+          const iv = await api<{ id: string }>("POST", "/interviews", { personaId: id, update: true });
+          router.push(`/persona-baru?i=${encodeURIComponent(iv.id)}`);
+        }}>Ajari lagi</ActionButton>
         <a className="btn" href={`/api/d/personas/${id}/export`}>Ekspor</a>
       </PageHeader>
       {msg && <div className="notice ok">{msg}</div>}
@@ -65,6 +72,34 @@ export default function PersonaDetail({ params }: { params: Promise<{ id: string
                 <div className="muted small">{j.trigger === "schedule" ? j.schedule : "manual"} · izin: {j.approval}</div>
               </div>
             ))}
+          </div>
+          <div className="card stack">
+            <h2>Tambah misi</h2>
+            <p className="muted small">Misi sederhana tanpa wawancara. Untuk misi yang rumit, pakai &quot;Ajari lagi&quot;.</p>
+            <label className="small">Apa yang dikerjakan
+              <textarea value={form.what} onChange={(e) => setForm({ ...form, what: e.target.value })} placeholder="mis. Rekap orderan Shopee kemarin dan tandai yang telat kirim" />
+            </label>
+            <label className="small">Kapan (kosongkan bila dijalankan manual)
+              <input value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })} placeholder="setiap hari 08:00 · Senin 07:00 · hari kerja 17:00" />
+            </label>
+            <label className="small">Dari mana datanya
+              <input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="berkas di Arsip, folder, atau alamat halaman" />
+            </label>
+            <label className="small row">
+              <input type="checkbox" checked={form.needsApproval} onChange={(e) => setForm({ ...form, needsApproval: e.target.checked })} />
+              Minta izinku sebelum mengirim atau mengubah apa pun
+            </label>
+            <div>
+              <ActionButton className="primary" disabled={form.what.trim().length < 5 || form.source.trim().length < 3} onClick={async () => {
+                setErr(null);
+                try {
+                  const j = await api<{ title: string }>("POST", `/personas/${id}/missions`, { ...form, when: form.when.trim() || undefined });
+                  setMsg(`Misi "${j.title}" ditambahkan.`);
+                  setForm({ what: "", when: "", source: "", needsApproval: true });
+                  await reload();
+                } catch (e) { setErr((e as Error).message); }
+              }}>Tambah misi</ActionButton>
+            </div>
           </div>
           <div className="card">
             <h2>Login situs</h2>

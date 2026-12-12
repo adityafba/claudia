@@ -722,3 +722,41 @@
     display: none;
   }
 }
+
+/* Tombol teks di chat tidak memakai gaya pil global (`button` di globals.css). */
+.roleSelect,
+.linkBtn,
+.editBtn,
+.ringButton {
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  justify-content: flex-start;
+}
+
+.roleSelect {
+  width: 100%;
+}
+
+.roleSelect:hover:not(:disabled),
+.linkBtn:hover:not(:disabled),
+.editBtn:hover:not(:disabled),
+.ringButton:hover:not(:disabled) {
+  border-color: transparent;
+  background: none;
+}
+
+.toolBtn {
+  box-shadow: none;
+}
+
+@media (max-width: 860px) {
+  .side[data-open="true"] {
+    background: var(--color-space-1);
+    border-color: var(--color-line-soft);
+  }
+}
+
+/* Panel kelengkapan tidak boleh melewati tinggi area chat. */
+.side {
+  max-height: 100%;
+}

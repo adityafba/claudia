@@ -57,6 +57,21 @@ export function StepChat(props: StepChatProps) {
   const stickRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const chatRef = useRef<HTMLElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+
+  // Tinggi chat = sisa layar di bawah posisinya (kepala halaman dan footer tetap berbeda tiap lebar layar).
+  useEffect(() => {
+    function fit() {
+      const el = chatRef.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setHeight(Math.max(460, Math.floor(window.innerHeight - top - 44)));
+    }
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
 
   // Ikuti pesan terbaru kecuali pemilik sedang menggulir ke atas.
   useEffect(() => {
@@ -108,7 +123,7 @@ export function StepChat(props: StepChatProps) {
   }
 
   return (
-    <section className={styles.chat} aria-label={`Wawancara ${personaName}`}>
+    <section ref={chatRef} className={styles.chat} style={height ? { height } : undefined} aria-label={`Wawancara ${personaName}`}>
       <header className={styles.head}>
         <div className={styles.headText}>
           <p className={styles.eyebrow}>{state?.update ? "Ajari lagi" : "Wawancara"} · {personaName}</p>
