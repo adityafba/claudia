@@ -213,6 +213,12 @@ export async function startWhatsApp(
     async reply(sender, text) {
       await sock.sendMessage(jidOf(sender), { text: clip(text) });
     },
+    async sendFile(f) {
+      const mimetype = f.name.toLowerCase().endsWith(".xlsx")
+        ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        : "text/csv";
+      for (const n of allowed()) await sock.sendMessage(jidOf(n), { document: f.data, fileName: f.name, mimetype, caption: f.caption });
+    },
     async approval(n) {
       const parts = customerApprovalParts(n);
       if (parts) {

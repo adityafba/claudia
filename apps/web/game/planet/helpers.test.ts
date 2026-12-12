@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { browseOption, computerUseYaml, guardBase64, guardFile, markdownLite, MAX_FILE_BYTES, moveTab, relativeTime, TABS } from "./helpers";
+import { blockedStations, browseOption, computerUseYaml, fileSize, guardBase64, guardFile, markdownLite, MAX_FILE_BYTES, moveTab, relativeTime, TABS } from "./helpers";
 import { RulesText } from "./RulesText";
 
 describe("aturan aplikasi desktop", () => {
@@ -64,7 +64,7 @@ describe("pelindung unggahan", () => {
 });
 describe("navigasi tab", () => {
   it("mengikuti urutan dan berputar di ujung", () => {
-    expect(TABS).toEqual(["Misi", "Kru", "Ingatan", "Arsip", "Stasiun", "Aturan"]);
+    expect(TABS).toEqual(["Misi", "Hasil", "Kru", "Ingatan", "Arsip", "Stasiun", "Aturan"]);
     expect(moveTab("Misi", "ArrowLeft")).toBe("Aturan");
     expect(moveTab("Aturan", "ArrowRight")).toBe("Misi");
     expect(moveTab("Kru", "ArrowRight")).toBe("Ingatan");
@@ -95,5 +95,18 @@ describe("opsi klik menu per misi (ADR-16)", () => {
     const option = browseOption({ requires_profiles: [], browse_clicks: true }, profiles)!;
     expect(option.enabled).toBe(false);
     expect(option.choices.map((c) => c.id)).toEqual(["siakad", "elearning"]);
+  });
+});
+
+describe("misi tertahan stasiun dan berkas hasil", () => {
+  it("hanya stasiun yang dibutuhkan dan belum aktif yang perlu login", () => {
+    const stations = [{ id: "siakad", label: "SIAKAD", session: "unknown" }, { id: "elearn", label: "E-learning", session: "active" }];
+    expect(blockedStations(["siakad", "elearn"], stations)).toEqual([{ id: "siakad", label: "SIAKAD" }]);
+    expect(blockedStations(["hilang"], stations)).toEqual([{ id: "hilang", label: "hilang" }]);
+    expect(blockedStations(undefined, stations)).toEqual([]);
+  });
+  it("ukuran berkas mudah dibaca", () => {
+    expect(fileSize(2048)).toBe("2 KB");
+    expect(fileSize(3 * 1024 * 1024)).toBe("3 MB");
   });
 });

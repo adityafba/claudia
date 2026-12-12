@@ -40,6 +40,8 @@ beforeAll(() => {
     getRolePack("dosen"),
   );
   spec.jobs.find((j) => j.id === "input-nilai")!.requires_profiles = ["siakad"];
+  // C2: misi bawaan mati sampai pemilik menyalakannya.
+  spec.jobs.find((j) => j.id === "rekap-tugas-mingguan")!.enabled = true;
   writePersona(db, spec);
   writePersona(db, mergeWithPack({ id: "bisnis", name: "Bisnis" }, getRolePack("bisnis")));
 });

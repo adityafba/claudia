@@ -40,10 +40,14 @@ export interface RunRow {
   updated_at: string;
 }
 
+/** Sumber run uji pertama dengan berkas pemilik (first-mission.ts): tanpa stasiun/browser, tanpa web. */
+export const FILE_TRIAL_SOURCE = "file" as const;
+
 export interface EnqueueInput {
   personaId: string;
   prompt: string;
-  source: "schedule" | "manual" | "chat" | "web" | "approval" | "system" | "catchup" | "event" | "customer";
+  /** "file" = uji pertama dengan berkas pemilik (first-mission.ts): tanpa stasiun, tanpa web; "customer" = Fase T */
+  source: "schedule" | "manual" | "chat" | "web" | "approval" | "system" | "catchup" | "event" | "customer" | "file";
   jobId?: string | null;
   phase?: RunPhase;
   priority?: number;
@@ -110,6 +114,7 @@ export function runTitle(db: DB, run: Pick<RunRow, "phase" | "source" | "parent_
     const text = actions.map((a) => a.action.replace(/\s+/g, " ").trim()).filter(Boolean).join("; ");
     return `Lanjutan setelah izin${text ? `: ${text}` : ""}`;
   }
+  if (run.source === "file") return "Uji pertama dengan berkas";
   return run.prompt.replace(/\s+/g, " ").trim() || "Perintah langsung";
 }
 
@@ -138,8 +143,9 @@ export function transition(
 }
 
 /** Stasiun (profil login) yang dituju run: profil yang dibutuhkan job-nya. */
-export function stationIdsFor(db: DB, run: Pick<RunRow, "persona_id" | "job_id">): string[] {
-  if (!run.job_id) return [];
+export function stationIdsFor(db: DB, run: Pick<RunRow, "persona_id" | "job_id"> & { source?: string }): string[] {
+  // Uji pertama dengan berkas tidak pernah memakai stasiun (execute.ts).
+  if (!run.job_id || run.source === "file") return [];
   const j = db.prepare("SELECT requires_profiles FROM jobs WHERE persona_id = ? AND id = ?").get(run.persona_id, run.job_id) as
     | { requires_profiles: string }
     | undefined;

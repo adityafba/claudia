@@ -151,3 +151,8 @@ defaults:
         recipient: "pemilik"
         approval_points: ["ubah stok"]
         on_failure: "Laporkan sumber stok yang tidak terbaca; jangan mengubah stok"
+samples:
+  - id: pesanan-marketplace
+    file: pesanan-marketplace.csv
+    label: "Pesanan dari tiga marketplace"
+    description: "10 pesanan Shopee, Tokopedia, dan TikTok Shop."

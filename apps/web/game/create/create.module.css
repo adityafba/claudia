@@ -1229,3 +1229,105 @@
     padding: var(--space-4);
   }
 }
+
+/* ---------- Langkah terakhir: hasil pertama dari berkas (Fase Q) ---------- */
+.trialGrid {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.2fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.trialMission {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.trialMission strong {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.trialDrop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-line-soft);
+  background: var(--color-space-1);
+}
+
+.trialFileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.trialSamples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.trialSampleButton {
+  flex: none;
+  white-space: nowrap;
+}
+
+.trialSummary {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-faint);
+  background: var(--color-space-1);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.trialFiles {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.trialFiles a {
+  color: var(--color-teal-300);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.stationList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stationActions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 820px) {
+  .trialGrid {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+}

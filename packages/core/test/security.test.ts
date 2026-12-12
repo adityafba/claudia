@@ -79,6 +79,8 @@ beforeAll(() => {
   );
   spec.jobs.find((j) => j.id === "input-nilai")!.requires_profiles = ["siakad"];
   writePersona(db, spec);
+  // Pemilik sudah login ke stasiun (stasiun `unknown` menahan misi, lihat Fase Q).
+  db.prepare("UPDATE browser_profiles SET session_status = 'active' WHERE id = 'siakad'").run();
   writePersona(db, mergeWithPack({ id: "bisnis", name: "Bisnis" }, getRolePack("umum")));
 });
 

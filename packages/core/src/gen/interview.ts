@@ -567,6 +567,7 @@ const EXTRACT_SPEC = `Keluarkan HANYA satu objek JSON (tanpa teks lain, tanpa \`
             "prompt": string,
             "contract": {"sources": string[], "steps": string[], "output": string, "recipient": string, "approval_points": string[], "on_failure": string},
             "approval": "policy"|"required"|"none", "requires_profiles": string[], "browse_clicks"?: boolean, "enabled": boolean}],
+  "first_mission": "id job",
   "rules": string[],
   "policy": {"approval_actions": string[], "private_data": string[], "computer_use": {"enabled": false, "apps": string[]}},
   "report_to": string[]
@@ -579,6 +580,7 @@ recipient = penerima hasil, approval_points = aksi yang wajib izin dulu, on_fail
 Job tanpa kontrak akan ditolak. "prompt" cukup berisi tujuan misi. Tugas berulang memakai trigger "schedule".
 Pekerjaan di situs berlogin mencantumkan id profil di requires_profiles.
 Di situs berlogin klik terkunci. "pages" = alamat halaman yang sering dibuka dan DISEBUT pemilik (rekap nilai, daftar pesanan), di situs yang sama dengan login_url; jangan mengarang alamat. Bila misi baca harus mengklik menu untuk sampai ke datanya dan pemilik tidak tahu alamat langsungnya, set "browse_clicks": true (pemilik ditanya sekali tiap misi jalan; mengisi form tetap terkunci).
+"first_mission" = id SATU job yang paling cocok dicoba pertama kali dengan berkas Excel/CSV dari pemilik (rekap nilai, ekspor pesanan, daftar apa pun), tanpa login situs: pilih job yang sumbernya berkas atau tabel; kontraknya dipakai untuk uji pertama di akhir wizard.
 Jika peran membutuhkan aplikasi desktop, boleh usulkan nama aplikasi di policy.computer_use.apps, tetapi enabled selalu false; pemilik menyalakannya sendiri. Computer use hanya sesi interaktif, tidak boleh menjadi ketergantungan job terjadwal; browser memakai Playwright.
 Untuk kejadian luar (misalnya issue GitHub masuk), boleh usulkan trigger "event" dengan event.source "webhook" dan max_per_hour 1–600 (bawaan 30). Hanya trigger event boleh memiliki event; trigger event wajib memilikinya. Pemicu dan rahasia TIDAK dibuat otomatis; pemilik membuatnya lewat menu Pemicu atau claudia pemicu buat.
 Jangan menyertakan password atau data pribadi pihak ketiga. URL login hanya bila disebut pemilik; jika tidak tahu, jangan buat profilnya.`;
@@ -740,6 +742,8 @@ ${EXTRACT_SPEC}`;
               rules: [...new Set([...existing.rules, ...(obj.rules ?? [])])],
             }
           : { ...obj, jobs, id: iv.persona_id, name: obj.name || meta.personaName, role_pack: pack.id };
+        // Misi pertama hanya boleh menunjuk job hasil wawancara yang ada; selain itu dipilih otomatis nanti.
+        if (merged.first_mission && !merged.jobs?.some((j) => j?.id === merged.first_mission)) delete merged.first_mission;
         spec = mergeWithPack(merged, pack);
       } catch (e) {
         lastErr = (e as Error).message;
@@ -814,7 +818,10 @@ async function improveJobs(
   }
   const remaining = assessJobs(current, extractedIds);
   const dropped = remaining.filter((r) => lacksContract(r.issues)).map((r) => r.id);
-  if (dropped.length) current = mergeWithPack({ ...current, jobs: current.jobs.filter((j) => !dropped.includes(j.id)) }, pack);
+  if (dropped.length) {
+    const first = current.first_mission && dropped.includes(current.first_mission) ? undefined : current.first_mission;
+    current = mergeWithPack({ ...current, first_mission: first, jobs: current.jobs.filter((j) => !dropped.includes(j.id)) }, pack);
+  }
   return { spec: current, report: { weak, fixed, remaining: remaining.filter((r) => !dropped.includes(r.id)), dropped } };
 }
 

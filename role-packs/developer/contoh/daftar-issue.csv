@@ -1,0 +1,9 @@
+Nomor,Judul,Label,Status,Umur (hari),Komentar
+101,Login gagal di Safari,bug,Terbuka,12,8
+102,Tambah ekspor CSV,fitur,Terbuka,30,3
+103,Typo di halaman harga,dokumentasi,Ditutup,2,1
+104,Timeout saat unggah besar,bug,Terbuka,5,6
+105,Mode gelap,fitur,Terbuka,45,14
+106,Perbarui dependensi,perawatan,Ditutup,7,2
+107,Crash di Android 12,bug,Terbuka,3,9
+108,Panduan pemasangan,dokumentasi,Terbuka,20,4

@@ -17,6 +17,14 @@ export interface Channel {
   /** balas ke percakapan tertentu; chatRef = "<channel>:<sender>" */
   reply(sender: string, text: string): Promise<void>;
   approval(notice: ApprovalNotice): Promise<void>;
+  /** kirim berkas (mis. hasil misi .xlsx/.csv) ke pemilik; kanal tanpa dukungan berkas melewatinya */
+  sendFile?(file: OwnerFile): Promise<void>;
+}
+
+export interface OwnerFile {
+  name: string;
+  data: Buffer;
+  caption?: string;
 }
 
 const channels = new Map<string, Channel>();
@@ -56,6 +64,12 @@ export const notifier = {
       return;
     }
     await safe(name, () => c.reply(sender, text));
+  },
+  /** Berkas ke semua kanal pemilik yang bisa mengirim berkas. */
+  async ownerFile(f: OwnerFile): Promise<void> {
+    const able = [...channels.values()].filter((c) => c.sendFile);
+    if (!able.length) logger().info({ file: f.name }, "berkas hasil (tanpa kanal chat yang bisa mengirim berkas)");
+    await Promise.all(able.map((c) => safe(c.name, () => c.sendFile!(f))));
   },
   async approval(n: ApprovalNotice): Promise<void> {
     await Promise.all([...channels.values()].map((c) => safe(c.name, () => c.approval(n))));

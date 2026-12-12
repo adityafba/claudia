@@ -116,3 +116,8 @@ defaults:
         recipient: "pemilik"
         approval_points: ["kirim pesan ke pelanggan"]
         on_failure: "Bila belum ada ekspor percakapan, minta pemilik melampirkannya"
+samples:
+  - id: rekap-chat
+    file: rekap-chat.csv
+    label: "Rekap chat pelanggan"
+    description: "12 chat: kanal, kategori, status, waktu balas."

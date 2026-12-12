@@ -1,4 +1,4 @@
-import { Bot, InlineKeyboard } from "grammy";
+import { Bot, InlineKeyboard, InputFile } from "grammy";
 import {
   registerChannel, unregisterChannel, secrets, secretKeys, logger, clip, decideApproval, addKnowledge,
   type Channel, type ApprovalNotice, customerApprovalParts,
@@ -84,6 +84,9 @@ export async function startTelegram(deps: ChatDeps): Promise<() => Promise<void>
     },
     async reply(sender, text) {
       await bot.api.sendMessage(sender, clip(text));
+    },
+    async sendFile(f) {
+      for (const id of allowed()) await bot.api.sendDocument(id, new InputFile(f.data, f.name), f.caption ? { caption: f.caption } : {});
     },
     async approval(n: ApprovalNotice) {
       const kb = new InlineKeyboard().text("✅ Setujui", `ap:${n.id}:y`).text("🚫 Tolak", `ap:${n.id}:n`);

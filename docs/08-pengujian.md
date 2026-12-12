@@ -504,6 +504,35 @@ Fase I (jangan dijalankan otomatis oleh tes):
 Catat hasilnya di `docs/catatan-uji.md` (tanggal, versi macOS, versi Claude Code, hasil, perbaikan).
 
 
+## Nilai pertama dari berkas (Fase Q)
+
+### Uji otomatis (claude palsu, tanpa situs nyata)
+
+- `packages/core/test/nilai-pertama.test.ts`: baca `.xlsx` buatan openpyxl (`test/fixtures/rekap-nilai-openpyxl.xlsx`),
+  tulis-baca ulang `.xlsx`, CSV `;`/`,`, angka format Indonesia, kueri berbobot + huruf mutu + kelompok, ringkasan otomatis,
+  pagar path baca/tulis (`..`, path absolut, `pribadi/`, symlink keluar, nama berkas), golongan tool MCP `claudia`,
+  stasiun `unknown` menahan misi lalu dilanjutkan, misi bawaan mati, alur uji berkas (tanpa stasiun/web, kontrak misi di
+  prompt, berkas dan ringkasan ke kanal palsu), dan contoh role pack dengan `fake-claude.mjs`.
+- `apps/daemon/test/nilai-pertama.test.ts`: API `first-mission`/`results` (token, 404, unduh, nama jahat), `/internal/table/*`
+  (409 bila run tidak berjalan, 403 saat dry-run), server MCP lewat stdio (`table_read`, `table_query`, `table_write`), dan
+  e2e: contoh → worker → Claude palsu memanggil `/internal/table/read|write` → hasil di `/api/runs/:id` dan kanal palsu.
+- `apps/web/game/create/first-result.test.ts`, `apps/web/game/planet/helpers.test.ts`: validasi berkas, tahap tampilan,
+  tautan unduh, kalimat kanal, render awal langkah (jujur soal pengiriman ke AI), tab Hasil, stasiun yang menahan misi.
+- Browser (Playwright + Chrome, home sementara, port 4737/4738): screenshot di `docs/bukti/q-nilai-pertama/`.
+
+### Uji dengan Claude asli di Mac mini (pemilik, belum dijalankan)
+
+- [ ] Wizard dosen sampai Luncurkan, unggah rekap nilai Excel asli: ringkasan langsung < 5 detik; ringkasan Claudia dan
+      berkas `nilai-akhir*.xlsx` dari `table_write` dalam < 10 menit sejak Luncurkan. Angka nilai akhir dicek manual di Excel.
+- [ ] Ulangi untuk penjual dengan ekspor pesanan Shopee/Tokopedia asli (format `;` dan `Rp`).
+- [ ] Log run (`runs/<id>.jsonl`): agent memanggil `mcp__claudia__table_query`, tidak menghitung di kepala; tidak ada
+      `WebFetch`/`WebSearch`/`playwright` pada run sumber `file`.
+- [ ] Telegram menerima ringkasan dan berkas `.xlsx` sebagai dokumen; WhatsApp (bila A6) menerima dokumen; nomor/chat di
+      luar daftar izin tidak menerima apa pun.
+- [ ] Persona dengan stasiun belum login: misi terjadwal tertahan dengan pesan "belum pernah login", tombol "Login ke
+      stasiun" membuka Chrome di Mac mini, "Periksa" → aktif → misi berjalan lagi tanpa diklik ulang.
+- [ ] Berkas `.xlsx` hasil terbuka di Excel dan Numbers tanpa peringatan perbaikan.
+
 ## Fase P — perlengkapan bersama
 
 Tes `packages/core/test/prereqs.test.ts` memakai probe, spawn, dan unduhan palsu: pemeriksaan tanpa pemasangan,

@@ -91,8 +91,25 @@ export const BASE_ALLOWED = [
   "mcp__claudia",
 ];
 
+/**
+ * Tool server MCP `claudia` (packages/mcp/src). Setiap tool yang didaftarkan server itu WAJIB masuk tepat satu
+ * daftar di bawah; tes security gagal bila ada yang belum digolongkan.
+ */
+/** Membaca atau menghitung saja (lokal), boleh di semua fase. */
+export const CLAUDIA_READ_TOOLS = ["approval_status", "search_knowledge", "memory_search", "station_pages", "table_read", "table_query"] as const;
+/** Alur izin dan kabar ke pemilik; diperiksa ulang di daemon (run berjalan, fase, pemilik approval). */
+export const CLAUDIA_CONTROL_TOOLS = ["request_approval", "mark_executing", "mark_executed", "notify_owner"] as const;
+/** Menulis sesuatu (ingatan, berkas hasil, mesin bantuan). Dimatikan saat dry-run. */
+export const CLAUDIA_WRITE_TOOLS = ["memory_add", "table_write", "orca_delegate"] as const;
+
+/** Tool claudia yang belum digolongkan. Harus kosong (tes security). */
+export function unclassifiedClaudiaTools(names: string[]): string[] {
+  const known = new Set<string>([...CLAUDIA_READ_TOOLS, ...CLAUDIA_CONTROL_TOOLS, ...CLAUDIA_WRITE_TOOLS]);
+  return names.filter((n) => !known.has(n));
+}
+
 /** Tool yang dimatikan saat dry-run (baca saja). */
-export const DRY_DENY = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "mcp__claudia__memory_add"];
+export const DRY_DENY = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", ...CLAUDIA_WRITE_TOOLS.map((t) => `mcp__claudia__${t}`)];
 
 /** Jalan keluar data yang dimatikan pada misi bertanda data pribadi (ADR-15). */
 export const EGRESS_TOOLS = ["WebFetch", "WebSearch"];
@@ -299,7 +316,6 @@ export function computeToolPolicy(input: PolicyInput): ToolPolicy {
     const name = `mcp__addon-orca-konektor__${tool}`;
     if (phase !== "approved") disallowed.add(name);
   }
-  if (phase === "dry") disallowed.add("mcp__claudia__orca_delegate");
 
   // Customer replies always need approval, including approval:none jobs and permissive persona rules.
   if (phase !== "approved") disallowed.add(CUSTOMER_REPLY_TOOL);
@@ -311,7 +327,9 @@ export function computeToolPolicy(input: PolicyInput): ToolPolicy {
       phase === "approved" ? CUSTOMER_REPLY_TOOL : CUSTOMER_DRAFT_TOOL]) allowed.add(tool);
     for (const tool of ["Bash", "Task", "Agent", "Skill", "Write", "Edit", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch",
       "mcp__claudia__memory_add", "mcp__claudia__memory_search", "mcp__claudia__notify_owner", "mcp__claudia__request_approval",
-      "mcp__claudia__mark_executing", "mcp__claudia__mark_executed", "mcp__claudia__orca_delegate", "mcp__addon-kotak-masuk__orders_query"])
+      "mcp__claudia__mark_executing", "mcp__claudia__mark_executed", "mcp__claudia__orca_delegate", "mcp__addon-kotak-masuk__orders_query",
+      // Tool tabel tidak dibuka untuk pesan pelanggan; yang menulis berkas ditolak tegas (ADR-18).
+      ...CLAUDIA_WRITE_TOOLS.map((t) => `mcp__claudia__${t}`)])
       disallowed.add(tool);
     for (const profile of persona.browser_profiles) {
       for (const tool of [...BROWSER_READ_TOOLS, ...BROWSER_WRITE_TOOLS, ...BROWSER_BLOCKED_TOOLS])

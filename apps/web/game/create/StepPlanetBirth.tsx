@@ -5,8 +5,10 @@ import { api } from "@/lib/client";
 import { useGalaxy } from "../store";
 import { Button, Panel } from "../ui";
 import { PlanetBirthVisual } from "./PlanetBirthVisual";
+import { StepFirstResult } from "./StepFirstResult";
 import { diffMissionToggles, resolveClassHex } from "./helpers";
-import type { GenerateResult, ProposedMission } from "./types";
+import { STATION_LABEL } from "./first-result";
+import type { FirstMissionInfoDto, GenerateResult, ProposedMission, StationStatus } from "./types";
 import styles from "./create.module.css";
 
 export interface StepPlanetBirthProps {
@@ -49,8 +51,42 @@ export function StepPlanetBirth({
   const [generatedPersonaId, setGeneratedPersonaId] = useState<string>(personaId);
   const [error, setError] = useState<string | null>(null);
   const [launching, setLaunching] = useState(false);
+  /** Setelah Luncurkan: langkah terakhir "Coba dengan berkasmu". */
+  const [phase, setPhase] = useState<"review" | "trial">("review");
+  const [stations, setStations] = useState<FirstMissionInfoDto["stations"]>([]);
+  const [stationBusy, setStationBusy] = useState<string | null>(null);
+  const [stationNote, setStationNote] = useState<Record<string, string>>({});
 
   const startedRef = useRef(false);
+
+  // Stasiun persona (opsional): login sebelum Luncurkan supaya misi yang butuh situs tidak tertahan.
+  useEffect(() => {
+    if (forming || !generatedPersonaId) return;
+    let live = true;
+    api<FirstMissionInfoDto>("GET", `/personas/${encodeURIComponent(generatedPersonaId)}/first-mission`)
+      .then((d) => live && setStations(d.stations))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [forming, generatedPersonaId]);
+
+  async function stationAction(id: string, action: "login" | "check") {
+    if (stationBusy) return;
+    setStationBusy(id);
+    try {
+      const r = await api<{ message?: string; status?: StationStatus }>("POST", `/profiles/${encodeURIComponent(id)}/${action}`, {});
+      if (r.status) setStations((prev) => prev.map((s) => (s.id === id ? { ...s, status: r.status! } : s)));
+      setStationNote((prev) => ({
+        ...prev,
+        [id]: r.message ?? (r.status === "active" ? "Sudah login. Misi yang butuh stasiun ini bisa berjalan." : "Belum login. Coba login lagi, lalu periksa."),
+      }));
+    } catch (e) {
+      setStationNote((prev) => ({ ...prev, [id]: (e as Error).message }));
+    } finally {
+      setStationBusy(null);
+    }
+  }
 
   async function runGenerate() {
     setForming(true);
@@ -103,17 +139,19 @@ export function StepPlanetBirth({
           enabled: change.enabled,
         });
       }
-      await api("POST", `/personas/${generatedPersonaId}/dry-run`, {});
-      useGalaxy.getState().transmit({
-        text: `Planet ${personaName} lahir — uji coba berjalan`,
-        kind: "ok",
-      });
+      useGalaxy.getState().transmit({ text: `Planet ${personaName} lahir`, kind: "ok" });
       void useGalaxy.getState().refreshGalaxy();
-      router.push("/peta");
+      // Bukan lagi uji kering "apa yang AKAN dikerjakan": langkah terakhir memberi satu hasil nyata dari berkas.
+      setPhase("trial");
     } catch (e) {
       setError((e as Error).message);
+    } finally {
       setLaunching(false);
     }
+  }
+
+  if (phase === "trial") {
+    return <StepFirstResult personaId={generatedPersonaId} personaName={personaName} onDone={() => router.push("/peta")} />;
   }
 
   const classHex = resolveClassHex(rolePackId);
@@ -129,7 +167,7 @@ export function StepPlanetBirth({
         <p className={styles.subtitle}>
           {forming
             ? "Claudia merangkai kru, aturan, dan usulan misi dari seluruh ringkasan wawancaramu."
-            : "Tinjau misi yang diusulkan. Misi yang aktif akan langsung menjalani uji coba tanpa aksi keluar."}
+            : "Tinjau misi yang diusulkan. Setelah meluncur, kamu langsung mencoba satu misi dengan berkasmu sendiri."}
         </p>
       </header>
 
@@ -223,9 +261,37 @@ export function StepPlanetBirth({
                 </ul>
               )}
 
+              {stations.length > 0 && (
+                <div className={styles.trialSamples}>
+                  <h2 className={styles.classTitle}>Login ke stasiun (opsional)</h2>
+                  <p className={styles.fieldHint}>
+                    Chrome terbuka di layar Mac mini; login sendiri, tutup jendelanya, lalu tekan Periksa. Boleh dilewati:
+                    misi yang butuh situs ini menunggu sampai kamu login.
+                  </p>
+                  <ul className={styles.stationList}>
+                    {stations.map((st) => (
+                      <li key={st.id} className={styles.missionItem}>
+                        <div className={styles.missionInfo}>
+                          <p className={styles.missionTitle}>{st.label}</p>
+                          <p className={styles.missionSchedule}>{stationNote[st.id] ?? STATION_LABEL[st.status]}</p>
+                        </div>
+                        <div className={styles.stationActions}>
+                          <Button size="sm" variant="ghost" disabled={!!stationBusy || launching} onClick={() => void stationAction(st.id, "login")}>
+                            Login ke stasiun
+                          </Button>
+                          <Button size="sm" variant="ghost" disabled={!!stationBusy || launching} onClick={() => void stationAction(st.id, "check")}>
+                            {stationBusy === st.id ? "Memeriksa…" : "Periksa"}
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className={styles.launchRow}>
                 <span className={styles.fieldHint}>
-                  {enabledCount} dari {jobs.length} misi aktif · uji coba otomatis saat meluncur
+                  {enabledCount} dari {jobs.length} misi aktif · berikutnya: coba dengan berkasmu
                 </span>
                 <Button variant="primary" onClick={() => void handleLaunch()} disabled={launching}>
                   {launching ? "Meluncurkan…" : "Luncurkan"}

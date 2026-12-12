@@ -236,12 +236,23 @@ Jadwal tidak dikenali → 400; persona tidak ada → 404.
 | DELETE | `/api/knowledge/:persona/:name` | |
 | GET | `/api/profiles` | baris `browser_profiles` |
 | POST | `/api/profiles/:id/login` | buka Chrome terlihat → `{pid, message}` |
-| POST | `/api/profiles/:id/check` | `{status: active|expired|error|unknown}` |
+| POST | `/api/profiles/:id/check` | `{status: active|expired|error|unknown}`; `active` mengantre ulang misi yang tertahan stasiun ini |
 | GET | `/api/addons` | manifest + `enabled, personaIds, settings, lastTestOk, fields[]` |
 | POST | `/api/addons/:id/configure` | `{values{}, personaIds[]}` → `{ok, test{ok,output}}` |
 | POST | `/api/addons/:id/test` | `{ok, output}` |
 | POST | `/api/addons/:id/disable` | `{purge?}` |
 | POST | `/api/addons/:id/login-command` | `{values}` → `{command}` |
+
+### Hasil pertama dan berkas hasil (Fase Q) — `apps/daemon/src/routes/results.ts`
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/personas/:id/first-mission` | `{mission{id,title,output}|null, samples[{id,label,description}], stations[{id,label,status}]}` |
+| POST | `/api/personas/:id/first-mission` | `{name, base64}` (.xlsx/.csv/.tsv, maks 15 MB) atau `{sample}` → `{runId, file, mission, summary, outputs[], profile{rows,sheet,columns,issues,numbers,group}}`. Berkas masuk Arsip, ringkasan pasti dan `hasil/<nama>-ringkasan.xlsx` ditulis sebelum Claude bekerja; run sumber `file` diantre (prioritas 80). 400 berbahasa Indonesia untuk .xls, jenis lain, tabel kosong |
+| GET | `/api/personas/:id/results` | `{files[{name,size,modified}]}` — isi `hasil/`, terbaru di atas |
+| GET | `/api/personas/:id/results/:name` | unduh (`content-disposition: attachment`); nama di luar `hasil/` → 404 |
+
+`GET /api/runs/:id` kini juga mengembalikan `outputs[]`: berkas hasil yang dicatat tool tabel untuk run itu plus berkas di
+`hasil/` yang berubah selama run berjalan.
 
 ### Pengaturan & pemeliharaan
 | Metode | Path | Body / hasil |
@@ -319,7 +330,9 @@ run berjalan/menunggu izin, satu percobaan per versi.
 
 ### Internal (hanya untuk server MCP selama run)
 `POST /internal/approvals`, `GET /internal/approvals/:id`, `POST /internal/approvals/:id/executing|executed`,
-`POST /internal/notify`, `POST /internal/knowledge/search`. Ditolak 409 bila run tidak `running`.
+`POST /internal/notify`, `POST /internal/knowledge/search`, `POST /internal/table/read|query|write` (tool `table_*`; persona
+selalu dari run, berkas hanya dari Arsip persona, `hasil/`, dan Arsip Bersama; tulis hanya `hasil/*.csv|xlsx`; dry-run → 403).
+Ditolak 409 bila run tidak `running`.
 
 ---
 

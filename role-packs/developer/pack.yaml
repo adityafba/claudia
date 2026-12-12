@@ -92,3 +92,8 @@ defaults:
         recipient: "pemilik"
         approval_points: []
         on_failure: "Laporkan sumber yang tidak bisa dibaca"
+samples:
+  - id: daftar-issue
+    file: daftar-issue.csv
+    label: "Daftar issue proyek"
+    description: "8 issue: label, status, umur, komentar."

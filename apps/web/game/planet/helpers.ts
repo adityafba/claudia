@@ -1,4 +1,4 @@
-export const TABS = ["Misi", "Kru", "Ingatan", "Arsip", "Stasiun", "Aturan"] as const;
+export const TABS = ["Misi", "Hasil", "Kru", "Ingatan", "Arsip", "Stasiun", "Aturan"] as const;
 export type PlanetTab = (typeof TABS)[number];
 
 /** JSON juga YAML 1.2 yang sah; pertahankan seluruh spec/field policy dari sumber asli. */
@@ -97,3 +97,24 @@ export const STATUS: Record<string, { label: string; tone: string }> = {
   timeout: { label: "Waktu habis", tone: "bad" }, interrupted: { label: "Terputus", tone: "bad" },
   canceled: { label: "Dibatalkan", tone: "neutral" },
 };
+
+/**
+ * Stasiun yang menahan misi berstatus "Stasiun terkunci": yang dibutuhkan misi dan belum aktif.
+ * Dipakai untuk tombol "Login ke stasiun" di tab Misi.
+ */
+export function blockedStations(
+  requires: string[] | undefined,
+  stations: { id: string; label: string; session: string }[],
+): { id: string; label: string }[] {
+  return (requires ?? [])
+    .map((id) => stations.find((s) => s.id === id) ?? { id, label: id, session: "unknown" })
+    .filter((s) => s.session !== "active")
+    .map(({ id, label }) => ({ id, label }));
+}
+
+/** Ukuran berkas yang mudah dibaca. */
+export function fileSize(bytes: number): string {
+  return bytes < 1024 * 1024
+    ? `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`
+    : `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
+}

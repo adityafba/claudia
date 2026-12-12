@@ -6,6 +6,7 @@ import { resolveColorKey } from "../layout";
 import { useGalaxy } from "../store";
 import { Button, ConnectionIndicator, Logo, Panel, Transmissions } from "../ui";
 import { ArchiveTab } from "./ArchiveTab";
+import { ResultsTab } from "./ResultsTab";
 import { MissionTab, StationTab } from "./Actions";
 import { moveTab, TABS, type PlanetTab } from "./helpers";
 import { RulesText } from "./RulesText";
@@ -97,6 +98,7 @@ export function PlanetScreen({ id }: { id: string }) {
           {persona && tab === "Ingatan" && <><h2>Ingatan planet</h2><p className={styles.muted}>Hal yang diingat Claudia khusus untuk planet ini. Yang disematkan selalu dimuat saat kru bekerja.</p>
             <MemoryPanel key={id} scope="persona" personaId={id} scopeTitle={persona.name} />
             <p className={styles.memoryFootnote}>Ingatan umum yang berlaku untuk semua planet dapat diatur di <Link href="/pengaturan#ingatan-pemilik">Pengaturan → Ingatan pemilik</Link>.</p></>}
+          {persona && tab === "Hasil" && <ResultsTab id={id} />}
           {persona && tab === "Arsip" && <ArchiveTab id={id} />}
           {persona && tab === "Stasiun" && <StationTab stations={persona.stations} profiles={detail?.spec?.browser_profiles ?? []} onChanged={reload} />}
           {persona && tab === "Aturan" && <><h2>Aturan planet</h2><div className={styles.rules}>

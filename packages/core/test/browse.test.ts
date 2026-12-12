@@ -90,6 +90,8 @@ beforeAll(() => {
     getRolePack("dosen"),
   );
   writePersona(db, spec);
+  // Pemilik sudah login ke SIAKAD: stasiun yang belum pernah login menahan misi (Fase Q, ADR-18).
+  db.prepare("UPDATE browser_profiles SET session_status = 'active' WHERE id = 'siakad'").run();
 });
 
 describe("kebijakan tool per mode: normal / jelajah disetujui / approved", () => {

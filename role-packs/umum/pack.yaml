@@ -64,3 +64,8 @@ stages:
       - { id: jam_kerja, question_hint: "Jam kerja dan hari kerja?", required: false }
 defaults:
   plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }
+samples:
+  - id: pengeluaran
+    file: pengeluaran.csv
+    label: "Catatan pengeluaran"
+    description: "9 pengeluaran seminggu per kategori."

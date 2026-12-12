@@ -1,0 +1,11 @@
+No Pesanan;Tanggal;Produk;Jumlah;Harga Satuan;Total;Status;Kota
+INV-1001;2026-12-01;Kopi Arabika 250 g;2;Rp 85.000;Rp 170.000;Selesai;Bandung
+INV-1002;2026-12-01;Teh Melati 100 g;3;Rp 35.000;Rp 105.000;Selesai;Jakarta
+INV-1003;2026-12-02;Kopi Arabika 250 g;1;Rp 85.000;Rp 85.000;Dibatalkan;Surabaya
+INV-1004;2026-12-02;Gula Aren 500 g;4;Rp 28.000;Rp 112.000;Selesai;Bandung
+INV-1005;2026-12-03;Kopi Robusta 250 g;2;Rp 65.000;Rp 130.000;Dikirim;Medan
+INV-1006;2026-12-03;Kopi Arabika 250 g;3;Rp 85.000;Rp 255.000;Selesai;Jakarta
+INV-1007;2026-12-04;Teh Melati 100 g;1;Rp 35.000;Rp 35.000;Selesai;Yogyakarta
+INV-1008;2026-12-04;Gula Aren 500 g;2;Rp 28.000;Rp 56.000;Dikirim;Bandung
+INV-1009;2026-12-05;Kopi Robusta 250 g;5;Rp 65.000;Rp 325.000;Selesai;Jakarta
+INV-1010;2026-12-05;Kopi Arabika 250 g;1;Rp 85.000;;Dikirim;Semarang
