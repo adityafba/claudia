@@ -16,6 +16,13 @@ export interface ClaudeInvocation {
   timeoutSec: number;
   logPath: string;
   env?: Record<string, string>;
+  /**
+   * Folder konfigurasi akun Claude terkelola (menjadi `CLAUDE_CONFIG_DIR`). null/undefined = akun sistem (`~/.claude`):
+   * CLAUDE_CONFIG_DIR tidak di-set sama sekali, karena men-set-nya ke ~/.claude pun mengubah identitas Keychain.
+   */
+  configDir?: string | null;
+  /** pertahankan env auth warisan (config `claude.allowEnvAuth`); bawaan false */
+  allowEnvAuth?: boolean;
   /** dipanggil sekali begitu proses dibuat (untuk menyimpan pid) */
   onSpawn?: (pid: number) => void;
   /** dipanggil untuk setiap pesan stream-json (opsional, untuk progres) */
@@ -49,6 +56,55 @@ export interface ClaudeResult {
   exitCode: number | null;
   error?: string;
   durationMs: number;
+  /** untuk outcome rate_limited: kapan kuota pulih (epoch ms), bila Claude melaporkannya */
+  resetsAt?: number;
+}
+
+/**
+ * Env yang menentukan cara Claude Code login. Dibuang sebelum setiap spawn supaya run memakai login langganan
+ * di folder akun (Keychain), bukan token/API key yang kebetulan ada di env daemon. Claudia sendiri tidak pernah
+ * membaca, menyimpan, me-refresh, atau menyuntikkan token Claude.
+ */
+export const CLAUDE_AUTH_ENV = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "CLAUDE_CODE_OAUTH_TOKEN",
+  "AWS_BEARER_TOKEN_BEDROCK",
+  "ANTHROPIC_BASE_URL",
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_VERTEX",
+  "CLAUDE_CONFIG_DIR",
+] as const;
+
+const AUTH_HEADER_RE = /authorization|x-api-key|bearer/i;
+
+export interface ClaudeEnvOptions {
+  /** folder akun terkelola; null/undefined = akun sistem */
+  configDir?: string | null;
+  /** config `claude.allowEnvAuth` */
+  allowEnvAuth?: boolean;
+  /** env tambahan dari Claudia (mis. CLAUDIA_RUN_ID); ditimpa oleh aturan akun */
+  extra?: Record<string, string>;
+  base?: NodeJS.ProcessEnv;
+}
+
+/** Bangun env proses `claude`: env daemon tanpa variabel auth, ditambah path akun bila ada. Melempar bila path tidak sah. */
+export function claudeEnv(opts: ClaudeEnvOptions = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...(opts.base ?? process.env), ...opts.extra };
+  if (!opts.allowEnvAuth) {
+    for (const k of CLAUDE_AUTH_ENV) delete env[k];
+    if (env.ANTHROPIC_CUSTOM_HEADERS && AUTH_HEADER_RE.test(env.ANTHROPIC_CUSTOM_HEADERS)) delete env.ANTHROPIC_CUSTOM_HEADERS;
+  }
+  if (opts.configDir) {
+    const d = opts.configDir;
+    if (!path.isAbsolute(d) || /[\0\r\n]/.test(d) || d.split(path.sep).includes("..")) {
+      throw new Error("Folder akun Claude tidak sah.");
+    }
+    env.CLAUDE_CONFIG_DIR = d;
+  } else if (!opts.allowEnvAuth) {
+    delete env.CLAUDE_CONFIG_DIR;
+  }
+  return env;
 }
 
 export function buildArgs(inv: ClaudeInvocation): string[] {
@@ -63,13 +119,53 @@ export function buildArgs(inv: ClaudeInvocation): string[] {
   return args;
 }
 
-const RATE_LIMIT_RE = /(rate.?limit|usage limit|limit reached|too many requests|quota|overloaded|\b429\b|\b529\b)/i;
+/**
+ * Fallback teks untuk batas kuota langganan (dipakai hanya bila tidak ada event bertipe).
+ * Sengaja TIDAK mencakup `overloaded`/529/"rate limit" umum: itu gangguan sementara di server, cukup retry biasa.
+ */
+const LIMIT_TEXT_RE =
+  /(you've hit your [^\n]{0,40}limit|usage limit reached|claude ai usage limit reached|all available accounts have exhausted)/i;
+const LIMIT_EPOCH_RE = /usage limit reached\|(\d{10})/i;
 const AUTH_RE = /(invalid api key|not logged in|please run \/login|authentication|unauthori[sz]ed|\b401\b|oauth token)/i;
 
 export function classifyFailure(text: string): Outcome {
   if (AUTH_RE.test(text)) return "auth_required";
-  if (RATE_LIMIT_RE.test(text)) return "rate_limited";
+  if (LIMIT_TEXT_RE.test(text)) return "rate_limited";
   return "error";
+}
+
+/** Waktu reset dari format lama `Claude AI usage limit reached|<epoch detik>` (epoch ms), bila ada. */
+export function limitResetFromText(text: string): number | undefined {
+  const m = text.match(LIMIT_EPOCH_RE);
+  return m ? Number(m[1]) * 1000 : undefined;
+}
+
+export type LimitSignal = { kind: "rate_limited"; resetsAt?: number } | { kind: "auth_required" };
+
+/**
+ * Sinyal batas kuota / login dari satu pesan stream-json (pola Orca `claude-usage-limits.ts`, lihat docs/10 §4).
+ * `overloaded`/529 bukan kuota → null.
+ */
+export function limitSignal(ev: StreamEvent): LimitSignal | null {
+  const resetMs = (info: unknown): number | undefined => {
+    const r = (info as { resetsAt?: unknown } | undefined)?.resetsAt;
+    return typeof r === "number" && Number.isFinite(r) && r > 0 ? r * 1000 : undefined;
+  };
+  if (ev.type === "rate_limit_event") {
+    const info = ev.rate_limit_info as { status?: string; isUsingOverage?: boolean } | undefined;
+    if (info?.status === "rejected" && !info.isUsingOverage) return { kind: "rate_limited", resetsAt: resetMs(info) };
+    return null;
+  }
+  if (ev.type === "assistant") {
+    if (ev.error === "authentication_failed") return { kind: "auth_required" };
+    if (ev.error === "rate_limit" || ev.api_error === "usage_limit_reached") {
+      const params = ev.api_error_params as { rate_limit_info?: unknown } | undefined;
+      return { kind: "rate_limited", resetsAt: resetMs(params?.rate_limit_info) };
+    }
+    return null;
+  }
+  if (ev.type === "result" && ev.is_error && ev.api_error_status === 429) return { kind: "rate_limited" };
+  return null;
 }
 
 /**
@@ -92,6 +188,8 @@ export function runClaude(inv: ClaudeInvocation): Promise<ClaudeResult> {
     let tokensOut = 0;
     let costUsd = 0;
     let resultIsError: boolean | null = null;
+    let limit: { resetsAt?: number } | null = null;
+    let authFailed = false;
     let stderr = "";
     let timedOut = false;
     let aborted = false;
@@ -110,7 +208,7 @@ export function runClaude(inv: ClaudeInvocation): Promise<ClaudeResult> {
     try {
       child = spawn(inv.bin, buildArgs(inv), {
         cwd: inv.cwd,
-        env: { ...process.env, ...inv.env },
+        env: claudeEnv({ configDir: inv.configDir, allowEnvAuth: inv.allowEnvAuth, extra: inv.env }),
         stdio: ["ignore", "pipe", "pipe"],
       });
     } catch (e) {
@@ -118,12 +216,20 @@ export function runClaude(inv: ClaudeInvocation): Promise<ClaudeResult> {
       return;
     }
 
+    // SIGINT dulu (Claude berhenti rapi; refresh token yang sedang berjalan sempat disimpan), lalu SIGTERM, baru SIGKILL.
+    const alive = () => child.exitCode === null && child.signalCode === null;
+    let killing = false;
     const kill = () => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
-      child.kill("SIGTERM");
+      if (!alive() || killing) return;
+      killing = true;
+      child.kill("SIGINT");
       setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-      }, 10_000).unref();
+        if (!alive()) return;
+        child.kill("SIGTERM");
+        setTimeout(() => {
+          if (alive()) child.kill("SIGKILL");
+        }, 10_000).unref();
+      }, 5_000).unref();
     };
 
     timer = setTimeout(() => {
@@ -156,6 +262,9 @@ export function runClaude(inv: ClaudeInvocation): Promise<ClaudeResult> {
       }
       log.write(line + "\n");
       if (typeof ev.session_id === "string") sessionId = ev.session_id;
+      const sig = limitSignal(ev);
+      if (sig?.kind === "auth_required") authFailed = true;
+      else if (sig) limit = { resetsAt: sig.resetsAt ?? limit?.resetsAt };
       if (ev.type === "assistant") {
         const text = extractText(ev);
         if (text) lastAssistantText = text;
@@ -188,12 +297,16 @@ export function runClaude(inv: ClaudeInvocation): Promise<ClaudeResult> {
       if (timedOut) return finish({ ...base, outcome: "timeout", error: `Melebihi batas waktu ${inv.timeoutSec} detik.` });
       if (code === 0 && resultIsError === false) return finish({ ...base, outcome: "success" });
       const blob = `${text}\n${stderr}`;
-      const outcome = classifyFailure(blob);
+      // Event bertipe lebih dulu; teks hanya fallback.
+      const outcome: Outcome = authFailed ? "auth_required" : limit ? "rate_limited" : classifyFailure(blob);
+      const resetsAt = outcome === "rate_limited" ? (limit?.resetsAt ?? limitResetFromText(blob)) : undefined;
       const reason =
-        resultIsError === null
-          ? `Claude berhenti tanpa hasil (kode ${code ?? signal}). ${tail(stderr)}`
-          : `Claude melaporkan error. ${tail(text || stderr)}`;
-      finish({ ...base, outcome, error: reason.trim() });
+        outcome === "rate_limited"
+          ? "Kuota langganan Claude habis."
+          : resultIsError === null
+            ? `Claude berhenti tanpa hasil (kode ${code ?? signal}). ${tail(stderr)}`
+            : `Claude melaporkan error. ${tail(text || stderr)}`;
+      finish({ ...base, outcome, error: reason.trim(), ...(resetsAt ? { resetsAt } : {}) });
     });
 
     function failed(outcome: Outcome, error: string): Omit<ClaudeResult, "durationMs"> {

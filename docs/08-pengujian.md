@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | Unit core | `packages/core/test/unit.test.ts` | `pnpm test` |
 | Integrasi alur | `packages/core/test/flow.test.ts` | `pnpm test` |
-| API daemon + perintah chat | `apps/daemon/test/api.test.ts` | `pnpm test` |
+| Multi-akun Claude (E1–E3) | `packages/core/test/accounts.test.ts` | `pnpm test` |
+| API daemon + perintah chat | `apps/daemon/test/api.test.ts`, `apps/daemon/test/accounts.test.ts` | `pnpm test` |
 | UI (screenshot) | skrip Playwright + Chrome | lihat di bawah |
 | Nyata | Mac mini | checklist di bawah |
 
@@ -24,6 +25,16 @@ Lingkungan uji dibuat oleh `packages/core/test/setup.ts`: `CLAUDIA_HOME` sementa
 | `auth` | stderr "Please run /login" |
 | `crash` | exit 139 tanpa result |
 | `hang` | tidak pernah selesai (uji timeout) |
+| `ratelimit_event` | `rate_limit_event` `status: rejected` dengan `resetsAt` (`FAKE_RESETS_AT`, epoch detik) |
+| `assistant_ratelimit` | pesan `assistant` dengan `error: "rate_limit"` |
+| `result429` | `result` `is_error` dengan `api_error_status: 429` |
+| `overloaded` | `result` `is_error` 529 (bukan kuota → retry biasa) |
+| `overage` | `rate_limit_event` rejected tetapi `isUsingOverage` → tetap sukses |
+| `auth_failed` | pesan `assistant` dengan `error: "authentication_failed"` |
+
+Mode per akun: file `$CLAUDE_CONFIG_DIR/fake-mode` menang atas `FAKE_MODE`. `FAKE_ENV_DUMP=<file>` mencatat nama env
+yang dilihat proses (tanpa nilai) dan `CLAUDE_CONFIG_DIR`. `claude auth login` palsu menulis `.claude.json` berisi
+`oauthAccount` dari `FAKE_LOGIN_EMAIL`/`FAKE_LOGIN_ORG` (tanpa email → tanpa `oauthAccount`; `FAKE_LOGIN_EXIT` = kode keluar).
 
 `FAKE_ECHO_ARGS=1` menambahkan argumen ke hasil untuk memeriksa `--allowedTools` dll.
 Untuk tes yang butuh perilaku khusus (meminta approval di tengah run), pakai `runClaudeImpl` seperti di `flow.test.ts`.
@@ -75,6 +86,13 @@ Ulangi dengan `viewport: { width: 390, height: 844 }` dan `reducedMotion: "reduc
 - [ ] WhatsApp (Baileys): QR, pesan, "setuju 12"
 - [ ] Add-on pendapat kedua: `codex exec` / `gemini -p` dengan akun Pro
 - [ ] Keychain: rahasia tersimpan dan terbaca oleh daemon dari launchd
+- [ ] Multi-akun: `claudia akun tambah` → `claude auth login --claudeai` dengan `CLAUDE_CONFIG_DIR=<akun>/home` menulis
+      `oauthAccount` ke `<home>/.claude.json` (dan item Keychain `Claude Code-credentials-<hash8>`)
+- [ ] Multi-akun: daemon dari LaunchAgent (sesi GUI pemilik) bisa membaca login Keychain dengan `CLAUDE_CONFIG_DIR` non-default
+      (`claude -p "hi"` dari proses launchd memakai folder akun); LaunchDaemon tidak didukung
+- [ ] Multi-akun: event `rate_limit_event` / `error: "rate_limit"` / 429 benar-benar muncul di stream-json saat kuota habis,
+      dan `resetsAt` sesuai
+- [ ] Multi-akun: `claude auth logout` dengan `CLAUDE_CONFIG_DIR` akun mencabut item Keychain akun itu (belum dipakai Claudia)
 - [ ] `claudia update` gagal → rollback otomatis bekerja
 - [ ] Backup harian muncul di `~/claudia/backups`, restore bekerja
 

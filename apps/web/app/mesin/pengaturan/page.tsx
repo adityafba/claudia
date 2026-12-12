@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useApi, api } from "@/lib/client";
-import { PageHeader, ErrorNote, ActionButton } from "@/components/ui";
+import { PageHeader, ErrorNote, ActionButton, Badge } from "@/components/ui";
 
 interface Settings {
   owner: { name: string; defaultPersona?: string };
@@ -13,6 +13,72 @@ interface Settings {
   pinSet: boolean;
   secretStore: string;
   personas: string[];
+  accounts: { autoSwitch: boolean };
+}
+
+interface AccountList {
+  autoSwitch: boolean;
+  accounts: {
+    id: string; label: string; email: string | null; active: boolean; running: boolean; paused: boolean;
+    cooldown_until: string | null; signed_out_at: string | null; last_ok_at: string | null;
+  }[];
+}
+
+const when = (iso: string) => new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+
+function accountState(a: AccountList["accounts"][number]): { status: string; label: string } {
+  if (a.signed_out_at) return { status: "fail", label: "Perlu login ulang" };
+  if (a.paused) return { status: "warn", label: "Dijeda" };
+  if (a.cooldown_until && new Date(a.cooldown_until) > new Date()) return { status: "warn", label: `Kuota habis s/d ${when(a.cooldown_until)}` };
+  if (a.running) return { status: "running", label: "Sedang dipakai" };
+  return { status: "ok", label: "Siap" };
+}
+
+/** Daftar akun langganan Claude (hanya baca) dan sakelar pindah otomatis. */
+function AkunClaude({ onToggle }: { onToggle: (on: boolean) => Promise<void> }) {
+  const { data, error, reload } = useApi<AccountList>("/accounts");
+  if (error) return <ErrorNote error={error} />;
+  if (!data) return null;
+  return (
+    <div className="card">
+      <h2>Akun Claude</h2>
+      {data.accounts.length === 0 ? (
+        <p className="small muted">Belum ada akun tambahan. Claudia memakai login Claude bawaan Mac mini. Tambah akun dari Terminal: <code>claudia akun tambah</code></p>
+      ) : (
+        <table>
+          <thead><tr><th>Urutan</th><th>Akun</th><th>Email</th><th>Status</th><th>Terakhir berhasil</th></tr></thead>
+          <tbody>
+            {data.accounts.map((a, i) => {
+              const st = accountState(a);
+              return (
+                <tr key={a.id}>
+                  <td>{i + 1}</td>
+                  <td>{a.label}{a.active && <span className="small muted"> · aktif</span>}</td>
+                  <td>{a.email ?? "-"}</td>
+                  <td><Badge status={st.status} label={st.label} /></td>
+                  <td className="small">{a.last_ok_at ? when(a.last_ok_at) : "-"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <p className="small" style={{ marginTop: 12 }}>
+        Pindah akun otomatis: <b>{data.autoSwitch ? "menyala" : "mati"}</b>.{" "}
+        <span className="muted">
+          {data.autoSwitch
+            ? "Bila kuota akun aktif habis atau login-nya keluar, pekerjaan dilanjutkan dengan akun berikutnya."
+            : "Hanya akun aktif yang dipakai. Bila kuotanya habis, pekerjaan menunggu sampai kuota pulih."}
+        </span>
+      </p>
+      <div className="row" style={{ marginTop: 8 }}>
+        <ActionButton onClick={async () => { await onToggle(!data.autoSwitch); await reload(); }}>
+          {data.autoSwitch ? "Matikan pindah otomatis" : "Nyalakan pindah otomatis"}
+        </ActionButton>
+      </div>
+      <p className="small muted" style={{ marginTop: 8 }}>Tambah, login ulang, jeda, atau ubah urutan akun dari Terminal Mac mini: <code>claudia akun</code>. Claudia tidak pernah menyimpan password atau token Claude.</p>
+    </div>
+  );
 }
 
 export default function Pengaturan() {
@@ -87,6 +153,8 @@ export default function Pengaturan() {
         </div>
         <div style={{ marginTop: 12 }}><button className="primary" onClick={() => save()}>Simpan</button></div>
       </div>
+
+      <AkunClaude onToggle={async (on) => { await api("PUT", "/settings", { accounts: { autoSwitch: on } }); setMsg(on ? "Pindah akun otomatis menyala." : "Pindah akun otomatis mati."); }} />
 
       <div className="card">
         <h2>Telegram</h2>

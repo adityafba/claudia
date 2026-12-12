@@ -362,7 +362,10 @@ function claudeEnv(account: { home: string } | null): NodeJS.ProcessEnv {
      menjadi `uncertain` dan pemilik diberi tahu, karena tool tulis mungkin sudah sempat dieksekusi.
 3. Kasus `auth_required`: isi `signed_out_at` untuk akun itu, lalu coba akun lain. Worker baru di-pause (perilaku sekarang) jika semua
    akun signed-out. Pesan ke pemilik: `claudia akun login <label>`.
-4. Jadikan fitur ini opsi config (`accounts.autoSwitch`, default `true` jika ada lebih dari satu akun). Orca justru default mati.
+4. Jadikan fitur ini opsi config `accounts.autoSwitch`. **Diputuskan (ADR-10): bawaan mati**, sama dengan Orca. Implementasi
+   (Fase E): bila mati, hanya akun aktif yang dipakai (akun lain cadangan, dipilih dengan `claudia akun aktif`); kuota habis →
+   run menunggu sampai akun aktif pulih; login keluar → otomasi dijeda. Bila menyala, akun layak berikutnya dipakai (juga untuk
+   run paralel, tetap 1 run per akun).
 
 ### 6.6 Keamanan dan risiko yang perlu diuji di Mac mini
 

@@ -70,7 +70,7 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 ### Pengaturan & pemeliharaan
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
-| GET/PUT | `/api/settings` | lihat `server.ts`; PUT menerima ownerName, defaultPersona, timezone, concurrency, energyBudget24h, defaultTimeoutSec, approvalTtlHours, telegram/whatsapp enabled + allowlist |
+| GET/PUT | `/api/settings` | lihat `server.ts`; PUT menerima ownerName, defaultPersona, timezone, concurrency, energyBudget24h, defaultTimeoutSec, approvalTtlHours, telegram/whatsapp enabled + allowlist, `accounts: {autoSwitch}`; GET memuat `energyBudget24h` dan `accounts: {autoSwitch}` |
 | POST | `/api/settings/telegram-token` | `{token}` → Keychain |
 | POST | `/api/auth/set-pin` | `{pin, oldPin?}` (hanya dari server web, bukan proxy) |
 | POST | `/api/auth/verify-pin` | `{pin}` → `{ok, sessionSecret?}` |
@@ -80,6 +80,18 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 | POST | `/api/worker/pause` · `/api/worker/resume` | `{reason?}` |
 | POST | `/api/backup` | `{includeBrowserProfiles?}` → `{file}` |
 | POST | `/api/resync` | muat ulang persona dari disk |
+
+### Akun Claude (Fase E, ADR-10) — `apps/daemon/src/routes/accounts.ts`
+Hanya metadata. Token tidak pernah ada di Claudia; email selalu disamarkan; path folder akun tidak dikirim.
+Menambah dan login akun hanya lewat CLI di Mac mini (`claudia akun tambah|login`), karena login butuh browser pemilik.
+
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/accounts` | `{autoSwitch, activeId, accounts[{id, label, email ("a***@gmail.com"), order, active, running, paused, cooldown_until, signed_out_at, last_ok_at}]}` (urut menurut `order`) |
+| POST | `/api/accounts/:id/pause` · `/api/accounts/:id/resume` | → `{ok}`; 404 bila akun tidak ada |
+| PUT | `/api/accounts/order` | `{ids: string[]}` (semua akun tepat sekali) → `{ok}`; 400 bila tidak lengkap |
+
+Tanpa akun terdaftar, `accounts` kosong dan run memakai login Claude bawaan (`~/.claude`), perilaku lama.
 
 ### Internal (hanya untuk server MCP selama run)
 `POST /internal/approvals`, `GET /internal/approvals/:id`, `POST /internal/approvals/:id/executing|executed`,

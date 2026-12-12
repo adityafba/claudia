@@ -20,6 +20,7 @@ import {
 import type { Ctx } from "./context.js";
 import { registerSse, type SseOptions } from "./routes/sse.js";
 import { registerGalaxyRoutes } from "./routes/galaxy.js";
+import { registerAccountRoutes } from "./routes/accounts.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -57,6 +58,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   });
 
   registerSse(app, ctx, sseOptions);
+  registerAccountRoutes(app, ctx);
 
   /* ---------------- kesehatan & ringkasan ---------------- */
 
@@ -419,6 +421,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       pinSet: !!c.web.pinHash,
       secretStore: secrets().kind,
       personas: listPersonaIds(),
+      accounts: { autoSwitch: c.accounts.autoSwitch },
     };
   });
 
@@ -440,6 +443,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
         telegramEnabled: z.boolean().optional(),
         whatsappAllowlist: z.array(z.string().regex(/^\d{8,15}$/)).optional(),
         whatsappEnabled: z.boolean().optional(),
+        accounts: z.object({ autoSwitch: z.boolean() }).optional(),
       }),
       req.body,
     );
@@ -462,6 +466,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       if (b.telegramEnabled !== undefined) c.channels.telegram.enabled = b.telegramEnabled;
       if (b.whatsappAllowlist) c.channels.whatsapp.allowlist = b.whatsappAllowlist;
       if (b.whatsappEnabled !== undefined) c.channels.whatsapp.enabled = b.whatsappEnabled;
+      if (b.accounts) c.accounts.autoSwitch = b.accounts.autoSwitch;
     });
     audit(db, "owner", "settings.update", undefined, Object.keys(b));
     return { ok: true, restartGateway: b.telegramEnabled !== undefined || b.whatsappEnabled !== undefined };
