@@ -1,29 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  initHome, loadConfig, updateConfig, Worker, Scheduler, PersonaSpecSchema, writePersona, configureAddon,
-  enqueueRun, transition, requestApproval, decideApproval, orcaClient, detectOrca, getApproval, directReadOnly,
-  type DB, type RunRow,
-} from "@claudia/core";
-import { fakeOrca } from "../../../packages/core/test/orca-fixture.js";
-import { buildServer } from "../src/server.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadConfig, requestApproval, decideApproval, getApproval, transition, type DB } from "@claudia/core";
+import { orcaFixture } from "./helpers/orca.js";
+
+// Gmail dan akses sambungan ada di orca-akses.test.ts supaya berjalan paralel.
+let f: ReturnType<typeof orcaFixture>;
 let db: DB;
-let app: ReturnType<typeof buildServer>;
+let app: ReturnType<typeof orcaFixture>["app"];
 let headers: Record<string, string>;
-const fake = fakeOrca({ bots: [{ id: "bot_demo", name: "Demo", purpose: "Membantu analisis" }] });
-beforeAll(() => {
-  ({ db } = initHome());
-  updateConfig((cfg) => { cfg.orca.enabled = true; cfg.orca.manageRuntime = false; cfg.claudeBin = process.env.FAKE_CLAUDE!; });
-  writePersona(db, PersonaSpecSchema.parse({ id: "tim", name: "Tim", addons: ["orca-konektor"] }));
-  configureAddon(db, "orca-konektor", {}, ["tim"]);
-  const config = () => loadConfig();
-  app = buildServer({ db, config, worker: new Worker({ db, config }), scheduler: new Scheduler({ db, config }), startedAt: new Date(), version: "test",
-    orcaDeps: { call: orcaClient({ bin: fake.bin, cwd: fake.dir }), readOnly: directReadOnly({ bin: fake.bin }), detected: () => detectOrca(fake.bin), pollMs: 20, bin: fake.bin } });
-  headers = { authorization: `Bearer ${config().apiToken}` };
-});
+let fake: ReturnType<typeof orcaFixture>["fake"];
+beforeAll(() => { f = orcaFixture(); ({ db, app, headers, fake } = f); });
 afterAll(async () => { await app.close(); });
-function running(phase: "normal" | "dry" | "approved" = "normal"): RunRow {
-  const run = enqueueRun(db, { personaId: "tim", source: "web", prompt: "Analisis", phase }); return transition(db, run.id, "running");
-}
+const running = (phase?: "normal" | "dry" | "approved") => f.running(phase);
 async function approved(text = "Pesan yang disetujui") {
   const original = running();
   const approval = await requestApproval(db, { runId: original.id, action: "Kirim Slack", summary: "Tujuan dan isi diperiksa",
@@ -33,7 +20,7 @@ async function approved(text = "Pesan yang disetujui") {
   const run = transition(db, result.resumeRunId!, "running");
   return { run, approval, input: { tool: "slack_post", ref: "#general", text, approvalId: approval.id } };
 }
-const post = (url: string, payload: unknown) => app.inject({ method: "POST", url, headers, payload });
+const post = (url: string, payload: unknown) => f.post(url, payload);
 
 describe("API mesin bantuan, executable palsu saja", () => {
   it("API dan internal membutuhkan autentikasi; settings tidak membocorkan rahasia", async () => {
@@ -88,27 +75,5 @@ describe("API mesin bantuan, executable palsu saja", () => {
     expect((await post("/internal/orca/connector", payload)).statusCode).toBe(409);
     expect(getApproval(db, a.approval.id)?.status).toBe("uncertain");
     fake.state({}); expect((await post("/internal/orca/connector", payload)).statusCode).toBe(403);
-  });
-  it("pemilik menyambungkan Gmail dari Claudia, callback asing ditolak dan tidak dicatat", async () => {
-    expect((await app.inject({ method: "POST", url: "/api/orca/google/connect" })).statusCode).toBe(401);
-    const start = await post("/api/orca/google/connect", {}); expect(start.statusCode).toBe(200);
-    const id = start.json().id;
-    await vi.waitFor(async () => expect((await app.inject({ url: "/api/orca/google/connect", headers })).json().url).toContain("accounts.google.com"), { timeout: 5000 });
-    const status = await app.inject({ url: "/api/orca/google/connect", headers }); expect(status.json().url).toContain("accounts.google.com");
-    expect((await post("/api/orca/google/callback", { id, callback: "https://evil.example/?code=x&state=fake-state" })).statusCode).toBe(400);
-    expect((await post("/api/orca/google/callback", { id, callback: "http://127.0.0.1:5678/callback?code=fake-code&state=fake-state" })).statusCode).toBe(200);
-    await vi.waitFor(async () => expect((await app.inject({ url: "/api/orca/google/connect", headers })).json().status).toBe("connected"), { timeout: 5000 });
-    expect((await app.inject({ url: "/api/orca/google/connect", headers })).json().status).toBe("connected");
-    const rows = db.prepare("SELECT detail FROM audit_log WHERE action='orca.gmail-login'").all();
-    expect(JSON.stringify(rows)).not.toContain("fake-code"); expect(JSON.stringify(rows)).not.toContain("fake-state");
-  });
-  it("akses sambungan dipilih di Claudia dan benar-benar dicabut dari tool persona", async () => {
-    const set = (enabled: boolean) => app.inject({ method: "PUT", url: "/api/personas/tim/orca-connectors", headers, payload: { enabled } });
-    expect((await set(false)).statusCode).toBe(200);
-    const run = running();
-    expect((await post("/internal/orca/connector", { runId: run.id, input: { tool: "gmail_read", ref: "gmail:thread:1", offset: 0 } })).statusCode).toBe(403);
-    expect((await set(true)).statusCode).toBe(200);
-    expect((await app.inject({ url: "/api/orca", headers })).json().connectorPersonaIds).toContain("tim");
-    expect((await post("/internal/orca/connector", { runId: run.id, input: { tool: "gmail_read", ref: "gmail:thread:1", offset: 0 } })).statusCode).toBe(200);
   });
 });

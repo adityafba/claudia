@@ -2,29 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect, beforeAll } from "vitest";
 import {
-  initHome, updateConfig, getRolePack, mergeWithPack, writePersona, loadPersona, personaDir, paths, gitHistory,
-  Worker, Scheduler, searchKnowledge, reindexAll, isEncryptedArchive, PRIVACY_NOTICE,
-  type DB, type Config,
+  getRolePack, mergeWithPack, writePersona, personaDir, paths, searchKnowledge, reindexAll, PRIVACY_NOTICE, type DB,
 } from "@claudia/core";
-import { buildServer } from "../src/server.js";
-import { liveConfig } from "../src/context.js";
+import { securityFixture, type SecurityFixture } from "./helpers/security.js";
 
+// Pagar lewat API (kembalikan versi, cadangan) ada di security-pagar.test.ts supaya berjalan paralel.
 let db: DB;
-let cfg: Config;
-let app: ReturnType<typeof buildServer>;
-let auth: Record<string, string>;
-
-const json = { "content-type": "application/json" };
-const call = (method: "GET" | "POST" | "PATCH" | "DELETE" | "PUT", url: string, body?: unknown) =>
-  app.inject({ method, url, headers: { ...auth, ...(body === undefined ? {} : json) }, payload: body === undefined ? undefined : JSON.stringify(body) });
+let call: SecurityFixture["call"];
 
 beforeAll(() => {
-  ({ db } = initHome());
-  cfg = updateConfig((c) => { c.claudeBin = process.env.FAKE_CLAUDE!; });
-  writePersona(db, mergeWithPack({ id: "dosen", name: "Dosen" }, getRolePack("dosen")));
-  const config = liveConfig(cfg);
-  app = buildServer({ db, config, worker: new Worker({ db, config }), scheduler: new Scheduler({ db, config }), startedAt: new Date(), version: "test" });
-  auth = { authorization: `Bearer ${cfg.apiToken}` };
+  ({ db, call } = securityFixture());
 });
 
 describe("Arsip: tanda \"jangan kirim ke AI\"", () => {
@@ -110,37 +97,5 @@ describe("penjelasan privasi", () => {
   it("menyebut persona yang boleh menjalankan perintah", async () => {
     writePersona(db, mergeWithPack({ id: "dev", name: "Pengembang" }, getRolePack("developer")));
     expect((await call("GET", "/api/privacy")).json().commandPersonas).toEqual(["Pengembang"]);
-  });
-});
-
-describe("pagar lewat API", () => {
-  it("kembalikan versi hanya menerima commit dari riwayat persona", async () => {
-    writePersona(db, { ...loadPersona("dosen"), summary: "versi dua" });
-    const history = gitHistory(personaDir("dosen"), 10);
-    const bad = await call("POST", "/api/personas/dosen/restore", { hash: "deadbeef" });
-    expect(bad.statusCode).toBeGreaterThanOrEqual(400);
-    expect(bad.json().error ?? bad.json().message).toContain("Versi itu tidak ada di riwayat persona ini.");
-    expect((await call("POST", "/api/personas/dosen/restore", { hash: history.at(-1)!.hash })).json()).toEqual({ ok: true });
-    expect(loadPersona("dosen").summary).not.toBe("versi dua");
-  });
-
-  it("cadangan lewat API: sandi mengunci arsip dan tidak tercatat di mana pun", async () => {
-    const sandi = "gado-gado-pedas-77";
-    const r = (await call("POST", "/api/backup", { sandi })).json();
-    expect(r).toMatchObject({ encrypted: true, copies: [] });
-    expect(isEncryptedArchive(r.file)).toBe(true);
-    expect(JSON.stringify(db.prepare("SELECT * FROM audit_log").all())).not.toContain(sandi);
-    expect(fs.readFileSync(paths().config, "utf8")).not.toContain(sandi);
-    expect((await call("POST", "/api/backup", { sandi: "pendek" })).statusCode).toBe(400);
-    expect((await call("POST", "/api/backup", { sandi, keLokasiKedua: true })).statusCode).toBeGreaterThanOrEqual(400);
-    const plain = (await call("POST", "/api/backup", {})).json();
-    expect(plain.encrypted).toBe(false);
-  });
-
-  it("lokasi kedua cadangan harus alamat folder lengkap", async () => {
-    expect((await call("PUT", "/api/settings", { backupSecondDir: "cadangan" })).statusCode).toBe(400);
-    expect((await call("PUT", "/api/settings", { backupSecondDir: "/Volumes/Cadangan/Claudia" })).statusCode).toBe(200);
-    expect((await call("GET", "/api/settings")).json().backup).toEqual({ secondDir: "/Volumes/Cadangan/Claudia" });
-    await call("PUT", "/api/settings", { backupSecondDir: "" });
   });
 });

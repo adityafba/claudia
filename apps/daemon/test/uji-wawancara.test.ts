@@ -22,12 +22,21 @@ describe("uji penerimaan wawancara (scripts/uji-wawancara.mjs)", () => {
   });
 
   it("--palsu: tiga pemilik tiruan lulus dan biaya/giliran tercatat", async () => {
-    const r = await jalankan(["--palsu", "--json"]);
-    expect(r.code, r.stderr).toBe(0);
-    const out = JSON.parse(r.stdout);
-    expect(out.lulus).toBe(true);
-    expect(out.skenario.map((s: { id: string }) => s.id)).toEqual(["dosen", "penjual", "cs"]);
-    for (const s of out.skenario) {
+    // Satu proses (dan satu daemon) per skenario, berjalan paralel: rantai giliran claude palsu tiap skenario
+    // berurutan, jadi menjalankan ketiganya dalam satu proses membuat tes ini paling lama di daemon.
+    // @ts-expect-error skrip .mjs tanpa deklarasi tipe
+    const { SKENARIO } = await import("../../../scripts/uji-wawancara.mjs");
+    const ids = (SKENARIO as { id: string }[]).map((s) => s.id);
+    expect(ids).toEqual(["dosen", "penjual", "cs"]);
+    const runs = await Promise.all(ids.map((id) => jalankan(["--palsu", "--json", "--skenario", id])));
+    const skenario = runs.flatMap((r, i) => {
+      expect(r.code, `${ids[i]}: ${r.stderr}`).toBe(0);
+      const out = JSON.parse(r.stdout);
+      expect(out.lulus).toBe(true);
+      return out.skenario;
+    });
+    expect(skenario.map((s: { id: string }) => s.id)).toEqual(["dosen", "penjual", "cs"]);
+    for (const s of skenario) {
       expect(s.giliranPemilik).toBeGreaterThanOrEqual(5);
       expect(s.panggilan).toBeGreaterThan(s.giliranPemilik);
       expect(s.biayaUsd).toBeGreaterThan(0);

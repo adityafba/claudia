@@ -271,7 +271,7 @@ diff ~/sebelum.txt ~/sesudah.txt && echo "BERSIH"
 
 ### Uji otomatis (claude palsu, tanpa situs nyata)
 
-`packages/core/test/security.test.ts` dan `apps/daemon/test/security.test.ts`:
+`packages/core/test/security.test.ts`, `apps/daemon/test/security.test.ts`, dan `apps/daemon/test/security-pagar.test.ts`:
 
 - I1: `persona.yaml`, `CLAUDE.md`, `.claude/settings.json`, `rules/` yang diubah di disk diabaikan, dikarantina, dikembalikan,
   dicatat `persona.tampered`, pemilik diberi tahu; perubahan selama run dipulihkan sesudahnya; commit asing tidak dipercaya;
