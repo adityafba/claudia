@@ -90,12 +90,12 @@ describe("SSE semua event", () => {
     await hasFrame(client, "heartbeat");
     const row = run();
     transition(db, row.id, "succeeded");
-    await hasFrame(client, "run.started", { id: row.id, personaId: "dosen", jobId: null, stationIds: [], source: "manual" });
+    await hasFrame(client, "run.started", { id: row.id, personaId: "dosen", jobId: null, stationIds: [], source: "manual", phase: "normal", title: "uji SSE" });
     await hasFrame(client, "run.finished", { id: row.id, status: "succeeded", personaId: "dosen" });
     const evRun = enqueueRun(db, { personaId: "dosen", source: "event", prompt: "kejadian" });
     transition(db, evRun.id, "running");
     transition(db, evRun.id, "succeeded");
-    await hasFrame(client, "run.started", { id: evRun.id, personaId: "dosen", jobId: null, stationIds: [], source: "event" });
+    await hasFrame(client, "run.started", { id: evRun.id, personaId: "dosen", jobId: null, stationIds: [], source: "event", phase: "normal", title: "kejadian" });
     await vi.waitFor(() => expect(client.frames.filter((f) => f.event === "heartbeat").length).toBeGreaterThan(1));
     expect(Number.isNaN(Date.parse(String(client.frames[0].data.now)))).toBe(false);
   });

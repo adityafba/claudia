@@ -3,7 +3,16 @@
  * Tanpa React, tanpa DOM, tanpa efek samping — mudah diuji lewat Vitest.
  */
 import { CLASS_COLORS, resolveColorKey } from "../layout";
-import type { ProposedMission, RolePackInfo, RoleStage } from "./types";
+import type { CreateStep, InterviewDetailDto, ProposedMission, RolePackInfo, RoleStage } from "./types";
+
+/** Muat ulang sebelum generasi tetap meminta pemilik memeriksa ringkasan bab terakhir. */
+export function restoreInterviewProgress(detail: InterviewDetailDto): { step: CreateStep; pendingReviewStage: number | null; confirmedStages: Set<number> } {
+  const { interview, stages, summaries } = detail;
+  const lastStage = stages.length ? Math.max(...stages.map((s) => s.n)) : null;
+  const pendingReviewStage = interview.status !== "done" && lastStage !== null && interview.stage > lastStage && summaries[String(lastStage)]?.trim() ? lastStage : null;
+  const confirmedStages = new Set(stages.filter((s) => s.n < interview.stage && s.n !== pendingReviewStage && summaries[String(s.n)]?.trim()).map((s) => s.n));
+  return { step: interview.status === "done" ? "birth" : "dialogue", pendingReviewStage, confirmedStages };
+}
 
 /** Format id persona yang diterima daemon (`apps/daemon/src/server.ts`). */
 export const PERSONA_ID_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;

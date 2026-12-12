@@ -5,7 +5,7 @@ export type StepKind = "teks" | "tool" | "hasil" | "error" | "sistem";
 
 /** Semua event yang dipancarkan core untuk UI (SSE `GET /api/events`). Lihat docs/02-api.md. */
 export type ClaudiaEvent =
-  | { type: "run.started"; data: { id: number; personaId: string; jobId: string | null; stationIds: string[]; source: string } }
+  | { type: "run.started"; data: { id: number; personaId: string; jobId: string | null; stationIds: string[]; source: string; phase: string; title: string } }
   | { type: "run.step"; data: { id: number; kind: StepKind; text: string } }
   | { type: "run.finished"; data: { id: number; status: string; personaId: string } }
   | { type: "approval.created"; data: { id: number; personaId: string; action: string; expiresAt: string } }

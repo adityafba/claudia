@@ -13,8 +13,16 @@ import {
   mergeRunSteps,
   SCRUBBER_HOURS,
   statusTone,
+  shortMissionSummary,
 } from "./helpers";
 import { connectRunStream } from "./runStream";
+
+it("judul lanjutan dari server mengalahkan judul job dan tidak membocorkan prompt internal sebagai cuplikan", () => {
+  const run = { job_id: "kirim", prompt: "Keputusan pemilik atas permintaan approval sebelumnya", source: "approval", phase: "approved", title: "Lanjutan setelah izin: Kirim laporan" };
+  expect(shortMissionSummary(run, "Misi awal")).toEqual({ title: run.title, excerpt: null });
+  expect(shortMissionSummary({ ...run, title: undefined }, "Misi awal").title).toBe("Lanjutan setelah izin");
+  expect(shortMissionSummary({ ...run, source: "web" }).title).toBe(run.title);
+});
 
 describe("game/log/helpers", () => {
   describe("format durasi Bahasa Indonesia", () => {

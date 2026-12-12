@@ -2,7 +2,18 @@
  * Fungsi murni untuk layar Pengaturan mudah (`/pengaturan`): preset energi, penyamaran email,
  * validasi formulir, urutan akun, dan pemformatan teks Bahasa Indonesia.
  */
-import type { ClaudeAccountDto } from "./types";
+import type { ClaudeAccountDto, DaemonJobDto } from "./types";
+
+/** Nama tetap terbaca bila YAML dihapus; id hanya cadangan, bukan label utama. */
+export function eventJobLabel(job: Pick<DaemonJobDto, "persona_id" | "persona_name" | "id" | "title">): string {
+  return `${job.persona_name?.trim() || job.persona_id} · ${job.title?.trim() || job.id}`;
+}
+
+/** Jangan menyimpan ulang URL tersamar yang belum diedit; validasi transport tetap di daemon. */
+export function updateSourceChange(raw: string, current: string | null): { url: string; canSave: boolean } {
+  const url = raw.trim();
+  return { url, canSave: url.length > 0 && url !== (current ?? "").trim() };
+}
 
 // ---------------------------------------------------------------------------
 // Zona waktu

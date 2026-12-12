@@ -146,6 +146,7 @@ Tidak ada rahasia; URL sumber yang memuat kredensial disamarkan (`https://***@ho
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
 | GET | `/api/update` | Status dari hasil periksa TERAKHIR (tanpa jaringan). Bentuk di bawah. |
+| PUT | `/api/update/source` | `{url: string}` → status. HTTPS, SSH (`ssh://` atau `git@host:repo`), atau path lokal absolut; memakai `setUpdateSource` seperti CLI. 400 untuk alamat salah, 409 saat memperbarui/bukan repo git. Menghapus hasil pemeriksaan sumber lama. Tersedia di Pengaturan → Pembaruan dan Ruang mesin. |
 | POST | `/api/update/check` | Periksa sekarang (`git fetch --tags`, batas 60 dtk) → status yang sama + `error: string \| null` (mis. tanpa internet, sumber belum diatur; HTTP tetap 200). 409 bila sedang memperbarui |
 | POST | `/api/update/apply` | `{skipDryRun?: boolean}` → **202** `{state: "applying", message}`. Menjalankan `claudia update --ya` sebagai proses TERLEPAS (`detached`, tahan restart daemon). 409 bila sudah berjalan atau sumber belum diatur |
 | POST | `/api/update/rollback` | `{restoreDb?: "auto"\|"yes"\|"no"}` → **202**. Menjalankan `claudia rollback --ya`. 409 bila tidak ada versi sebelumnya |
@@ -214,7 +215,7 @@ Satu panggilan berisi semua yang dibutuhkan untuk menggambar peta. Ringan (< 20 
     }
   ],
   "activeRuns": [{ "id": 41, "personaId": "dosen", "jobId": "input-nilai", "agent": "asisten-nilai",
-                   "stationIds": ["siakad"], "startedAt": "…", "phase": "normal" }],
+                   "stationIds": ["siakad"], "startedAt": "…", "phase": "normal", "title": "Input nilai kelas A" }],
   "pendingApprovals": [{ "id": 7, "personaId": "dosen", "action": "Input nilai kelas A", "expiresAt": "…", "createdAt": "…" }]
 }
 ```
@@ -230,7 +231,7 @@ Mengganti polling. Proxy web harus meneruskan stream tanpa buffering.
 
 | event | data | Dipakai untuk |
 | --- | --- | --- |
-| `run.started` | `{id, personaId, jobId, stationIds[], source}` | Komet berangkat (`source:"event"` menyalakan antena bot) |
+| `run.started` | `{id, personaId, jobId, stationIds[], source, phase, title}` | Komet berangkat (`source:"event"` menyalakan antena bot) |
 | `run.step` | `{id, kind, text}` (dibatasi 1/detik/run) | Jejak komet, log misi langsung |
 | `run.finished` | `{id, status, personaId}` | Kilatan / debu merah |
 | `approval.created` | `{id, personaId, action, expiresAt}` | Cahaya emas, transmisi |
@@ -242,5 +243,14 @@ Mengganti polling. Proxy web harus meneruskan stream tanpa buffering.
 Implementasi: `EventEmitter` di core (`events.ts`), dipancarkan dari `transition()`, `requestApproval()`, `decideApproval()`,
 `checkSession()`, `Worker.pause/resume`; rute Fastify menulis `text/event-stream`.
 
+### Judul run
+
+`GET /api/runs`, `GET /api/runs/:id` (`run.title`), `galaxy.activeRuns`, dan `run.started` menyediakan `title`.
+Untuk `phase:"approved"` atau `source:"approval"`, judul adalah **Lanjutan setelah izin: <aksi>**:
+aksi approval dari `parent_run_id`, urutan id, hanya status `approved`, `uncertain`, atau `executed` (dipisah `; ` bila lebih dari satu).
+Tanpa aksi tertaut: **Lanjutan setelah izin**. Judul tetap sama setelah aksi selesai; prompt internal tetap tersedia sebagai detail perintah,
+tetapi tidak dipakai sebagai judul/cuplikannya. HUD, log, laporan, transmisi, dan notifikasi lanjutan memakai judul ini.
+
 ### `GET /api/runs/:id/stream`
+
 SSE khusus satu run (langkah-langkah agent) untuk layar "Misi aktif".

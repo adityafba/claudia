@@ -3,7 +3,7 @@ import path from "node:path";
 import { appRoot, paths, writeFileAtomic } from "../paths.js";
 import { type DB, nowIso, kvSet, audit } from "../db.js";
 import type { Config } from "../config.js";
-import { getRun, transition, type RunRow } from "../runs/repo.js";
+import { getRun, transition, runTitle, type RunRow } from "../runs/repo.js";
 import { loadPersona, personaDir } from "../persona/store.js";
 import { computeToolPolicy, approvalInstructions, browserServerName, addonServerName } from "../policy.js";
 import { runClaude, type ClaudeResult, type ClaudeInvocation } from "./claude.js";
@@ -184,7 +184,7 @@ function settle(
       if (run.phase === "approved") finalizeApprovedPhase(db, run);
       const done = transition(db, run.id, "succeeded", { ...base, finished_at: nowIso(), error: null });
       if (done.source === "event" || done.chat_ref?.startsWith("hook:")) {
-        void notifier.owner(`✅ ${labelOf(done)} selesai. Lihat laporan run #${done.id} di Aktivitas.`);
+        void notifier.owner(`✅ ${labelOf(db, done)} selesai. Lihat laporan run #${done.id} di Aktivitas.`);
       } else if (done.chat_ref) {
         if (done.session_id) {
           const [channel, ...rest] = done.chat_ref.split(":");
@@ -197,7 +197,7 @@ function settle(
         }
         void notifier.reply(done.chat_ref, clip(done.result_text || "Selesai."));
       } else if (done.source === "schedule" || done.source === "catchup" || done.source === "approval") {
-        void notifier.owner(clip(`✅ ${labelOf(done)} selesai.\n\n${done.result_text ?? ""}`));
+        void notifier.owner(clip(`✅ ${labelOf(db, done)} selesai.\n\n${done.result_text ?? ""}`));
       }
       return done;
     }
@@ -334,8 +334,8 @@ export function retryOrFail(
 
 function fail(deps: ExecuteDeps, run: RunRow, base: Partial<RunRow>, error: string, fromTemp = false): RunRow {
   const out = transition(deps.db, run.id, "failed", { ...base, finished_at: nowIso(), error });
-  const msg = `❌ ${labelOf(out)} gagal${fromTemp ? ` setelah ${out.attempt} percobaan` : ""}: ${error}`;
-  if (out.source === "event" || out.chat_ref?.startsWith("hook:")) void notifier.owner(`❌ ${labelOf(out)} gagal. Lihat laporan run #${out.id} di Aktivitas.`);
+  const msg = `❌ ${labelOf(deps.db, out)} gagal${fromTemp ? ` setelah ${out.attempt} percobaan` : ""}: ${error}`;
+  if (out.source === "event" || out.chat_ref?.startsWith("hook:")) void notifier.owner(`❌ ${labelOf(deps.db, out)} gagal. Lihat laporan run #${out.id} di Aktivitas.`);
   else if (out.chat_ref) void notifier.reply(out.chat_ref, clip(msg));
   else void notifier.owner(clip(msg));
   return out;
@@ -353,6 +353,7 @@ function finalizeApprovedPhase(db: DB, run: RunRow): void {
   void getApproval;
 }
 
-function labelOf(r: RunRow): string {
+function labelOf(db: DB, r: RunRow): string {
+  if (r.phase === "approved" || r.source === "approval") return runTitle(db, r);
   return r.job_id ? `Job "${r.job_id}" (${r.persona_id})` : `Run #${r.id} (${r.persona_id})`;
 }

@@ -65,6 +65,7 @@ export interface GalaxyPersona {
 
 export interface ActiveRun {
   id: number;
+  title?: string;
   personaId: string;
   jobId?: string | null;
   agent?: string | null;

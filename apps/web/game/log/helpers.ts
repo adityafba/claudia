@@ -196,12 +196,16 @@ export function humanizeJobId(jobId: string): string {
 
 /** Ringkas perintah atau nama misi untuk baris tabel Log misi. */
 export function shortMissionSummary(
-  run: Pick<RunListItemDto, "job_id" | "prompt" | "source">,
+  run: Pick<RunListItemDto, "job_id" | "prompt" | "source" | "title"> & { phase?: string },
   resolvedJobTitle?: string | null,
   maxLen = 76,
 ): { title: string; excerpt: string | null } {
   const firstLine = (run.prompt ?? "").replace(/\s+/g, " ").trim();
   const truncate = (s: string, lim: number) => (s.length > lim ? `${s.slice(0, lim - 1).trimEnd()}…` : s);
+
+  if (run.phase === "approved" || run.source === "approval") {
+    return { title: truncate(run.title?.trim() || "Lanjutan setelah izin", maxLen), excerpt: null };
+  }
 
   if (run.job_id) {
     const title = resolvedJobTitle?.trim() || humanizeJobId(run.job_id);

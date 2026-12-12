@@ -148,7 +148,7 @@ Satu versi sebelumnya selalu disimpan untuk `claudia rollback`. Cadangan databas
 memulihkannya bila skema database berubah (paksa dengan `--db`, tolak dengan `--tanpa-db`). Log: `~/claudia/logs/update.log`.
 
 - **Kanal**: `stable` (bawaan; tag `v0.1.1`, `v0.2.0`, …) atau `main` (commit terbaru): `claudia update --kanal main`.
-- **Sumber**: remote `origin` repo aplikasi. Belum ada? `claudia update --sumber https://github.com/pemilik/claudia.git`.
+- **Sumber**: isi **Sumber pembaruan** di Pengaturan → Pembaruan (juga di Ruang mesin), lalu **Simpan sumber**. Ini mengatur remote `origin` repo aplikasi; CLI alternatif: `claudia update --sumber https://github.com/pemilik/claudia.git`.
 - **Otomatis**: Claudia memeriksa sekali sehari dini hari dan memberi tahu lewat Telegram/WhatsApp sekali per versi. "Pasang otomatis" (mati secara bawaan)
   hanya memasang dini hari saat tidak ada pekerjaan berjalan.
 - Memakai `corepack pnpm` (atau `npx -y pnpm@<versi di package.json>`), tidak pernah `pnpm` global.
@@ -169,6 +169,11 @@ cd apps/web && CLAUDIA_HOME=/tmp/claudia-dev pnpm dev     # UI di 127.0.0.1:3737
 ```
 
 Untuk mencoba tanpa akun Claude, setel `claudeBin` di `config.json` ke `packages/core/test/fake-claude.mjs`.
+
+Sesudah build, jalankan web produksi dari akar repo:
+`PORT=3737 HOSTNAME=127.0.0.1 node apps/web/.next/standalone/apps/web/server.js`.
+Build menyalin `.next/static` dan `public` ke sebelah server; layanan CLI juga memilih server ini,
+dengan `next start` sebagai cadangan hanya bila standalone belum ada. Bundel Mac memakai hasil standalone yang sama.
 
 ## Keamanan
 

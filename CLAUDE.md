@@ -24,6 +24,18 @@ CLAUDIA_LOG_STDOUT=1 node apps/daemon/dist/main.js      # API 127.0.0.1:3738
 (cd apps/web && CLAUDIA_HOME=/tmp/claudia-dev pnpm dev) # UI 127.0.0.1:3737
 ```
 
+Claude palsu otomatis mengenali wawancara: satu pertanyaan lalu satu jawaban pemilik per babak,
+hingga ekstraksi persona valid dan uji coba. Tidak perlu flag tambahan; ini data latihan, bukan hasil Claude asli.
+
+Web produksi (setelah build, dari akar repo):
+`PORT=3737 HOSTNAME=127.0.0.1 node apps/web/.next/standalone/apps/web/server.js`.
+Build web menyalin aset `.next/static` dan `public` ke sebelah server standalone, juga untuk bundel Mac.
+Layanan CLI memakai server ini jika ada, atau `next start -p 3737 -H 127.0.0.1` sebagai cadangan.
+
+Peringatan konsol `THREE.Clock deprecated` berasal dari `@react-three/fiber/dist/events-*.js`
+(`clock: new THREE.Clock()`), bukan scene Claudia. Dipertahankan sampai dependensi mendukung Timer;
+jangan mengganti clock internal atau menaikkan dependensi hanya untuk menyembunyikan peringatan ini.
+
 ## Peta kode
 
 | Lokasi | Isi |

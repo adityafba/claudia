@@ -76,6 +76,18 @@ export function getRun(db: DB, id: number): RunRow | undefined {
   return db.prepare("SELECT * FROM runs WHERE id = ?").get(id) as RunRow | undefined;
 }
 
+/** Judul tampilan saja; prompt dan kebijakan eksekusi tetap utuh. */
+export function runTitle(db: DB, run: Pick<RunRow, "phase" | "source" | "parent_run_id" | "prompt">): string {
+  if (run.phase === "approved" || run.source === "approval") {
+    const actions = run.parent_run_id == null ? [] : db.prepare(
+      "SELECT action FROM approvals WHERE run_id = ? AND status IN ('approved','uncertain','executed') ORDER BY id",
+    ).all(run.parent_run_id) as { action: string }[];
+    const text = actions.map((a) => a.action.replace(/\s+/g, " ").trim()).filter(Boolean).join("; ");
+    return `Lanjutan setelah izin${text ? `: ${text}` : ""}`;
+  }
+  return run.prompt.replace(/\s+/g, " ").trim() || "Perintah langsung";
+}
+
 /**
  * Pindahkan status run dengan validasi state machine. Perubahan tambahan (kolom lain)
  * ditulis dalam transaksi yang sama.
@@ -119,7 +131,7 @@ export function stationIdsFor(db: DB, run: Pick<RunRow, "persona_id" | "job_id">
  */
 function emitTransition(db: DB, from: RunStatus, run: RunRow): void {
   if (run.status === "running" && from !== "running") {
-    const data = { id: run.id, personaId: run.persona_id, jobId: run.job_id, stationIds: stationIdsFor(db, run), source: run.source };
+    const data = { id: run.id, personaId: run.persona_id, jobId: run.job_id, stationIds: stationIdsFor(db, run), source: run.source, phase: run.phase, title: runTitle(db, run) };
     afterCommit(db, () => events.emit({ type: "run.started", data }));
   } else if (from === "running" || TERMINAL.has(run.status)) {
     const data = { id: run.id, status: run.status, personaId: run.persona_id };

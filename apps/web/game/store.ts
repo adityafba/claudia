@@ -127,6 +127,7 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
   const expiry = new Map<string, Timer>();
   /** runId → jobId, untuk run yang sudah keluar dari `activeRuns` (mis. menunggu keputusan). */
   const runJobs = new Map<number, string | null>();
+  const runTitles = new Map<number, string>();
   /** personaId\0jobId → ISO waktu kejadian webhook terakhir pada sesi ini (dipertahankan saat refresh galaxy). */
   const lastEvents = new Map<string, string>();
   let seq = 0;
@@ -134,8 +135,12 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
 
   return (set, get) => {
     const rememberRuns = (g: Galaxy) => {
-      for (const r of g.activeRuns) runJobs.set(r.id, r.jobId ?? null);
+      for (const r of g.activeRuns) {
+        runJobs.set(r.id, r.jobId ?? null);
+        if (r.title) runTitles.set(r.id, r.title);
+      }
       while (runJobs.size > 200) runJobs.delete(runJobs.keys().next().value as number);
+      while (runTitles.size > 200) runTitles.delete(runTitles.keys().next().value as number);
     };
 
     const mergeLastEvents = (g: Galaxy): Galaxy => {
@@ -223,12 +228,15 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
         const ctx = {
           now: new Date(now()).toISOString(),
           jobIdForRun: (id: number) => runJobs.get(id),
+          titleForRun: (id: number) => runTitles.get(id),
         };
         const before = get().galaxy;
         const draft = describeEvent(before, event, ctx);
 
         if (event.type === "run.started") {
           runJobs.set(event.data.id, event.data.jobId ?? null);
+          if (event.data.title) runTitles.set(event.data.id, event.data.title);
+          while (runTitles.size > 200) runTitles.delete(runTitles.keys().next().value as number);
           if (event.data.source === "event" && event.data.jobId) {
             lastEvents.set(`${event.data.personaId}\u0000${event.data.jobId}`, ctx.now);
           }

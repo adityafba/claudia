@@ -178,14 +178,24 @@ export async function getUpdateSource(appDir = appRoot()): Promise<{ configured:
   return url ? { configured: true, url: maskUrl(url) } : { configured: false, url: null, hint: NO_SOURCE_MESSAGE };
 }
 
-const URL_RE = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/\S+$/;
 const SCP_RE = /^[\w.-]+@[\w.-]+:\S+$/;
+
+/** Hanya transport git HTTPS/SSH atau path lokal absolut; tidak menerima helper ext::/opsi git. */
+export function validUpdateSource(value: string): boolean {
+  const u = value.trim();
+  if (!u || /[\r\n\0]/.test(u) || u.startsWith("-")) return false;
+  if (path.isAbsolute(u)) return true;
+  if (SCP_RE.test(u)) return true;
+  try {
+    const parsed = new URL(u);
+    return /^(https:|ssh:)$/.test(parsed.protocol) && !!parsed.hostname && parsed.pathname.length > 1 && !/\s/.test(u);
+  } catch { return false; }
+}
 
 /** Atur remote `origin` repo aplikasi: `claudia update --sumber <url>`. */
 export async function setUpdateSource(url: string, appDir = appRoot()): Promise<string> {
   const u = url.trim();
-  const ok = !u.startsWith("-") && (URL_RE.test(u) || SCP_RE.test(u) || (path.isAbsolute(u) && fs.existsSync(u)));
-  if (!ok) throw new UpdateError("URL sumber tidak valid. Contoh: https://github.com/pemilik/claudia.git atau git@github.com:pemilik/claudia.git", "bad-source");
+  if (!validUpdateSource(u)) throw new UpdateError("Alamat sumber tidak valid. Gunakan URL git HTTPS/SSH atau path lokal absolut. Contoh: https://github.com/pemilik/claudia.git", "bad-source");
   await mustBeGit(appDir);
   const had = await rawSource(appDir);
   const r = await git(appDir, ["remote", had ? "set-url" : "add", "origin", "--", u]);

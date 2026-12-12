@@ -215,7 +215,7 @@ export function MissionReportScreen({ id }: MissionReportScreenProps) {
               <p className={styles.eyebrow}>Laporan Misi #{run.id}</p>
               <div className={styles.headingRow}>
                 <h1 id="laporan-title" className={styles.heading}>
-                  {resolvedJobTitle ?? shortMissionSummary(run, null, 72).title}
+                  {shortMissionSummary(run, resolvedJobTitle, 120).title}
                 </h1>
                 <div className={styles.headerActions}>
                   {shouldStream && streamState === "langsung" && (

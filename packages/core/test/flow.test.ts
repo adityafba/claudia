@@ -5,7 +5,7 @@ import {
   initHome, updateConfig, loadConfig, getRolePack, mergeWithPack, writePersona, loadPersona, personaDir,
   enqueueRun, claimNextRun, executeRun, getRun, transition, requestApproval, decideApproval, listApprovals,
   expireApprovals, recoverInterrupted, Scheduler, kvSet, kvGet, PAUSE_KEY, runClaude, addKnowledge, searchKnowledge,
-  startInterview, interviewTurn, generateFromInterview, getApproval, markExecuting, Worker,
+  startInterview, interviewTurn, generateFromInterview, getInterview, getApproval, markExecuting, Worker,
   events, stepThrottle, tx, type ClaudiaEvent,
   type ClaudeInvocation, type ClaudeResult, type DB, type Config,
 } from "../src/index.js";
@@ -193,12 +193,12 @@ describe("event bus", () => {
         "run.started", "run.step", "approval.created", "run.finished",
         "approval.decided", "run.finished", "run.started", "run.finished",
       ]);
-      expect(seen[0]!.data).toEqual({ id, personaId: "dosen", jobId: "input-nilai", stationIds: ["siakad"], source: "manual" });
+      expect(seen[0]!.data).toEqual({ id, personaId: "dosen", jobId: "input-nilai", stationIds: ["siakad"], source: "manual", phase: "normal", title: "nilai B" });
       expect(seen[1]!.data).toEqual({ id, kind: "teks", text: "Membuka SIAKAD" });
       expect(seen[3]!.data).toEqual({ id, status: "waiting_approval", personaId: "dosen" });
       expect(seen[4]!.data).toEqual({ id: a.id, status: "approved" });
       expect(seen[5]!.data).toEqual({ id, status: "succeeded", personaId: "dosen" });
-      expect((seen[6]!.data as { id: number }).id).toBe(resumeRunId);
+      expect(seen[6]!.data).toMatchObject({ id: resumeRunId, phase: "approved", title: "Lanjutan setelah izin: Input nilai B" });
       expect(seen[7]!.data).toEqual({ id: resumeRunId, status: "succeeded", personaId: "dosen" });
     } finally {
       off();
@@ -362,6 +362,27 @@ describe("knowledge", () => {
 });
 
 describe("interview → persona", () => {
+  it("claude palsu menamatkan semua babak lalu menghasilkan persona tanpa pembungkus", async () => {
+    const iv = startInterview(db, { personaId: "latihan", personaName: "Dosen Latihan", rolePack: "dosen" });
+    const stages = getRolePack("dosen").stages;
+    for (const stage of stages) {
+      const question = await interviewTurn({ db, config }, iv.id, "Mari lanjutkan.");
+      expect(question.stage).toBe(stage.n);
+      expect(question.reply).toContain("?");
+      const answer = await interviewTurn({ db, config }, iv.id, "Saya menyiapkan bahan kelas setiap Senin.");
+      expect(answer.stage).toBe(stage.n + 1);
+      expect(answer.finished).toBe(stage === stages.at(-1));
+      expect(answer.reply).not.toContain("BABAK_SELESAI");
+    }
+    expect(Object.keys(JSON.parse(getInterview(db, iv.id)!.summaries_json))).toHaveLength(stages.length);
+    const generated = await generateFromInterview({ db, config }, iv.id);
+    expect(getInterview(db, iv.id)!.status).toBe("done");
+    expect(loadPersona("latihan").name).toBe("Dosen Latihan");
+    expect(generated.spec.jobs.some((j) => j.id === "ringkasan-latihan")).toBe(true);
+    expect(generated.dryRunIds.length).toBeGreaterThan(0);
+    for (const id of generated.dryRunIds) expect(getRun(db, id)!.phase).toBe("dry");
+    db.prepare("UPDATE runs SET status = 'canceled' WHERE persona_id = 'latihan'").run();
+  });
   it("babak bergerak dengan penanda, lalu ekstraksi menghasilkan persona valid", async () => {
     const iv = startInterview(db, { personaId: "toko", personaName: "Toko Kopi", rolePack: "bisnis" });
     const t1 = await interviewTurn({ db, config, runClaudeImpl: async () => okResult({ resultText: "Halo! Ceritakan usahamu." }) }, iv.id, "mulai");

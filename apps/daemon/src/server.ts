@@ -8,7 +8,7 @@ import {
   tokenEquals, verifyPin, hashPin, updateConfig, newToken, nowIso, audit, kvGet,
   listPersonaIds, loadPersona, personaDir, PersonaSpecSchema, formatZodError, writePersona, mergeWithPack,
   gitHistory, gitRestore, enqueueDryRuns, getRolePack, listRolePacks,
-  listRuns, getRun, enqueueRun, countByStatus, usageSince, STATUS_LABEL,
+  listRuns, getRun, runTitle, enqueueRun, countByStatus, usageSince, STATUS_LABEL,
   listApprovals, decideApproval, requestApproval, getApproval, markExecuting, markExecuted,
   startInterview, getInterview, listInterviews, interviewMessages, interviewTurn, updateSummary, generateFromInterview,
   addKnowledge, listKnowledge, removeKnowledge, searchKnowledge,
@@ -100,7 +100,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       counts: countByStatus(db),
       usage24h: usageSince(db, new Date(Date.now() - 86_400_000)),
       pendingApprovals: listApprovals(db, "pending", 20),
-      recentRuns: listRuns(db, { limit: 10 }),
+      recentRuns: listRuns(db, { limit: 10 }).map((r) => ({ ...r, title: runTitle(db, r) })),
       upcoming: ctx.scheduler.upcoming(8),
       personas,
       channels: activeChannels(),
@@ -200,7 +200,15 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   app.get("/api/jobs", async () => {
     const rows = db.prepare("SELECT * FROM jobs ORDER BY persona_id, id").all() as Record<string, unknown>[];
-    return rows.map((r) => ({ ...r, schedule_label: r.cron ? describeCron(String(r.cron)) : "Manual" }));
+    const specs = new Map<string, ReturnType<typeof loadPersona> | null>();
+    return rows.map((r) => {
+      const personaId = String(r.persona_id);
+      if (!specs.has(personaId)) {
+        try { specs.set(personaId, loadPersona(personaId)); } catch { specs.set(personaId, null); }
+      }
+      const spec = specs.get(personaId);
+      return { ...r, persona_name: spec?.name ?? personaId, title: spec?.jobs.find((j) => j.id === r.id)?.title ?? String(r.id), schedule_label: r.cron ? describeCron(String(r.cron)) : "Manual" };
+    });
   });
 
   app.post<{ Params: { persona: string; job: string } }>("/api/jobs/:persona/:job/run", async (req) => {
@@ -250,7 +258,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       until: iso(q.until, "until"),
       limit: Math.min(Number(q.limit ?? 50) || 50, 200),
       offset: Number(q.offset ?? 0) || 0,
-    }).map((r) => ({ ...r, status_label: STATUS_LABEL[r.status] }));
+    }).map((r) => ({ ...r, title: runTitle(db, r), status_label: STATUS_LABEL[r.status] }));
   });
 
   app.get<{ Params: { id: string } }>("/api/runs/:id", async (req) => {
@@ -261,7 +269,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
         ? stepsFromLog(fs.readFileSync(run.log_path, "utf8").split("\n").slice(-2000).join("\n"))
         : [];
     const approvals = db.prepare("SELECT * FROM approvals WHERE run_id = ?").all(run.id);
-    return { run: { ...run, status_label: STATUS_LABEL[run.status] }, steps: steps.slice(-300), approvals };
+    return { run: { ...run, title: runTitle(db, run), status_label: STATUS_LABEL[run.status] }, steps: steps.slice(-300), approvals };
   });
 
   app.post("/api/runs", async (req) => {
