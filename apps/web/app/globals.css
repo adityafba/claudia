@@ -107,3 +107,20 @@ pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; 
 details summary { cursor: pointer; }
 .step { padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: .88rem; }
 .step .k { display: inline-block; min-width: 64px; color: var(--muted); font-size: .75rem; text-transform: uppercase; }
+
+/* Rasi — "Kurangi gerakan": semua token durasi gerak menjadi 0. GameProvider mengisi data-reduced-motion;
+   sebelum itu, preferensi sistem dipakai kecuali pemilik mematikannya ("false"). */
+:root[data-reduced-motion="true"] {
+  --motion-fast: 0ms;
+  --motion-base: 0ms;
+  --motion-slow: 0ms;
+  --motion-cinematic: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduced-motion="false"]) {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --motion-cinematic: 0ms;
+  }
+}

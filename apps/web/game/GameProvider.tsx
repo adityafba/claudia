@@ -1,0 +1,39 @@
+"use client";
+import { useEffect } from "react";
+import { connectEvents } from "./sse";
+import { useGalaxy } from "./store";
+
+declare global {
+  interface Window {
+    /** Hanya mode pengembangan: akses store untuk uji manual dan screenshot. */
+    __claudiaGalaxy?: typeof useGalaxy;
+  }
+}
+
+/**
+ * Dipasang sekali di `app/(game)/layout.tsx`: muat preferensi, buka SSE, tutup saat keluar dari grup rute.
+ * Juga memasang `data-reduced-motion` di <html> agar token durasi gerak menjadi 0 (lihat app/globals.css).
+ */
+export function GameProvider({ children }: { children: React.ReactNode }) {
+  const reducedMotion = useGalaxy((s) => s.prefs.reducedMotion);
+
+  useEffect(() => {
+    useGalaxy.getState().loadPrefs();
+    if (process.env.NODE_ENV !== "production") window.__claudiaGalaxy = useGalaxy;
+    const stop = connectEvents(useGalaxy);
+    return () => {
+      stop();
+      if (window.__claudiaGalaxy === useGalaxy) delete window.__claudiaGalaxy;
+    };
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.reducedMotion = String(reducedMotion);
+    return () => {
+      delete root.dataset.reducedMotion;
+    };
+  }, [reducedMotion]);
+
+  return <>{children}</>;
+}
