@@ -9,6 +9,13 @@ adalah kesimpulan dari pembacaan kode yang belum dibuktikan dengan Claude Code a
 
 Singkatan path: `core/` = `packages/core/src/`, `daemon/` = `apps/daemon/src/`, `web/` = `apps/web/`, `mac/` = `apps/mac/`.
 
+**Perkembangan Fase T:** E7/M2 kini memiliki add-on kotak masuk WhatsApp Business resmi dengan alur draf → izin → kirim,
+teruji memakai konektor/Claude tiruan dan Chrome. Langkah awal M1 berupa impor CSV/XLSX empat marketplace dan rekap
+pesanan sudah tersedia; API pesanan/stok/chat langsung belum dibuat. Pengujian nomor Meta nyata masih menunggu pemilik.
+Lihat [tiket T1–T5](07-roadmap-tiket.md#fase-t--kotak-masuk-pelanggan-dan-data-marketplace),
+[ADR-17](09-keputusan.md#adr-17--kotak-masuk-pelanggan-teks-luar-hanya-boleh-menghasilkan-draf), dan
+[bukti Fase T](bukti/T-validasi.md). Temuan di bawah tetap merekam keadaan saat analisa awal.
+
 Sedang dikerjakan dan tidak diusulkan ulang di sini: **Fase J** (input suara: whisper.cpp lokal, tombol mikrofon, pesan suara
 Telegram/WhatsApp) dan **wawancara v2** (berbasis slot, pengarahan peran, role pack marketplace dan CS). Bagian B berisi bukti
 keadaan sekarang dan kritik atas rencana itu. **Fase K** (ingatan) dan **Fase L** (delegasi lewat Orca, konektor Gmail/Slack) masuk

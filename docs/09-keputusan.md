@@ -211,8 +211,9 @@ terpisah ditunda; tidak ada perubahan allowlist untuk menerima pelanggan.
    instruksi. Pagar prompt membantu model; hak akses ditegakkan terpisah oleh `computeToolPolicy`. Run pelanggan dan
    kelanjutan approved memakai kaitan database, tidak flag yang diberikan pelanggan. WebFetch/WebSearch, Bash,
    Task/Skill, tulis berkas, ingatan, delegasi, alat baca pesanan, serta seluruh tool browser ditutup; konfigurasi run
-   tidak membawa sesi browser atau add-on lain. Run tidak menerima ringkasan ingatan pemilik dan tidak menulis jejak
-   ingatan. Rujukan persona/shared tetap dapat dibaca lewat `search_knowledge`; pemilik wajib menaruh rujukan produk
+   tidak membawa sesi browser atau add-on lain. Prompt per run tidak ditambah digest ingatan dan tidak menulis jejak
+   ingatan; `CLAUDE.md` persona beserta berkas yang dimuatnya tetap menjadi konteks pemilik. Rujukan persona/shared
+   tetap dapat dibaca lewat `search_knowledge`; pemilik wajib menaruh rujukan produk
    yang boleh dipakai AI di sana dan memakai tanda Arsip pribadi untuk dokumen yang tidak boleh dibaca agent.
 4. `customer_draft` membuat tepat satu draf/run dan Keputusan berisi pesan pelanggan, tujuan tersamar, dan balasan.
    Hasil teks biasa Claude juga menjadi draf; hasil itu tidak dikirim langsung. Pemilik menyunting sebelum memutuskan
