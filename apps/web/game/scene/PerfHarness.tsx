@@ -1,10 +1,14 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { planetSummary, sceneGalaxy, selectVisiblePersonas } from "../derive";
 import { mockGalaxy } from "./mock";
 
 const GalaxyScene = dynamic(() => import("./Galaxy"), { ssr: false, loading: () => null });
+
+declare global {
+  interface Window { __claudiaPerf?: { max: number; frames: number; calls: number } }
+}
 
 /**
  * Uji performa (hanya mode pengembangan): 7 persona × 6 misi data tiruan, mencatat draw call per frame
@@ -21,10 +25,15 @@ export function PerfHarness({ all, mobile, still }: { all: boolean; mobile: bool
     [galaxy],
   );
   const [stats, setStats] = useState({ calls: 0, max: 0, frames: 0 });
-  const acc = useRef({ max: 0, frames: 0 });
+  const acc = useRef({ max: 0, frames: 0, calls: 0 });
+  useEffect(() => {
+    window.__claudiaPerf = acc.current;
+    return () => { delete window.__claudiaPerf; };
+  }, []);
 
   const onStats = (calls: number) => {
     acc.current.frames += 1;
+    acc.current.calls = calls;
     acc.current.max = Math.max(acc.current.max, calls);
     if (acc.current.frames % 30 === 1) {
       console.log(`[claudia-perf] render.calls=${calls} max=${acc.current.max} planets=${scene.personas.length}`);

@@ -70,6 +70,88 @@ await b.close();
 
 Ulangi dengan `viewport: { width: 390, height: 844 }` dan `reducedMotion: "reduce"` untuk versi HP dan kurangi-gerakan.
 
+## Rasi HP, aksesibilitas, dan keyboard (C9)
+
+Gunakan Chrome lokal dan direktori data **baru**, tanpa akun Claude. Dari akar repo:
+
+```bash
+rtk proxy npx -y pnpm@10.28.0 build:core
+export CLAUDIA_HOME=$(mktemp -d /tmp/claudia-c9.XXXXXX)
+export CLAUDIA_SECRETS=file CLAUDIA_APP_ROOT=$PWD
+rtk proxy node apps/cli/dist/main.js init
+rtk proxy node apps/cli/dist/main.js set-pin 2468
+rtk proxy node apps/web/e2e/seed.mjs
+rtk proxy node apps/daemon/dist/main.js
+```
+
+`seed.mjs` memakai API core yang sudah ada untuk membuat 3 persona, dokumen, 3 laporan selesai, dan 1 keputusan
+tertunda. Semua misi otomatis dimatikan; `claudeBin` menunjuk `fake-claude.mjs`. Daemon uji memakai 4738.
+Di terminal lain, dengan variabel lingkungan yang sama:
+
+```bash
+rtk proxy npx -y pnpm@10.28.0 --filter @claudia/web build
+rtk proxy npx -y pnpm@10.28.0 --filter @claudia/web exec next start -p 4737 -H 127.0.0.1
+```
+
+Jalankan walkthrough dari `apps/web`:
+
+```bash
+CLAUDIA_WEB_URL=http://127.0.0.1:4737 rtk proxy npx -y playwright@1 test
+```
+
+Tidak ada dependensi baru di `package.json`. Runner mengambil `playwright/test` dari instalasi sementara npx;
+Chrome dipilih lewat `channel: "chrome"`. Tes menggunakan login API lalu **hanya keyboard** untuk judul → peta →
+daftar → planet → keputusan → menu jeda → pengaturan pada 1440×900 dan 390×844. Tes tambahan memeriksa preferensi
+gerakan sistem, perubahan langsung, persistensi sakelar, dan tidak adanya animasi berjalan pada semua rute Rasi.
+`CLAUDIA_TEST_PIN` dan `CLAUDIA_TEST_PERSONA_NAME` dapat mengganti PIN/nama fixture.
+
+Untuk Lighthouse, ambil cookie sesi dari login, simpan ke file privat, lalu audit **build produksi**:
+
+```bash
+rtk proxy node --input-type=module -e 'import fs from "node:fs"; const r=await fetch("http://127.0.0.1:4737/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:"2468"})}); if(!r.ok)throw new Error(await r.text());fs.writeFileSync("/tmp/claudia-c9-headers.json",JSON.stringify({Cookie:r.headers.get("set-cookie").split(";")[0]}),{mode:0o600});'
+rtk proxy npx -y lighthouse@12 http://127.0.0.1:4737/peta --only-categories=accessibility,performance --preset=desktop --chrome-flags="--headless=new" --extra-headers=/tmp/claudia-c9-headers.json --output=json --output-path=/tmp/c9-peta-desktop.json
+rtk proxy npx -y lighthouse@12 http://127.0.0.1:4737/peta --only-categories=accessibility,performance --form-factor=mobile --chrome-flags="--headless=new" --extra-headers=/tmp/claudia-c9-headers.json --output=json --output-path=/tmp/c9-peta-mobile.json
+```
+
+Lighthouse 12 tidak mempunyai `--preset=mobile`; profil HP adalah bawaan (`--form-factor=mobile`).
+Untuk tampilan daftar, gunakan Chrome yang sama lewat `--port`, pilih daftar terlebih dahulu, dan tambahkan
+`--disable-storage-reset` agar `localStorage` dipertahankan. Audit rute `/`, `/peta` (peta + daftar),
+`/planet/dosen`, `/keputusan/1`, `/persona-baru`, `/kru`, `/arsip`, `/log`, `/log/1`, `/pengaturan`.
+
+Harness draw call hanya tersedia di pengembangan. Jalankan pengembangan di 4739 dengan
+`CLAUDIA_WEB_DIST=.next-dev` agar tidak menimpa build produksi:
+
+```bash
+CLAUDIA_WEB_DIST=.next-dev rtk proxy npx -y pnpm@10.28.0 --filter @claudia/web exec next dev -p 4739 -H 127.0.0.1
+CLAUDIA_WEB_URL=http://127.0.0.1:4739 rtk proxy node apps/web/e2e/performance.mjs
+```
+
+Skrip mengukur rAF selama 10 detik pada 390×844, DPR 1,5, CPU throttling 4×, kemudian memeriksa
+`/peta/uji-performa?hp=1&semua=1` (7 persona × 6 misi). `window.__claudiaPerf` mencatat frame renderer aktual;
+angka rAF mengukur kelancaran browser, sedangkan renderer sengaja dibatasi sekitar 30 fps. Saat diam, frameloop
+`demand` tidak perlu mencapai 30 render/detik. `CLAUDIA_PERF_REPORT=<file.json>` menyimpan hasil mentah.
+Bukti audit, skor tiap rute, dan batas pengukuran tersedia di `docs/bukti/c9-c10.md`.
+
+## Suara opsional (C10)
+
+Suara mati pada profil baru. Aktifkan di **Pengaturan → Tampilan → Suara**; slider
+**Volume suara** menyimpan persentase, dan dinonaktifkan saat suara mati. Tidak ada berkas
+audio atau dependensi tambahan. AudioContext baru dibuat setelah suara aktif dan interaksi
+keyboard/sentuh. Peta mempunyai dengung sangat pelan, transmisi info/selesai satu not,
+keputusan baru dua not naik, kegagalan/peringatan rutin diam. Kurangi gerakan tidak
+mengubah suara. Tab tersembunyi membisukan dan membatalkan not tertunda.
+
+```bash
+rtk proxy npx -y pnpm@10.28.0 --filter @claudia/web test
+CLAUDIA_WEB_URL=http://127.0.0.1:4739 rtk proxy node apps/web/e2e/sound.mjs
+```
+
+`game/sound.test.ts` memakai AudioContext palsu untuk pemilihan cue, envelope,
+prioritas/penggabungan event, pembatalan, volume, dan pembersihan node. Skrip browser
+memakai AudioContext Chrome asli dan store **pengembangan** untuk menguji sakelar,
+persistensi volume, dengung, transmisi, keputusan, kegagalan diam, simulasi visibilitychange,
+serta penutupan konteks. Jalankan pada data uji C9; skrip tidak mengubah daemon/API.
+
 ## Uji manual: pembaruan dan rollback (tanpa internet)
 
 Memakai remote git lokal. Aman: `CLAUDIA_HOME` terpisah dan port lain, tidak menyentuh `~/claudia` asli.

@@ -734,6 +734,15 @@ export function SettingsScreen() {
                   feedback(next ? "Suara dinyalakan." : "Suara dimatikan.", "info");
                 }}
               />
+              <div className={styles.field}>
+                <label htmlFor="volume-suara" className={styles.label}>
+                  Volume suara · {Math.round(prefs.volume * 100)}%
+                </label>
+                <input id="volume-suara" type="range" min={0} max={100} step={1}
+                  value={Math.round(prefs.volume * 100)} disabled={!prefs.sound}
+                  aria-valuetext={`${Math.round(prefs.volume * 100)} persen`}
+                  onChange={(e) => setPref("volume", Number(e.target.value) / 100)} />
+              </div>
               <SwitchRow
                 label="Tampilan daftar bawaan"
                 description="Buka peta galaksi langsung dalam tampilan daftar terstruktur (ramah pembaca layar)."

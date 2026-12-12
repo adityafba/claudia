@@ -6,23 +6,23 @@ import { Label } from "./Label";
 import styles from "./scene.module.css";
 
 /** Stasiun (situs berlogin) di lingkar luar. Kabut = belum masuk; merah redup + gembok = kedaluwarsa. */
-export function Station({ station, showLabel }: { station: StationLayout; showLabel: boolean }) {
+export function Station({ station, showLabel, simple = false }: { station: StationLayout; showLabel: boolean; simple?: boolean }) {
   const bad = station.expired || station.session === "error";
   const color = bad ? SCENE_COLORS.bad : SCENE_COLORS.textSecondary;
   return (
     <group position={station.position as [number, number, number]}>
       <mesh rotation={[Math.PI / 4, Math.PI / 4, 0]}>
         <boxGeometry args={[0.7, 0.7, 0.7]} />
-        <meshStandardMaterial
+        {simple ? <meshBasicMaterial color={station.foggy ? SCENE_COLORS.textMuted : color} /> : <meshStandardMaterial
           color={color}
           emissive={color}
           emissiveIntensity={bad ? 0.15 : 0.3}
           roughness={0.5}
           transparent={station.foggy}
           opacity={station.foggy ? 0.45 : bad ? 0.7 : 1}
-        />
+        />}
       </mesh>
-      {station.foggy && <Glow color={SCENE_COLORS.textMuted} scale={4} opacity={0.5} />}
+      {station.foggy && !simple && <Glow color={SCENE_COLORS.textMuted} scale={4} opacity={0.5} />}
       {showLabel && (
         <Label position={[0, 0, 0]} offsetY={-1.1} below>
           <span className={styles.station} data-state={bad ? "bad" : station.foggy ? "fog" : "ok"}>

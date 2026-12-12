@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Audit produksi dan harness pengembangan dapat berjalan bersamaan tanpa menimpa hasil build.
+  distDir: process.env.CLAUDIA_WEB_DIST || ".next",
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,

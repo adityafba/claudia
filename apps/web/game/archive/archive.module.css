@@ -183,7 +183,7 @@
   outline: 2px solid var(--color-teal-300);
   outline-offset: 2px;
 }
-.shelfTab[aria-selected="true"] {
+.shelfTab[aria-pressed="true"] {
   color: var(--color-text-primary);
   border-color: var(--color-teal-500);
   background: color-mix(in srgb, var(--color-teal-500) 14%, var(--color-space-2));

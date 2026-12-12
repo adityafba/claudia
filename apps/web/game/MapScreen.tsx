@@ -101,7 +101,8 @@ function MapLoaded({
       {listView ? (
         <ListView galaxy={galaxy} nowMs={now} />
       ) : (
-        <>
+        <main aria-label="Peta galaksi">
+          {galaxy.personas.length > 0 && <h1 className={styles.srOnly}>Peta galaksi</h1>}
           <GalaxyScene
             galaxy={scene}
             summaries={summaries}
@@ -111,7 +112,7 @@ function MapLoaded({
             onBeacon={onBeacon}
           />
           {galaxy.personas.length === 0 && <EmptyGalaxy />}
-        </>
+        </main>
       )}
       <Hud galaxy={galaxy} belt={belt} nowMs={now} />
     </>

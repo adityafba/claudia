@@ -39,6 +39,8 @@ export interface Transmission {
 export interface Prefs {
   reducedMotion: boolean;
   sound: boolean;
+  /** Tingkat suara 0..1; amplitudo sebenarnya dibatasi oleh penjadwal. */
+  volume: number;
   listView: boolean;
 }
 
@@ -83,7 +85,7 @@ export interface StoreDeps {
   transmissionLifeMs?: number;
 }
 
-const DEFAULT_PREFS: Prefs = { reducedMotion: false, sound: false, listView: false };
+const DEFAULT_PREFS: Prefs = { reducedMotion: false, sound: false, volume: 0.35, listView: false };
 
 function browserStorage(): Pick<Storage, "getItem" | "setItem"> | null {
   try {
@@ -307,11 +309,12 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
         } catch {
           stored = {};
         }
-        const pick = (k: keyof Prefs, fallback: boolean) => (typeof stored[k] === "boolean" ? stored[k] : fallback);
+        const pick = (k: "reducedMotion" | "sound" | "listView", fallback: boolean) => (typeof stored[k] === "boolean" ? stored[k] : fallback);
         set({
           prefs: {
             reducedMotion: pick("reducedMotion", prefersReduced()),
             sound: pick("sound", DEFAULT_PREFS.sound),
+            volume: typeof stored.volume === "number" && Number.isFinite(stored.volume) ? Math.min(1, Math.max(0, stored.volume)) : DEFAULT_PREFS.volume,
             listView: pick("listView", DEFAULT_PREFS.listView),
           },
         });

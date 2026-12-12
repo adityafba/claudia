@@ -149,7 +149,7 @@ describe("preferensi", () => {
   it("bawaan reducedMotion mengikuti prefers-reduced-motion", () => {
     const s = makeStore({ prefersReducedMotion: () => true });
     s.getState().loadPrefs();
-    expect(s.getState().prefs).toEqual({ reducedMotion: true, sound: false, listView: false });
+    expect(s.getState().prefs).toEqual({ reducedMotion: true, sound: false, volume: 0.35, listView: false });
   });
 
   it("disimpan ke dan dibaca dari storage", () => {
@@ -159,7 +159,7 @@ describe("preferensi", () => {
     a.getState().setPref("reducedMotion", false);
     const b = makeStore({ storage, prefersReducedMotion: () => true });
     b.getState().loadPrefs();
-    expect(b.getState().prefs).toEqual({ reducedMotion: false, sound: false, listView: true });
+    expect(b.getState().prefs).toEqual({ reducedMotion: false, sound: false, volume: 0.35, listView: true });
   });
 
   it("storage rusak atau melempar tidak menggagalkan", () => {

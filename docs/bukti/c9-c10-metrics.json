@@ -1,0 +1,243 @@
+{
+  "date": "2026-12-12",
+  "baseline": "7d14a40",
+  "chromeMajor": 158,
+  "lighthouseMajor": 12,
+  "productionBuild": true,
+  "lighthouse": [
+    {
+      "route": "/",
+      "view": "judul",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/",
+      "view": "judul",
+      "profile": "mobile",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/peta",
+      "view": "peta",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/peta",
+      "view": "peta",
+      "profile": "mobile",
+      "accessibilityBefore": 95,
+      "accessibilityAfter": 100,
+      "performanceBefore": 99,
+      "performanceAfter": 98
+    },
+    {
+      "route": "/peta",
+      "view": "daftar",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/peta",
+      "view": "daftar",
+      "profile": "mobile",
+      "accessibilityBefore": 95,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/planet/dosen",
+      "view": "planet",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/planet/dosen",
+      "view": "planet",
+      "profile": "mobile",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/keputusan/1",
+      "view": "keputusan",
+      "profile": "desktop",
+      "accessibilityBefore": 100,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/keputusan/1",
+      "view": "keputusan",
+      "profile": "mobile",
+      "accessibilityBefore": 100,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/persona-baru",
+      "view": "persona-baru",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/persona-baru",
+      "view": "persona-baru",
+      "profile": "mobile",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/kru",
+      "view": "kru",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/kru",
+      "view": "kru",
+      "profile": "mobile",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/arsip",
+      "view": "arsip",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/arsip",
+      "view": "arsip",
+      "profile": "mobile",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 98,
+      "performanceAfter": 98
+    },
+    {
+      "route": "/log",
+      "view": "log",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/log",
+      "view": "log",
+      "profile": "mobile",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/log/1",
+      "view": "laporan",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/log/1",
+      "view": "laporan",
+      "profile": "mobile",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/pengaturan",
+      "view": "pengaturan",
+      "profile": "desktop",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    },
+    {
+      "route": "/pengaturan",
+      "view": "pengaturan",
+      "profile": "mobile",
+      "accessibilityBefore": 99,
+      "accessibilityAfter": 100,
+      "performanceBefore": 100,
+      "performanceAfter": 100
+    }
+  ],
+  "phoneProfile": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "deviceScaleFactor": 1.5,
+    "cpuThrottle": 4,
+    "results": [
+      {
+        "name": "peta",
+        "frames": 601,
+        "seconds": 10.01280000000894,
+        "fps": 60.02317034190869,
+        "renderFps": null,
+        "drawCalls": null
+      },
+      {
+        "name": "harness",
+        "frames": 601,
+        "seconds": 10.00419999999404,
+        "fps": 60.074768597224974,
+        "renderFps": 29.98740528979616,
+        "drawCalls": "29"
+      }
+    ]
+  },
+  "checks": {
+    "webTests": 186,
+    "webTestFiles": 15,
+    "typecheckPackages": 5,
+    "buildRoutes": 37,
+    "keyboardTests": 3,
+    "soundSchedulerTests": 9,
+    "soundBrowserPassed": true,
+    "mobileScreenshots": 13
+  }
+}

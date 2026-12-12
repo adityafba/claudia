@@ -1,7 +1,7 @@
 "use client";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import type { Group } from "three";
+import { OrthographicCamera, type Group } from "three";
 import { computeLayout, type Vec3 } from "../layout";
 import type { Galaxy as GalaxyData } from "../types";
 import { Beacon } from "./Beacon";
@@ -51,6 +51,8 @@ export default function Galaxy(props: GalaxyProps) {
   return (
     <div className={styles.canvas} role="group" aria-label="Peta galaksi">
       <Canvas
+        key={mobile ? "hp" : "desktop"}
+        orthographic={mobile}
         frameloop={hidden ? "never" : "demand"}
         dpr={mobile ? [1, 1.5] : [1, 2]}
         gl={{ antialias: !mobile, powerPreference: mobile ? "low-power" : "high-performance" }}
@@ -161,7 +163,7 @@ function Scene({
       ))}
       <Satellites satellites={layout.satellites} reducedMotion={reducedMotion} />
       {layout.stations.map((s, i) => (
-        <Station key={s.id} station={s} showLabel={i < stationLabels} />
+        <Station key={s.id} station={s} showLabel={i < stationLabels} simple={mobile} />
       ))}
       {layout.comets.map((c) => (
         <Comet key={c.id} comet={c} medianMs={medians.get(c.id) ?? null} still={reducedMotion} />
@@ -194,6 +196,21 @@ function CameraRig({ mobile, radius }: { mobile: boolean; radius: number }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
+    if (mobile && camera instanceof OrthographicCamera) {
+      // Proyeksi 2D dari atas: tanpa perspektif/parallax dan seluruh lingkar tetap muat di potret.
+      const halfHeight = Math.max(radius, radius / aspect);
+      camera.left = -halfHeight * aspect;
+      camera.right = halfHeight * aspect;
+      camera.top = halfHeight;
+      camera.bottom = -halfHeight;
+      camera.zoom = 1;
+      camera.position.set(0, 60, 0);
+      camera.up.set(0, 0, -1);
+      camera.lookAt(0, 0, 0);
+      camera.updateProjectionMatrix();
+      invalidate();
+      return;
+    }
     const elevation = ((mobile ? 72 : 52) * Math.PI) / 180;
     // Bidang miring tampak lebih pendek secara vertikal, jadi tinggi yang perlu muat ≈ r·sin(elevasi).
     const d = Math.max(
@@ -215,10 +232,12 @@ function Ticker({ active, fps }: { active: boolean; fps: number }) {
   useEffect(() => {
     if (!active) return;
     let raf = 0;
-    let last = 0;
+    let nextFrame = 0;
+    const interval = 1000 / fps;
     const step = (t: number) => {
-      if (t - last >= 1000 / fps - 2) {
-        last = t;
+      if (t >= nextFrame - 2) {
+        // Pertahankan tenggat agar jitter rAF tidak membuat batas 30 fps perlahan turun.
+        nextFrame = Math.max(nextFrame + interval, t);
         invalidate();
       }
       raf = requestAnimationFrame(step);
