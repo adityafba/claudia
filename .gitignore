@@ -10,6 +10,5 @@ coverage/
 apps/mac/.build/
 apps/mac/build/
 
-# film peluncuran (HyperFrames)
 .DS_Store
 .impeccable/hook.cache.json
