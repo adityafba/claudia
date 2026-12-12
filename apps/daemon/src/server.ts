@@ -29,6 +29,7 @@ import { registerSessionRoutes } from "./routes/sessions.js";
 import { registerSpeechRoutes } from "./routes/speech.js";
 import { registerOrcaRoutes } from "./routes/orca.js";
 import { registerMemoryRoutes } from "./routes/memory.js";
+import { registerChannelRoutes } from "./routes/channels.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -121,6 +122,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   registerSpeechRoutes(app, ctx);
   registerOrcaRoutes(app, ctx);
   registerMemoryRoutes(app, ctx);
+  registerChannelRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 
@@ -565,7 +567,9 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       if (b.accounts) c.accounts.autoSwitch = b.accounts.autoSwitch;
     });
     audit(db, "owner", "settings.update", undefined, Object.keys(b));
-    return { ok: true, restartGateway: b.telegramEnabled !== undefined || b.whatsappEnabled !== undefined };
+    const restartGateway = b.telegramEnabled !== undefined || b.whatsappEnabled !== undefined;
+    if (restartGateway) void ctx.syncChannels?.();
+    return { ok: true, restartGateway };
   });
 
   app.post("/api/settings/telegram-token", async (req) => {

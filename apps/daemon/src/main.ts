@@ -51,7 +51,7 @@ async function main() {
   const chatDeps = { db, config: cfg, worker };
   let stopChannels: (() => Promise<void>)[] = [];
   let channelSig = "";
-  const syncChannels = async () => {
+  const applyChannels = async () => {
     const c = cfg();
     const sig = JSON.stringify([c.channels, kvGet(db, "channels.restart") ?? ""]);
     if (sig === channelSig) return;
@@ -66,6 +66,11 @@ async function main() {
       }
     }
   };
+  // Berantai: timer dan tombol di UI tidak boleh memulai dua sambungan sekaligus.
+  let syncing = Promise.resolve();
+  const syncChannels = () =>
+    (syncing = syncing.then(applyChannels).catch((e) => void log.error({ err: (e as Error).message }, "sinkron kanal gagal")));
+  ctx.syncChannels = syncChannels;
   await syncChannels();
   const channelTimer = setInterval(() => void syncChannels(), 15_000);
 
