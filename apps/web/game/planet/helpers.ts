@@ -1,6 +1,17 @@
 export const TABS = ["Misi", "Kru", "Arsip", "Stasiun", "Aturan"] as const;
 export type PlanetTab = (typeof TABS)[number];
 
+/** JSON juga YAML 1.2 yang sah; pertahankan seluruh spec/field policy dari sumber asli. */
+export function computerUseYaml(spec: Record<string, unknown>, enabled: boolean, text: string): string {
+  const apps = text.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+  if (apps.length > 50 || apps.some((app) => app.length > 120 || /[\x00-\x1f\x7f]/.test(app)))
+    throw new Error("Isi paling banyak 50 aplikasi, masing-masing satu nama singkat.");
+  if (new Set(apps.map((app) => app.toLowerCase())).size !== apps.length) throw new Error("Nama aplikasi tidak boleh berulang.");
+  if (enabled && !apps.length) throw new Error("Isi aplikasi yang boleh dipakai sebelum menyalakan kendali desktop.");
+  const policy = spec.policy && typeof spec.policy === "object" && !Array.isArray(spec.policy) ? spec.policy : {};
+  return JSON.stringify({ ...spec, policy: { ...policy, computer_use: { enabled, apps } } }, null, 2);
+}
+
 export function moveTab(current: PlanetTab, key: string): PlanetTab {
   const index = TABS.indexOf(current);
   if (key === "Home") return TABS[0];

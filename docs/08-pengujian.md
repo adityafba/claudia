@@ -52,6 +52,17 @@ CLAUDIA_LOG_STDOUT=1 node apps/daemon/dist/main.js &
 
 ## Screenshot UI
 
+Bukti Fase I (dev mode, `CLAUDIA_HOME=/private/tmp/claudia-i-session-dev`, fake Claude, Chrome + Playwright):
+
+- `/private/tmp/claude-502/s/242483329565/scratchpad/screens/i-planet-sesi.png` — header dan pilihan Terminal/Orca.
+- `/private/tmp/claude-502/s/242483329565/scratchpad/screens/i-planet-aturan.png` — sakelar, daftar aplikasi dan penyimpanan lewat YAML.
+- `/private/tmp/claude-502/s/242483329565/scratchpad/screens/i-pengaturan-remote.png` — pemeriksaan remote tanpa mengubah layanan.
+- `/private/tmp/claude-502/s/242483329565/scratchpad/screens/i-planet-mobile.png` — menu pada lebar 390 px, tanpa potongan atau gulir mendatar.
+
+Playwright memeriksa validasi daftar kosong, menyimpan Pages/Numbers/Keynote lalu membaca kembali persona lewat proxy,
+menutup menu dengan Escape, dan memastikan menu HP berada di dalam viewport. Tidak ada sesi Claude/Terminal/Orca
+sungguhan yang diluncurkan; tidak ada page error. Uji computer use sebenarnya tetap ada di checklist Mac mini.
+
 ```js
 // scripts/shots.mjs — node scripts/shots.mjs
 import { chromium } from "playwright-core";
@@ -176,6 +187,19 @@ Kegagalan: rusakkan build di tag baru (mis. `exit 1` di skrip `build`) → updat
 gagal dan Claudia kembali sendiri. Bukti eksekusi: `docs/bukti/g-pembaruan.md`.
 
 ## Checklist Mac mini (belum terverifikasi)
+
+Fase I (jangan dijalankan otomatis oleh tes):
+
+- [ ] Dari planet → Sesi interaktif → Terminal, pastikan cwd folder persona dan akun terkelola yang dipilih benar lewat `/status`; env tidak memakai API key/token warisan.
+- [ ] Pada macOS ≥14, akun claude.ai Pro/Max yang memenuhi syarat, aktifkan `computer-use` lewat `/mcp` di sesi itu. Pastikan nama server dan pola `mcp__computer-use__*` masih cocok dengan konstanta; catat inventaris tool yang tampil.
+- [ ] Beri Accessibility/Screen Recording kepada Terminal/Orca yang menjalankan Claude; bila perlu mulai ulang sesi. Doctor harus tetap menyebut pemeriksaan manual, bukan mengklaim izin siap dari daemon.
+- [ ] Aktifkan daftar aplikasi persona (misalnya Pages), simpan Aturan, buka sesi baru, setujui hanya aplikasi itu; tolak permintaan aplikasi lain. Buktikan desktop bisa dibaca/dikendalikan sesuai izin Claude.
+- [ ] Matikan aplikasi desktop di Aturan, buka sesi baru: tool computer use harus ditolak settings. Jalankan dry/normal/approved dengan fake Claude: pola server selalu ada pada `--disallowedTools`, termasuk approval none.
+- [ ] Dari laptop pemilik yang tersambung Tailscale, buka web port 3737 dan Screen Sharing ke Mac mini. Terminal sesi dan Chrome login terlihat di Mac mini; password/OTP diketik pemilik sendiri.
+- [ ] Cek Pengaturan → Komputer jarak jauh dan `claudia doctor`: Screen Sharing/Tailscale/serve sesuai keadaan. Matikan sambungan secara manual lalu pastikan peringatan muncul; doctor tidak mengubah layanan.
+- [ ] Orca dengan akun sistem: folder persona terdaftar sekali, sesi baru membuka CLI di folder itu. Akun terkelola Claudia atau Orca harus fallback Terminal dengan pesan jelas; akun Orca tidak berubah.
+- [ ] `.command` sementara mode 0700, tanpa rahasia, terhapus saat sesi dimulai; kegagalan membuka Terminal membersihkan berkas. Jangan menjalankan Claude sungguhan dari tes.
+
 
 - [ ] `install.sh` dua kali berturut-turut sukses di user macOS baru
 - [ ] `claude --version` ≥ versi minimum di `doctor.ts` (`MIN_CLAUDE`)

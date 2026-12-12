@@ -21,6 +21,8 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 | POST | `/api/personas/:id/regenerate` | tulis ulang file turunan dari persona.yaml |
 | POST | `/api/personas/:id/restore` | `{hash}` → kembali ke commit (commit baru) |
 | POST | `/api/personas/:id/dry-run` | `{runIds[]}` |
+| POST | `/api/personas/:id/session` | `{via: "terminal" \| "orca"}` → `{via,message}`; 404 persona tidak ada. Buka sesi interaktif di Mac mini, bukan run terjadwal; fallback Terminal bila akun Orca tidak sesuai. |
+| GET | `/api/remote/status` | `{orcaAvailable,computerUseEnabled,checks[{id,title,status,detail,fix?}]}`; pemeriksaan read-only Screen Sharing, Tailscale/serve, versi Claude dan petunjuk izin. Memerlukan token lokal seperti API lain. |
 | GET | `/api/personas/:id/export` | `application/gzip` |
 
 ### Job & run

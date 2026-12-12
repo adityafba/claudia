@@ -7,6 +7,11 @@
   overflow-wrap: anywhere;
 }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
+.session { position: relative; margin-left: auto; }
+.sessionMenu { position: absolute; z-index: 20; right: 0; top: calc(100% + 8px); width: min(320px, 80vw); padding: 20px; display: grid; gap: 12px; box-shadow: 0 12px 28px rgba(0, 0, 0, .3); }
+.sessionMenu p { margin: 0; }
+.sessionHint { margin: 16px auto 0; max-width: 1360px; color: var(--color-text-secondary); font-size: 14px; }
+.computerUse { padding: 0 0 28px; border-bottom: 1px solid var(--color-line-soft); }
 .screen a { color: var(--color-teal-300); text-underline-offset: 4px; }
 .back { min-height: 44px; display: inline-flex; align-items: center; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 580px); gap: 48px; align-items: start; max-width: 1360px; margin: 40px auto 0; }
@@ -52,7 +57,9 @@
 .drop { border: 1px dashed var(--color-line-strong); border-radius: var(--radius-md); padding: 16px; margin: 24px 0; }
 .drop[data-dragging="true"] { border-color: var(--color-teal-500); background: var(--color-line-faint); }
 .field { display: grid; gap: 8px; margin-top: 16px; }
-.field input { box-sizing: border-box; min-width: 0; width: 100%; min-height: 44px; padding: 10px; background: var(--color-space-1); border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); color: var(--color-text-primary); font: inherit; caret-color: var(--color-teal-300); }
+.field input, .field textarea { box-sizing: border-box; min-width: 0; width: 100%; min-height: 44px; padding: 10px; background: var(--color-space-1); border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); color: var(--color-text-primary); font: inherit; caret-color: var(--color-teal-300); }
+.field textarea { resize: vertical; }
+.field textarea::placeholder { color: var(--color-text-secondary); opacity: 1; }
 .field input::placeholder { color: var(--color-text-secondary); opacity: 1; }
 .field input[type="file"] { padding: 8px; }
 .field .fileInput { position: absolute; width: 1px; height: 1px; padding: 0; min-height: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
@@ -61,7 +68,7 @@
 .rules { line-height: 1.8; margin: 24px 0; }
 .rules h3 { margin-top: 28px; }
 .rules li { margin: 8px 0; }
-.screen :is(a, button, input, [role="tabpanel"]):focus-visible { outline: 2px solid var(--color-teal-300); outline-offset: 3px; }
+.screen :is(a, button, input, textarea, [role="tabpanel"]):focus-visible { outline: 2px solid var(--color-teal-300); outline-offset: 3px; }
 .screen ::selection { background: var(--color-teal-500); color: var(--color-space-0); }
 @media (max-width: 900px) {
   .screen { padding: 16px 20px 80px; }
@@ -72,7 +79,9 @@
 }
 @media (max-width: 480px) {
   .screen { padding: 12px 12px 80px; }
-  .header { flex-wrap: wrap; gap: 8px; }
+  .header { position: relative; flex-wrap: wrap; gap: 8px; }
+  .session { position: static; }
+  .sessionMenu { left: 0; right: 0; width: auto; }
   .header > :last-child { padding-inline: 8px; }
   .header > :nth-child(2) { order: -1; width: 100%; justify-content: center; }
   .scene { width: 240px; }

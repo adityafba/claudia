@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { guardBase64, guardFile, markdownLite, MAX_FILE_BYTES, moveTab, relativeTime, TABS } from "./helpers";
+import { computerUseYaml, guardBase64, guardFile, markdownLite, MAX_FILE_BYTES, moveTab, relativeTime, TABS } from "./helpers";
 import { RulesText } from "./RulesText";
+
+describe("aturan aplikasi desktop", () => {
+  it("menyimpan seluruh persona dan policy lewat YAML kompatibel JSON", () => {
+    const spec = { id: "dosen", name: "Dosen", jobs: [{ id: "arsip", prompt: "Simpan" }], policy: { deny: ["Bash(rm *)"], private_data: ["nilai"] } };
+    const result = JSON.parse(computerUseYaml(spec, true, " Pages \n\nNumbers\r\n"));
+    expect(result.jobs).toEqual(spec.jobs);
+    expect(result.policy).toEqual({ ...spec.policy, computer_use: { enabled: true, apps: ["Pages", "Numbers"] } });
+    expect(spec.policy).not.toHaveProperty("computer_use");
+  });
+  it("menolak aktif tanpa aplikasi, nama berulang, dan karakter kontrol", () => {
+    expect(() => computerUseYaml({}, true, "  ")).toThrow(/Isi aplikasi/);
+    expect(() => computerUseYaml({}, true, "Pages\npages")).toThrow(/berulang/);
+    expect(() => computerUseYaml({}, true, "Pages\x00")).toThrow();
+    expect(JSON.parse(computerUseYaml({}, false, "")).policy.computer_use).toEqual({ enabled: false, apps: [] });
+  });
+});
 
 describe("waktu relatif Indonesia", () => {
   const now = Date.parse("2026-12-12T00:00:00Z");

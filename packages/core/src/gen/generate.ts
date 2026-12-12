@@ -14,6 +14,7 @@ import { toCron } from "../schedule.js";
 import { type DB, audit } from "../db.js";
 import { enqueueRun } from "../runs/repo.js";
 import { getAddonManifest } from "../addons.js";
+import { COMPUTER_USE_TOOLS } from "../computer-use.js";
 
 Handlebars.registerHelper("eq", (a: unknown, b: unknown) => a === b);
 Handlebars.registerHelper("join", (arr: unknown, sep: unknown) =>
@@ -44,6 +45,7 @@ export function mergeWithPack(spec: Partial<PersonaSpec> & { id: string; name: s
     browser_profiles: byId(d.browser_profiles, spec.browser_profiles),
     rules: [...new Set([...(d.rules ?? []), ...(spec.rules ?? [])])],
     policy: {
+      computer_use: spec.policy?.computer_use ?? d.policy?.computer_use,
       auto: [...new Set([...(d.policy?.auto ?? []), ...(spec.policy?.auto ?? [])])],
       approval: [...new Set([...(d.policy?.approval ?? []), ...(spec.policy?.approval ?? [])])],
       deny: [...new Set([...(d.policy?.deny ?? []), ...(spec.policy?.deny ?? [])])],
@@ -62,6 +64,10 @@ export function validateReferences(p: PersonaSpec): void {
   const agents = new Set(p.agents.map((a) => a.id));
   const profiles = new Set(p.browser_profiles.map((b) => b.id));
   const errs: string[] = [];
+  if (p.policy.computer_use.enabled && p.policy.computer_use.apps.length === 0)
+    errs.push("computer use aktif: isi aplikasi yang boleh dipakai");
+  if (new Set(p.policy.computer_use.apps.map((a) => a.toLowerCase())).size !== p.policy.computer_use.apps.length)
+    errs.push("aplikasi computer use tidak boleh berulang");
   for (const j of p.jobs) {
     if (j.trigger === "event" && !j.event) errs.push(`job ${j.id}: pemicu event wajib memiliki pengaturan event`);
     if (j.trigger !== "event" && j.event) errs.push(`job ${j.id}: pengaturan event hanya boleh untuk trigger event`);
@@ -134,7 +140,15 @@ export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string
 
   const settings = {
     enabledPlugins: enabledPluginsFor(spec.plugins),
-    $claudia: { generated: true, note: "Dibuat oleh Claudia. Ubah lewat persona.yaml atau web UI." },
+    permissions: {
+      deny: [...spec.policy.deny, ...(!spec.policy.computer_use.enabled ? COMPUTER_USE_TOOLS : [])],
+      // Jangan auto-approve desktop: dialog aplikasi per sesi tetap milik pemilik.
+      ask: spec.policy.computer_use.enabled ? [...COMPUTER_USE_TOOLS] : [],
+    },
+    $claudia: {
+      generated: true, note: "Dibuat oleh Claudia. Ubah lewat persona.yaml atau web UI.",
+      computerUse: { ...spec.policy.computer_use, enable: "Aktifkan computer-use manual lewat /mcp di sesi interaktif." },
+    },
   };
   put(".claude/settings.json", JSON.stringify(settings, null, 2) + "\n");
 

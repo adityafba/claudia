@@ -1,4 +1,5 @@
 import type { PersonaSpec } from "./persona/schema.js";
+import { COMPUTER_USE_TOOLS } from "./computer-use.js";
 
 export type RunPhase = "normal" | "approved" | "dry";
 
@@ -66,7 +67,8 @@ export function computeToolPolicy(input: PolicyInput): ToolPolicy {
   const { persona, phase } = input;
   const mode = input.approvalMode ?? "policy";
   const allowed = new Set<string>([...BASE_ALLOWED, ...persona.policy.auto]);
-  const disallowed = new Set<string>(persona.policy.deny);
+  // Desktop selalu interaktif, termasuk sesudah approval dan approvalMode none.
+  const disallowed = new Set<string>([...persona.policy.deny, ...COMPUTER_USE_TOOLS]);
 
   for (const p of persona.browser_profiles) allowed.add(`mcp__${browserServerName(p.id)}`);
   for (const a of input.addonIds ?? []) allowed.add(`mcp__${addonServerName(a)}`);

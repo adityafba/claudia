@@ -13,6 +13,7 @@ import { secrets, secretKeys } from "./secrets.js";
 import { PAUSE_KEY } from "./runner/execute.js";
 import { reindexAll } from "./knowledge.js";
 import { listAccounts, readOauthIdentity, type ClaudeAccount } from "./accounts.js";
+import { remoteStatus } from "./remote.js";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skip";
 
@@ -190,6 +191,8 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
   }
   const mcpBuilt = fs.existsSync(path.join(appRoot(), "packages", "mcp", "dist", "main.js"));
   add({ id: "mcp-claudia", title: "Server MCP Claudia", status: mcpBuilt ? "ok" : "fail", detail: mcpBuilt ? "siap" : "belum dibangun", fix: "cd ~/claudia/app && pnpm build" });
+  // Pemeriksaan tambahan saja; tidak mengubah layanan remote atau meminta izin macOS.
+  checks.push(...remoteStatus({ claudeBin: bin }).checks);
   return checks;
 }
 
