@@ -151,12 +151,14 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   const addonIds = enabledAddonsFor(db, persona.id).filter((a) => persona.addons.includes(a));
   const approvalMode = job?.approval_mode ?? "policy";
   const privateData = isPrivateRun(persona, run.job_id);
-  const policy = computeToolPolicy({ persona, phase: run.phase, approvalMode, addonIds, privateData });
+  // Keputusan pemilik S4: obrolan tanpa misi pada persona bersitus sensitif → web hanya setelah izin.
+  const chatWebGated = isChatWebGated(persona, run.job_id);
+  const policy = computeToolPolicy({ persona, phase: run.phase, approvalMode, addonIds, privateData, chatWebGated });
   const mcpPath = buildRunMcpConfig(deps, run, persona.browser_profiles, addonIds, privateData);
   const memory = memoryContext(deps, run);
 
   const system = [
-    approvalInstructions(persona, run.phase),
+    approvalInstructions(persona, run.phase, { chatWebGated }),
     approvalMode === "required" && run.phase === "normal"
       ? "Job ini WAJIB approval sebelum aksi keluar apa pun, termasuk pesan ke orang lain."
       : "",
@@ -260,6 +262,11 @@ function recordJejak(deps: ExecuteDeps, run: RunRow): void {
  * Misi menyentuh data pribadi? Nilai `private_data` di job menang; bila kosong, true jika job memakai profil sensitif.
  * Run tanpa job (chat) tidak dianggap pribadi; lihat sisa risiko di ADR-15.
  */
+/** Obrolan tanpa misi pada persona yang punya stasiun sensitif: web butuh izin pemilik (S4). */
+export function isChatWebGated(persona: PersonaSpec, jobId: string | null): boolean {
+  return !jobId && persona.browser_profiles.some((p) => p.sensitive);
+}
+
 export function isPrivateRun(persona: PersonaSpec, jobId: string | null): boolean {
   const job = jobId ? persona.jobs.find((j) => j.id === jobId) : undefined;
   if (!job) return false;

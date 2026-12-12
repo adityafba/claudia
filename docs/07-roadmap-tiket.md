@@ -257,7 +257,7 @@ Temuan: [13-analisa-kekurangan.md](13-analisa-kekurangan.md) bagian I. Keputusan
 | S1 | I1–I4: penjaga persona dari commit tepercaya (`persona/guard.ts`), aturan tolak tulis/baca di semua fase dan sesi wawancara, blokir folder kerja, daftar putih tool browser + tes golongan tool, `private_data` per misi, `--allowed-origins`. I6: `claudia backup --sandi` / `--ke` / `restore --sandi`, izin folder. Doctor `pagar-*` dan `izin-berkas` | Selesai dengan claude palsu |
 | S2 | I5: layar privasi satu sumber (gerbang web sekali-tampil, Pengaturan → Keamanan, asisten penyiapan Mac), tanda Arsip "Jangan kirim ke AI", README Keamanan, ADR-15 | Selesai |
 | S3 | Uji semua pagar dengan Claude Code asli dan Playwright MCP nyata di Mac mini | Belum; wajib pemilik |
-| S4 | Obrolan tanpa misi pada persona yang punya stasiun sensitif: apakah `WebFetch`/`WebSearch` ikut dimatikan | Belum; butuh keputusan pemilik (sisa risiko 4 di ADR-15) |
+| S4 | Keputusan pemilik "izinkan, tapi tanya dulu": obrolan tanpa misi pada persona yang punya stasiun sensitif mematikan `WebFetch`/`WebSearch` di fase `normal`/`dry` (`computeToolPolicy` `chatWebGated`, `isChatWebGated`); agent meminta Keputusan "Cari di web" dan hanya fase `approved` yang membukanya. Sisa risiko 4 di ADR-15 tertutup | Selesai dengan claude palsu |
 | S5 | Tanda "data pribadi" per misi di layar; cadangan harian terkunci; sesi WhatsApp di Keychain | Belum |
 
 **Terima bila:** tes core/daemon/web dan build/typecheck hijau dengan claude palsu, tidak ada klaim "semua data tetap di Mac"

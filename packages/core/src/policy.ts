@@ -217,6 +217,11 @@ export interface PolicyInput {
   addonIds?: string[];
   /** misi menyentuh data pribadi: WebFetch dan WebSearch dimatikan */
   privateData?: boolean;
+  /**
+   * Obrolan tanpa misi pada persona yang punya stasiun sensitif (keputusan pemilik S4): WebFetch/WebSearch
+   * hanya terbuka setelah pemilik menyetujui lewat Keputusan (fase approved), seperti aksi tulis.
+   */
+  chatWebGated?: boolean;
   /** persona lain yang foldernya ditutup; bawaan: semua persona di disk */
   otherPersonaIds?: string[];
 }
@@ -257,6 +262,7 @@ export function computeToolPolicy(input: PolicyInput): ToolPolicy {
 
   if (phase === "dry") for (const d of DRY_DENY) disallowed.add(d);
   if (input.privateData) for (const d of EGRESS_TOOLS) disallowed.add(d);
+  if (input.chatWebGated && phase !== "approved") for (const d of EGRESS_TOOLS) disallowed.add(d);
   // Bash tidak bisa dipagari per path (subproses bisa membaca/menulis apa saja), jadi ditolak tegas kecuali
   // pemilik memberi pola Bash di policy. Tanpa ini, aturan izin dari pengaturan pengguna bisa membukanya.
   if (![...allowed].some((t) => /^Bash(\(|$)/.test(t))) disallowed.add("Bash");
@@ -274,7 +280,7 @@ export function computeToolPolicy(input: PolicyInput): ToolPolicy {
 }
 
 /** Instruksi sistem tambahan yang menjelaskan aturan approval kepada Claude. */
-export function approvalInstructions(persona: PersonaSpec, phase: RunPhase): string {
+export function approvalInstructions(persona: PersonaSpec, phase: RunPhase, opts: { chatWebGated?: boolean } = {}): string {
   const actions = persona.policy.approval_actions.length
     ? persona.policy.approval_actions.join(", ")
     : "submit, kirim, publikasi, hapus, ubah data di sistem luar, transaksi";
@@ -290,6 +296,11 @@ export function approvalInstructions(persona: PersonaSpec, phase: RunPhase): str
   ];
   if (persona.policy.private_data.length) {
     lines.push(`- Data pribadi yang dilindungi: ${persona.policy.private_data.join(", ")}.`);
+  }
+  if (opts.chatWebGated && phase !== "approved") {
+    lines.push(
+      "- Mencari atau membuka halaman web (WebSearch/WebFetch) di obrolan ini butuh izin pemilik. Bila perlu, panggil mcp__claudia__request_approval dengan aksi \"Cari di web\", ringkasan alasannya, dan pratinjau berisi kata kunci atau alamat yang akan dibuka, lalu berhenti.",
+    );
   }
   if (phase === "approved") {
     lines.push(

@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import YAML from "yaml";
 import {
   initHome, updateConfig, getRolePack, mergeWithPack, writePersona, loadPersona, personaDir, paths,
-  enqueueRun, claimNextRun, executeRun, buildRunMcpConfig, isPrivateRun, restorePersona, gitHistory,
+  enqueueRun, claimNextRun, executeRun, buildRunMcpConfig, isPrivateRun, isChatWebGated, restorePersona, gitHistory,
   computeToolPolicy, fenceRules, homeDenyRules, interviewDenyRules, unclassifiedBrowserTools,
   CONFIG_DENY, BROWSER_READ_TOOLS, BROWSER_WRITE_TOOLS, BROWSER_BLOCKED_TOOLS, EGRESS_TOOLS, RUN_SETTINGS,
   PLAYWRIGHT_MCP_VERSION, STATIC_ASSET_HOSTS, allowedHosts, playwrightServer,
@@ -441,7 +441,26 @@ describe("I2: jalan keluar data", () => {
     await runOnce("dosen", async (inv) => ((chat = inv), ok()));
     expect(priv!.disallowedTools).toEqual(expect.arrayContaining(["WebFetch", "WebSearch"]));
     expect(priv!.appendSystemPrompt).toContain("data pribadi");
-    expect(chat!.allowedTools).toEqual(expect.arrayContaining(["WebFetch", "WebSearch"]));
+    // S4: obrolan tanpa misi di persona bersitus sensitif → web hanya lewat Keputusan.
+    expect(chat!.disallowedTools).toEqual(expect.arrayContaining(["WebFetch", "WebSearch"]));
+    expect(chat!.appendSystemPrompt).toContain("Cari di web");
+  });
+
+  it("S4: web di obrolan persona bersitus sensitif menunggu izin; fase approved membukanya", () => {
+    expect(isChatWebGated(spec, null)).toBe(true);
+    expect(isChatWebGated(spec, "input-nilai")).toBe(false);
+    const plain = { ...spec, browser_profiles: spec.browser_profiles.map((b) => ({ ...b, sensitive: false })) } as PersonaSpec;
+    expect(isChatWebGated(plain, null)).toBe(false);
+    for (const phase of ["normal", "dry"] as const) {
+      const p = computeToolPolicy({ persona: spec, phase, chatWebGated: true });
+      for (const t of EGRESS_TOOLS) {
+        expect(p.disallowed).toContain(t);
+        expect(p.allowed).not.toContain(t);
+      }
+    }
+    const approved = computeToolPolicy({ persona: spec, phase: "approved", chatWebGated: true });
+    for (const t of EGRESS_TOOLS) expect(approved.allowed).toContain(t);
+    expect(computeToolPolicy({ persona: spec, phase: "normal", chatWebGated: false }).allowed).toEqual(expect.arrayContaining([...EGRESS_TOOLS]));
   });
 
   it("profil sensitif dibatasi ke domain stasiunnya lewat --allowed-origins", () => {

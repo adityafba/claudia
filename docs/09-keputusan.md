@@ -161,9 +161,10 @@ pemeriksaan di sisi Claudia yang tetap berlaku walau lapis pertama jebol.
    tidak ikut diperiksa. Ini pengurang risiko: halaman stasiun yang sah tetap bisa mengalihkan ke luar.
 3. *Navigasi GET di dalam domain stasiun tetap terbuka.* `browser_navigate` termasuk tool baca; portal lama yang
    mengubah data lewat tautan GET masih bisa terpicu tanpa approval. Yang dibatasi hanya domainnya.
-4. *Percakapan (run tanpa misi) tidak dianggap data pribadi.* `WebFetch`/`WebSearch` tetap menyala saat pemilik mengobrol
-   dengan persona, walau persona itu punya stasiun sensitif. Menutupnya berarti mematikan pencarian web di semua
-   obrolan; keputusan itu ditunda sampai ada tanda "data pribadi" per percakapan.
+4. *Percakapan (run tanpa misi) tidak dianggap data pribadi.* Ditutup lewat keputusan pemilik S4 ("izinkan, tapi tanya
+   dulu"): bila persona punya stasiun sensitif, `WebFetch`/`WebSearch` masuk `--disallowedTools` di fase `normal`/`dry`
+   obrolan. Agent meminta Keputusan "Cari di web" berisi kata kunci atau alamat; hanya run fase `approved` yang membukanya.
+   Persona tanpa stasiun sensitif tetap bebas mencari di web saat mengobrol.
 5. *Profil tidak sensitif tidak dibatasi domainnya* di luar misi data pribadi, dan tool tulisnya terbuka tanpa approval
    (perilaku lama, pilihan pemilik saat menandai profil).
 6. *Enam CDN aset statis* boleh diminta browser yang dibatasi. Syaratnya katalog tertutup milik satu pengelola dan
