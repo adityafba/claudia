@@ -33,6 +33,14 @@ export const JobSpecSchema = z.object({
   /** Jadwal ramah manusia ("Senin 07:00", "setiap hari 21:00") atau cron. Kosong = manual. */
   schedule: z.string().optional(),
   trigger: z.enum(["schedule", "manual", "event"]).default("manual"),
+  event: z.object({
+    source: z.literal("webhook"),
+    max_per_hour: z.number({ invalid_type_error: "batas per jam harus angka" }).int("harus bilangan bulat").min(1, "minimal 1 kejadian per jam").max(600, "maksimal 600 kejadian per jam").default(30),
+    filter: z.object({
+      header: z.record(z.string()).optional(),
+      json_path_equals: z.record(z.union([z.string(), z.number(), z.boolean()])).optional(),
+    }).optional(),
+  }).optional(),
   agent: id.optional(),
   prompt: z.string().min(1),
   approval: z.enum(["policy", "none", "required"]).default("policy"),
@@ -43,6 +51,9 @@ export const JobSpecSchema = z.object({
   priority: z.number().int().min(0).max(100).default(50),
   requires_profiles: z.array(id).default([]),
   enabled: z.boolean().default(true),
+}).superRefine((job, ctx) => {
+  if (job.trigger === "event" && !job.event) ctx.addIssue({ code: "custom", path: ["event"], message: "pemicu event wajib memiliki pengaturan event" });
+  if (job.trigger !== "event" && job.event) ctx.addIssue({ code: "custom", path: ["event"], message: "pengaturan event hanya boleh untuk trigger event" });
 });
 
 export const BrowserProfileSpecSchema = z.object({

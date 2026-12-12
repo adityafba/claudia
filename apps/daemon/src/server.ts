@@ -21,6 +21,7 @@ import type { Ctx } from "./context.js";
 import { registerSse, type SseOptions } from "./routes/sse.js";
 import { registerGalaxyRoutes } from "./routes/galaxy.js";
 import { registerAccountRoutes } from "./routes/accounts.js";
+import { registerHookRoutes } from "./routes/hooks.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -49,7 +50,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   // Autentikasi: semua rute kecuali /api/health wajib Bearer token lokal.
   app.addHook("onRequest", async (req: FastifyRequest, reply: FastifyReply) => {
-    if (req.url === "/api/health") return;
+    if (req.routeOptions.url === "/api/health" || req.routeOptions.url?.startsWith("/hooks/")) return;
     const h = req.headers.authorization ?? "";
     const token = h.startsWith("Bearer ") ? h.slice(7) : undefined;
     if (!tokenEquals(token, ctx.config().apiToken)) {
@@ -105,6 +106,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   });
 
   registerGalaxyRoutes(app, ctx);
+  registerHookRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 

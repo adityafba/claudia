@@ -29,3 +29,4 @@ export * from "./init.js";
 export * from "./backup.js";
 export * from "./doctor.js";
 export * from "./galaxy.js";
+export * from "./hooks.js";

@@ -188,14 +188,14 @@ export function buildGalaxy(db: DB, config: Config, now: Date = new Date()): Gal
       const p = loadPersonaCached(id);
       const jobs: GalaxyJob[] = p.jobs.map((j) => {
         const key = `${id}\u0000${j.id}`;
-        const expr = cronByJob.get(key) ?? null;
+        const expr = j.trigger === "event" ? null : cronByJob.get(key) ?? null;
         const { nextAt, prevAt } = expr ? windowOf(expr) : { nextAt: null, prevAt: null };
         return {
           id: j.id,
           title: j.title,
           enabled: j.enabled,
           cron: expr,
-          label: expr ? describeCron(expr) : "Manual",
+          label: j.trigger === "event" ? "Pemicu: webhook" : expr ? describeCron(expr) : "Manual",
           nextAt,
           prevAt,
           lastStatus: lastStatus.get(key) ?? null,

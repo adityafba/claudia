@@ -191,6 +191,29 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX runs_account ON runs(account_id, status);
     `,
   },
+  {
+    version: 3,
+    sql: `
+      CREATE TABLE hooks (
+        persona_id TEXT NOT NULL,
+        job_id TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        rotated_at TEXT,
+        PRIMARY KEY (persona_id, job_id)
+      );
+      CREATE TABLE hook_deliveries (
+        id INTEGER PRIMARY KEY,
+        persona_id TEXT NOT NULL,
+        job_id TEXT NOT NULL,
+        delivery_key TEXT,
+        received_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        status TEXT NOT NULL CHECK (status IN ('accepted','duplicate','rejected','limited','filtered')),
+        run_id INTEGER REFERENCES runs(id) ON DELETE SET NULL,
+        UNIQUE(persona_id, job_id, delivery_key)
+      );
+      CREATE INDEX hook_deliveries_recent ON hook_deliveries(persona_id, job_id, received_at);
+    `,
+  },
 ];
 
 export function openDb(file = paths().db): DB {
