@@ -201,11 +201,12 @@
 }
 
 .modeBtn {
-  min-height: 30px;
+  min-height: 32px;
   padding: var(--space-1) var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
+  box-shadow: none;
   color: var(--color-text-secondary);
   font-family: var(--font-body);
   font-size: var(--font-size-xs);
@@ -278,15 +279,18 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
+  min-height: 24px;
   height: 24px;
   margin: 0;
   padding: 0;
   border: none;
   background: transparent;
+  box-shadow: none;
   cursor: pointer;
 }
 .rangeInput:focus {
   outline: none;
+  box-shadow: none;
 }
 .rangeInput:focus-visible {
   outline: 2px solid var(--color-teal-300);
@@ -365,10 +369,10 @@
 .select {
   width: 100%;
   min-height: 40px;
-  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-3);
+  padding: var(--space-2) 36px var(--space-2) var(--space-3);
   border: 1px solid var(--color-line-soft);
   border-radius: var(--radius-md);
-  background: var(--color-space-1);
+  background-color: var(--color-space-1);
   color: var(--color-text-primary);
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
@@ -586,8 +590,11 @@
   border-radius: var(--radius-lg);
   border: 1px solid var(--panel-border);
   background: var(--panel-background);
-  -webkit-backdrop-filter: blur(var(--panel-blur));
-  backdrop-filter: blur(var(--panel-blur));
+  -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  box-shadow:
+    inset 0 1px 0 var(--panel-highlight),
+    var(--panel-shadow-sm);
 }
 .mobileCard:hover {
   border-color: var(--color-line-strong);

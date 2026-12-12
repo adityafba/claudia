@@ -358,6 +358,17 @@ a.card:hover {
   background: var(--panel-surface-elevated);
   text-decoration: none;
 }
+button.card {
+  width: 100%;
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  justify-content: flex-start;
+  text-align: left;
+}
+button.card:hover:not(:disabled) {
+  border-color: var(--color-line-strong);
+  background: var(--panel-surface-elevated);
+}
 
 .stat .n {
   margin-top: var(--space-1);

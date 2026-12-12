@@ -6,7 +6,6 @@
   font: 16px/1.6 var(--font-body);
   overflow-wrap: anywhere;
 }
-.screen::after { content: ""; position: fixed; z-index: 1; bottom: 0; left: 0; right: 0; height: 56px; background: linear-gradient(to top, rgba(5, 7, 13, 0.92) 38%, transparent); pointer-events: none; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
 .screen a { color: var(--color-teal-300); text-underline-offset: 4px; }
 .back { min-height: 44px; display: inline-flex; align-items: center; }
