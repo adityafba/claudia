@@ -5,3 +5,5 @@ dist/
 .claudia-dev/
 coverage/
 .orca-specs/
+apps/mac/.build/
+apps/mac/build/
