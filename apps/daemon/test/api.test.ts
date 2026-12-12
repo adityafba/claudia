@@ -1,0 +1,75 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import {
+  initHome, updateConfig, getRolePack, mergeWithPack, writePersona, enqueueRun, claimNextRun, Worker, Scheduler,
+  type DB, type Config,
+} from "@claudia/core";
+import { buildServer } from "../src/server.js";
+import { handleMessage } from "../src/gateway/commands.js";
+import { liveConfig } from "../src/context.js";
+
+let db: DB;
+let cfg: Config;
+let app: ReturnType<typeof buildServer>;
+let auth: Record<string, string>;
+
+beforeAll(() => {
+  ({ db } = initHome());
+  cfg = updateConfig((c) => { c.claudeBin = process.env.FAKE_CLAUDE!; });
+  writePersona(db, mergeWithPack({ id: "dosen", name: "Dosen" }, getRolePack("dosen")));
+  const config = liveConfig(cfg);
+  app = buildServer({ db, config, worker: new Worker({ db, config }), scheduler: new Scheduler({ db, config }), startedAt: new Date(), version: "test" });
+  auth = { authorization: `Bearer ${cfg.apiToken}` };
+});
+
+describe("API daemon", () => {
+  it("menolak tanpa token, health terbuka", async () => {
+    expect((await app.inject({ url: "/api/overview" })).statusCode).toBe(401);
+    expect((await app.inject({ url: "/api/overview", headers: { authorization: "Bearer salah" } })).statusCode).toBe(401);
+    expect((await app.inject({ url: "/api/health" })).json().ok).toBe(true);
+  });
+  it("ringkasan, persona, job", async () => {
+    const o = (await app.inject({ url: "/api/overview", headers: auth })).json();
+    expect(o.personas[0].id).toBe("dosen");
+    const jobs = (await app.inject({ url: "/api/jobs", headers: auth })).json();
+    expect(jobs.find((j: { id: string }) => j.id === "rekap-tugas-mingguan").schedule_label).toBe("Senin pukul 07:00");
+  });
+  it("YAML persona tidak valid ditolak tanpa menulis apa pun", async () => {
+    const r = await app.inject({ method: "PUT", url: "/api/personas/dosen/yaml", headers: auth, payload: { yaml: "id: dosen\nname: 5\njobs: [{id: X}]" } });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toMatch(/tidak valid/);
+  });
+  it("internal: approval hanya untuk run yang berjalan; eksekusi hanya dari run fase approved", async () => {
+    const run = enqueueRun(db, { personaId: "dosen", source: "manual", prompt: "x" });
+    const bad = await app.inject({ method: "POST", url: "/internal/approvals", headers: auth, payload: { runId: run.id, action: "Kirim", summary: "s" } });
+    expect(bad.statusCode).toBe(409);
+    claimNextRun(db, 4);
+    const ok = await app.inject({ method: "POST", url: "/internal/approvals", headers: auth, payload: { runId: run.id, action: "Kirim", summary: "s" } });
+    expect(ok.statusCode).toBe(200);
+    const id = ok.json().id;
+    const steal = await app.inject({ method: "POST", url: `/internal/approvals/${id}/executing`, headers: auth, payload: { runId: run.id } });
+    expect(steal.statusCode).toBe(403);
+    const dec = await app.inject({ method: "POST", url: `/api/approvals/${id}/decide`, headers: auth, payload: { decision: "approved" } });
+    expect(dec.statusCode).toBe(200);
+  });
+  it("setel PIN sekali; ganti PIN butuh PIN lama", async () => {
+    expect((await app.inject({ method: "POST", url: "/api/auth/set-pin", headers: auth, payload: { pin: "2468" } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: "/api/auth/set-pin", headers: auth, payload: { pin: "1357" } })).statusCode).toBe(403);
+    expect((await app.inject({ method: "POST", url: "/api/auth/verify-pin", headers: auth, payload: { pin: "2468" } })).json().ok).toBe(true);
+    expect((await app.inject({ method: "POST", url: "/api/auth/verify-pin", headers: auth, payload: { pin: "0000" } })).json().ok).toBe(false);
+  });
+});
+
+describe("perintah chat", () => {
+  const deps = () => ({ db, config: () => cfg, worker: new Worker({ db, config: () => cfg }) });
+  it("pesan biasa diantre ke persona aktif", () => {
+    expect(handleMessage(deps(), "telegram", "42", "rangkum tugas")).toMatch(/Sedang dikerjakan/);
+    const r = db.prepare("SELECT * FROM runs WHERE chat_ref = 'telegram:42'").get() as { persona_id: string };
+    expect(r.persona_id).toBe("dosen");
+  });
+  it("perintah bawaan", () => {
+    expect(handleMessage(deps(), "telegram", "42", "/jobs")).toContain("rekap-tugas-mingguan");
+    expect(handleMessage(deps(), "telegram", "42", "/persona bukan")).toMatch(/tidak ada/);
+    expect(handleMessage(deps(), "telegram", "42", "/approve 9999")).toMatch(/Gagal/);
+    expect(handleMessage(deps(), "telegram", "42", "/xyz")).toMatch(/tidak dikenal/);
+  });
+});

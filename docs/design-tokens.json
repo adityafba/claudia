@@ -1,0 +1,47 @@
+{
+  "$schema": "claudia-design-tokens/1",
+  "color": {
+    "space": { "0": "#05070d", "1": "#0a0e1a", "2": "#111729", "3": "#1a2238" },
+    "line": { "faint": "rgba(160,180,220,0.10)", "soft": "rgba(160,180,220,0.22)", "strong": "rgba(160,180,220,0.45)" },
+    "text": { "primary": "#e8ecf6", "secondary": "#9aa6c2", "muted": "#66728f", "onGold": "#1a1203" },
+    "star": "#fff6e0",
+    "gold": { "500": "#f2b544", "300": "#f7d58c", "glow": "rgba(242,181,68,0.35)" },
+    "teal": { "500": "#3ed6c4", "300": "#8ee9de", "glow": "rgba(62,214,196,0.30)" },
+    "status": { "ok": "#4ade80", "warn": "#f59e0b", "bad": "#f05252", "info": "#60a5fa" },
+    "class": {
+      "dosen": "#7c9cff",
+      "bisnis": "#f2a65a",
+      "developer": "#3ed6c4",
+      "umum": "#c084fc"
+    }
+  },
+  "font": {
+    "display": "\"Space Grotesk\", \"SF Pro Display\", system-ui, sans-serif",
+    "body": "\"Inter\", \"SF Pro Text\", system-ui, sans-serif",
+    "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace"
+  },
+  "fontSize": { "xs": 12, "sm": 14, "md": 16, "lg": 20, "xl": 28, "title": 56 },
+  "fontWeight": { "regular": 400, "medium": 500, "bold": 650 },
+  "letterSpacing": { "title": "0.32em", "label": "0.08em" },
+  "space": { "1": 4, "2": 8, "3": 12, "4": 16, "5": 24, "6": 32, "7": 48, "8": 64 },
+  "radius": { "sm": 6, "md": 12, "lg": 20, "pill": 999 },
+  "panel": {
+    "background": "rgba(17,23,41,0.72)",
+    "border": "rgba(160,180,220,0.18)",
+    "blur": 18,
+    "shadow": "0 20px 60px rgba(0,0,0,0.45)"
+  },
+  "motion": {
+    "easeOut": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "easeInOut": "cubic-bezier(0.65, 0, 0.35, 1)",
+    "fast": 160,
+    "base": 280,
+    "slow": 600,
+    "cinematic": 1400,
+    "orbitSecondsPerTurnMin": 90,
+    "approvalPulseMs": 1800,
+    "transmissionLifeMs": 8000
+  },
+  "layer": { "scene": 0, "hud": 10, "panel": 20, "transmission": 30, "decision": 40, "toast": 50 },
+  "breakpoint": { "phone": 640, "tablet": 1024 }
+}

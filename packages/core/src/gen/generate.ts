@@ -1,0 +1,229 @@
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import Handlebars from "handlebars";
+import YAML from "yaml";
+import { paths, writeFileAtomic } from "../paths.js";
+import { PersonaSpecSchema, formatZodError, type PersonaSpec } from "../persona/schema.js";
+import { personaDir, syncPersonaToDb } from "../persona/store.js";
+import { templatePath, type RolePack } from "./rolepacks.js";
+import { enabledPluginsFor } from "../plugins.js";
+import { browserServerName } from "../policy.js";
+import { playwrightServer } from "../browser.js";
+import { toCron } from "../schedule.js";
+import { type DB, audit } from "../db.js";
+import { enqueueRun } from "../runs/repo.js";
+import { getAddonManifest } from "../addons.js";
+
+Handlebars.registerHelper("eq", (a: unknown, b: unknown) => a === b);
+Handlebars.registerHelper("join", (arr: unknown, sep: unknown) =>
+  Array.isArray(arr) ? arr.join(typeof sep === "string" ? sep : ", ") : "",
+);
+
+function render(name: string, ctx: unknown): string {
+  const src = fs.readFileSync(templatePath(name), "utf8");
+  return Handlebars.compile(src, { noEscape: true })(ctx);
+}
+
+/** Gabungkan bawaan role pack dengan hasil interview (hasil interview menang). */
+export function mergeWithPack(spec: Partial<PersonaSpec> & { id: string; name: string }, pack?: RolePack): PersonaSpec {
+  const d = pack?.defaults ?? {};
+  const byId = <T extends { id: string }>(a: T[] = [], b: T[] = []) => {
+    const m = new Map<string, T>();
+    for (const x of a) m.set(x.id, x);
+    for (const x of b) m.set(x.id, x);
+    return [...m.values()];
+  };
+  const merged = {
+    ...d,
+    ...spec,
+    role_pack: spec.role_pack ?? pack?.id ?? "umum",
+    agents: byId(d.agents, spec.agents),
+    skills: byId(d.skills, spec.skills),
+    jobs: byId(d.jobs, spec.jobs),
+    browser_profiles: byId(d.browser_profiles, spec.browser_profiles),
+    rules: [...new Set([...(d.rules ?? []), ...(spec.rules ?? [])])],
+    policy: {
+      auto: [...new Set([...(d.policy?.auto ?? []), ...(spec.policy?.auto ?? [])])],
+      approval: [...new Set([...(d.policy?.approval ?? []), ...(spec.policy?.approval ?? [])])],
+      deny: [...new Set([...(d.policy?.deny ?? []), ...(spec.policy?.deny ?? [])])],
+      approval_actions: [...new Set([...(d.policy?.approval_actions ?? []), ...(spec.policy?.approval_actions ?? [])])],
+      private_data: [...new Set([...(d.policy?.private_data ?? []), ...(spec.policy?.private_data ?? [])])],
+    },
+  };
+  const parsed = PersonaSpecSchema.safeParse(merged);
+  if (!parsed.success) throw new Error(`Spesifikasi persona tidak valid:\n${formatZodError(parsed.error)}`);
+  validateReferences(parsed.data);
+  return parsed.data;
+}
+
+/** Cek silang: job → agent, job/agent → profil browser, jadwal valid. */
+export function validateReferences(p: PersonaSpec): void {
+  const agents = new Set(p.agents.map((a) => a.id));
+  const profiles = new Set(p.browser_profiles.map((b) => b.id));
+  const errs: string[] = [];
+  for (const j of p.jobs) {
+    if (j.agent && !agents.has(j.agent)) errs.push(`job ${j.id}: agent "${j.agent}" tidak ada`);
+    for (const r of j.requires_profiles) if (!profiles.has(r)) errs.push(`job ${j.id}: profil "${r}" tidak ada`);
+    if (j.trigger === "schedule") {
+      if (!j.schedule) errs.push(`job ${j.id}: trigger schedule tapi jadwal kosong`);
+      else {
+        try {
+          toCron(j.schedule);
+        } catch (e) {
+          errs.push(`job ${j.id}: ${(e as Error).message}`);
+        }
+      }
+    }
+  }
+  for (const a of p.agents) for (const r of a.profiles) if (!profiles.has(r)) errs.push(`agent ${a.id}: profil "${r}" tidak ada`);
+  if (errs.length) throw new Error(`Referensi persona tidak konsisten:\n- ${errs.join("\n- ")}`);
+}
+
+export interface WriteResult {
+  dir: string;
+  files: string[];
+  committed: boolean;
+}
+
+/**
+ * Tulis semua file persona dari spesifikasi. Idempoten: menulis ulang file hasil generator,
+ * tetapi TIDAK menghapus knowledge atau file buatan pemilik.
+ */
+export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string } = {}): WriteResult {
+  const dir = personaDir(spec.id);
+  const files: string[] = [];
+  const put = (rel: string, content: string) => {
+    writeFileAtomic(path.join(dir, rel), content);
+    files.push(rel);
+  };
+
+  const ctx = { p: spec, hasProfiles: spec.browser_profiles.length > 0, sharedProfile: path.join(paths().shared, "profile.md") };
+  put("persona.yaml", YAML.stringify(spec, { lineWidth: 120 }));
+  put("CLAUDE.md", render("CLAUDE.md.hbs", ctx));
+  put("rules/aturan.md", render("rules.md.hbs", ctx));
+  put("policy.yaml", YAML.stringify(spec.policy));
+
+  // Hapus agent/skill hasil generator lama yang sudah tidak ada di spesifikasi.
+  pruneGenerated(path.join(dir, ".claude", "agents"), new Set(spec.agents.map((a) => `${a.id}.md`)));
+  for (const a of spec.agents) put(`.claude/agents/${a.id}.md`, render("agent.md.hbs", { a, p: spec }));
+  for (const s of spec.skills) put(`.claude/skills/${s.id}/SKILL.md`, render("skill.md.hbs", { s, p: spec }));
+
+  // Skill bawaan add-on aktif disalin ke persona (diperbarui setiap generate).
+  pruneGenerated(path.join(dir, ".claude", "skills"), new Set([...spec.skills.map((s) => s.id), ...addonSkillNames(spec)]));
+  for (const a of spec.addons) {
+    let m;
+    try {
+      m = getAddonManifest(a);
+    } catch {
+      continue;
+    }
+    for (const rel of m.installs.skills) {
+      const src = path.join(m.dir, rel.replace(/^\.\//, ""), "SKILL.md");
+      if (!fs.existsSync(src)) continue;
+      const name = `addon-${a}-${path.basename(rel)}`;
+      put(`.claude/skills/${name}/SKILL.md`, fs.readFileSync(src, "utf8") + "\n<!-- claudia-generated: true -->\n");
+    }
+  }
+
+  const settings = {
+    enabledPlugins: enabledPluginsFor(spec.plugins),
+    $claudia: { generated: true, note: "Dibuat oleh Claudia. Ubah lewat persona.yaml atau web UI." },
+  };
+  put(".claude/settings.json", JSON.stringify(settings, null, 2) + "\n");
+
+  // .mcp.json untuk sesi interaktif (Orca / terminal). Run headless memakai konfigurasi per-run.
+  const mcp: Record<string, unknown> = {};
+  for (const b of spec.browser_profiles) mcp[browserServerName(b.id)] = playwrightServer(b.id);
+  put(".mcp.json", JSON.stringify({ mcpServers: mcp }, null, 2) + "\n");
+
+  fs.mkdirSync(path.join(dir, "knowledge"), { recursive: true });
+  const idx = path.join(dir, "knowledge", "INDEX.md");
+  if (!fs.existsSync(idx)) put("knowledge/INDEX.md", "# Knowledge\n\nDaftar dokumen rujukan persona ini. Diperbarui otomatis saat unggah.\n");
+  if (!fs.existsSync(path.join(dir, ".gitignore"))) put(".gitignore", "*.tmp\n.DS_Store\n");
+
+  syncPersonaToDb(db, spec, toCron);
+  audit(db, "generator", "persona.write", spec.id, { files: files.length });
+  const committed = gitCommit(dir, opts.message ?? `Perbarui persona ${spec.id}`);
+  return { dir, files, committed };
+}
+
+function addonSkillNames(spec: PersonaSpec): string[] {
+  const out: string[] = [];
+  for (const a of spec.addons) {
+    try {
+      for (const rel of getAddonManifest(a).installs.skills) out.push(`addon-${a}-${path.basename(rel)}`);
+    } catch {
+      /* add-on hilang */
+    }
+  }
+  return out;
+}
+
+function pruneGenerated(dir: string, keep: Set<string>): void {
+  if (!fs.existsSync(dir)) return;
+  for (const name of fs.readdirSync(dir)) {
+    if (keep.has(name)) continue;
+    const full = path.join(dir, name);
+    const marker = fs.statSync(full).isDirectory() ? path.join(full, "SKILL.md") : full;
+    if (fs.existsSync(marker) && fs.readFileSync(marker, "utf8").includes("claudia-generated: true")) {
+      fs.rmSync(full, { recursive: true, force: true });
+    }
+  }
+}
+
+function gitAvailable(): boolean {
+  return spawnSync("git", ["--version"], { stdio: "ignore" }).status === 0;
+}
+
+export function gitCommit(dir: string, message: string): boolean {
+  if (!gitAvailable()) return false;
+  const g = (...args: string[]) =>
+    spawnSync("git", ["-C", dir, ...args], {
+      encoding: "utf8",
+      env: { ...process.env, GIT_AUTHOR_NAME: "Claudia", GIT_AUTHOR_EMAIL: "claudia@localhost", GIT_COMMITTER_NAME: "Claudia", GIT_COMMITTER_EMAIL: "claudia@localhost" },
+    });
+  if (!fs.existsSync(path.join(dir, ".git"))) g("init", "-q");
+  g("add", "-A");
+  const st = g("status", "--porcelain");
+  if (!st.stdout?.trim()) return false;
+  return g("commit", "-q", "-m", message).status === 0;
+}
+
+export function gitHistory(dir: string, limit = 20): { hash: string; date: string; message: string }[] {
+  if (!gitAvailable() || !fs.existsSync(path.join(dir, ".git"))) return [];
+  const r = spawnSync("git", ["-C", dir, "log", `-${limit}`, "--pretty=format:%h%x09%cI%x09%s"], { encoding: "utf8" });
+  return (r.stdout ?? "")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => {
+      const [hash, date, ...m] = l.split("\t");
+      return { hash: hash!, date: date!, message: m.join("\t") };
+    });
+}
+
+/** Kembalikan persona ke commit tertentu (membuat commit baru, riwayat tidak dihapus). */
+export function gitRestore(dir: string, hash: string): void {
+  if (!/^[0-9a-f]{4,40}$/.test(hash)) throw new Error("Hash commit tidak valid.");
+  const r = spawnSync("git", ["-C", dir, "checkout", hash, "--", "."], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`Gagal mengembalikan: ${r.stderr}`);
+  gitCommit(dir, `Kembalikan ke ${hash}`);
+}
+
+/** Antre dry-run untuk setiap job aktif (bukti persona bekerja, tanpa aksi keluar). */
+export function enqueueDryRuns(db: DB, spec: PersonaSpec): number[] {
+  return spec.jobs
+    .filter((j) => j.enabled)
+    .map(
+      (j) =>
+        enqueueRun(db, {
+          personaId: spec.id,
+          jobId: j.id,
+          source: "manual",
+          phase: "dry",
+          prompt: `[DRY-RUN] ${j.agent ? `Gunakan agent "${j.agent}". ` : ""}${j.prompt}\n\nIni uji kering: baca dan rangkum apa yang AKAN kamu lakukan, tanpa aksi keluar.`,
+          priority: 60,
+          maxRetries: 0,
+        }).id,
+    );
+}

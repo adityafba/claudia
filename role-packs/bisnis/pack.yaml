@@ -1,0 +1,80 @@
+id: bisnis
+name: Bisnis / UMKM
+description: Penjualan, pelanggan, konten promosi, dan laporan usaha.
+automation_ideas:
+  - Rekap pesanan dan omzet harian
+  - Laporan mingguan tren penjualan dan stok menipis
+  - Draf balasan pertanyaan pelanggan dari knowledge produk
+  - Draf konten promosi mingguan
+  - Analisis keputusan harga/promo dengan data penjualan
+stages:
+  - n: 1
+    title: Identitas usaha
+    goal: Kenali usaha dan gaya komunikasinya.
+    questions:
+      - Usaha apa, produk utamanya apa, sudah berjalan berapa lama?
+      - Siapa saja yang terlibat (karyawan, admin, mitra)?
+  - n: 2
+    title: Rutinitas
+    goal: Temukan pekerjaan berulang.
+    questions:
+      - Ceritakan satu hari operasional biasa.
+      - Berapa pesanan per hari/minggu, dari kanal mana saja?
+      - Pekerjaan apa yang paling makan waktu (balas chat, rekap, posting)?
+  - n: 3
+    title: Sistem dan akses
+    goal: Petakan kanal dan sistem.
+    questions:
+      - Jualan lewat mana (marketplace, media sosial, WhatsApp, toko fisik)?
+      - Pesanan dan keuangan dicatat di mana?
+      - Sistem mana yang perlu login dan apa alamat halaman login-nya?
+  - n: 4
+    title: Knowledge
+    goal: Kumpulkan dokumen produk.
+    questions:
+      - Ada daftar produk dan harga, FAQ, atau kebijakan retur?
+      - Contoh balasan pelanggan yang dianggap bagus?
+  - n: 5
+    title: Batas dan izin
+    goal: Tentukan izin.
+    questions:
+      - Mana yang boleh otomatis, mana yang wajib izin (balas pelanggan, posting, ubah harga)?
+      - Ke siapa laporan dikirim dan kapan?
+defaults:
+  plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }
+  policy:
+    approval_actions:
+      - kirim balasan ke pelanggan
+      - publikasi konten
+      - ubah harga atau stok
+    private_data: [data pelanggan, nomor telepon pelanggan, alamat pelanggan]
+  agents:
+    - id: rekap-penjualan
+      name: Rekap penjualan
+      description: Menarik pesanan dari kanal penjualan dan merangkum omzet.
+      instructions: |
+        Kumpulkan pesanan periode yang diminta dari semua kanal yang disebut di persona.
+        Hasil: jumlah pesanan, omzet, produk terlaris, catatan anomali. Simpan CSV di `hasil/`.
+    - id: layanan-pelanggan
+      name: Layanan pelanggan
+      description: Membuat draf balasan pertanyaan pelanggan dari knowledge produk.
+      instructions: |
+        Jawab hanya berdasarkan knowledge. Bila informasi tidak ada, katakan akan dicek.
+        Balasan ke pelanggan selalu lewat approval.
+  jobs:
+    - id: rekap-harian
+      title: Rekap pesanan harian
+      trigger: schedule
+      schedule: setiap hari 21:00
+      agent: rekap-penjualan
+      prompt: Rekap pesanan dan omzet hari ini, lalu kirim ringkasannya ke pemilik.
+      approval: policy
+      respect_working_hours: false
+    - id: laporan-mingguan
+      title: Laporan mingguan
+      trigger: schedule
+      schedule: Minggu 19:00
+      agent: rekap-penjualan
+      prompt: Buat laporan minggu ini - tren omzet, produk terlaris, stok menipis, dan tiga usulan tindakan.
+      approval: policy
+      respect_working_hours: false

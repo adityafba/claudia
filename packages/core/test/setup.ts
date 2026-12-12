@@ -1,0 +1,13 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const home = fs.mkdtempSync(path.join(os.tmpdir(), "claudia-test-"));
+process.env.CLAUDIA_HOME = home;
+process.env.CLAUDIA_APP_ROOT = path.resolve(here, "..", "..", "..");
+process.env.CLAUDIA_LOG_SILENT = "1";
+process.env.CLAUDIA_SECRETS = "file";
+process.env.FAKE_CLAUDE = path.join(here, "fake-claude.mjs");
+fs.chmodSync(process.env.FAKE_CLAUDE, 0o755);

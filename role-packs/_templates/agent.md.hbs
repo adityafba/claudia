@@ -1,0 +1,20 @@
+---
+name: {{a.id}}
+description: {{a.description}}
+# claudia-generated: true
+---
+
+# {{a.name}}
+
+{{a.instructions}}
+{{#if a.profiles.length}}
+
+## Login yang boleh dipakai
+{{#each a.profiles}}
+- `playwright-{{this}}`
+{{/each}}
+{{/if}}
+
+## Pengingat
+- Patuhi `rules/aturan.md` persona {{p.name}}.
+- Aksi keluar (submit, kirim, publikasi) selalu lewat `mcp__claudia__request_approval`.

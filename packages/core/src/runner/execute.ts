@@ -1,0 +1,262 @@
+import fs from "node:fs";
+import path from "node:path";
+import { appRoot, paths, writeFileAtomic } from "../paths.js";
+import { type DB, nowIso, kvSet, audit } from "../db.js";
+import type { Config } from "../config.js";
+import { getRun, transition, type RunRow } from "../runs/repo.js";
+import { loadPersona, personaDir } from "../persona/store.js";
+import { computeToolPolicy, approvalInstructions, browserServerName, addonServerName } from "../policy.js";
+import { runClaude, type ClaudeResult, type ClaudeInvocation } from "./claude.js";
+import { pendingForRun, getApproval } from "../approvals.js";
+import { enabledAddonsFor, addonMcpServer } from "../addons.js";
+import { playwrightServer, getProfile } from "../browser.js";
+import { notifier, clip } from "../notify.js";
+import { logger } from "../log.js";
+
+export interface ExecuteDeps {
+  db: DB;
+  config: Config;
+  /** untuk pengujian: ganti pemanggil Claude */
+  runClaudeImpl?: (inv: ClaudeInvocation) => Promise<ClaudeResult>;
+  signal?: AbortSignal;
+}
+
+export const PAUSE_KEY = "worker.paused_reason";
+
+interface McpServerDef {
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+}
+
+/** Konfigurasi MCP khusus run ini: claudia + profil browser + add-on aktif. File 0600, dihapus setelah run. */
+export function buildRunMcpConfig(deps: ExecuteDeps, run: RunRow, profileIds: string[], addonIds: string[]): string {
+  const { config } = deps;
+  const servers: Record<string, McpServerDef> = {
+    claudia: {
+      command: process.execPath,
+      args: [path.join(appRoot(), "packages", "mcp", "dist", "main.js")],
+      env: {
+        CLAUDIA_API: `http://${config.apiHost}:${config.apiPort}`,
+        CLAUDIA_TOKEN: config.apiToken,
+        CLAUDIA_RUN_ID: String(run.id),
+        CLAUDIA_PERSONA: run.persona_id,
+        CLAUDIA_HOME: paths().home,
+      },
+    },
+  };
+  for (const id of profileIds) servers[browserServerName(id)] = playwrightServer(id);
+  for (const id of addonIds) {
+    try {
+      const s = addonMcpServer(deps.db, id);
+      if (s) servers[addonServerName(id)] = s;
+    } catch (e) {
+      logger().warn({ addon: id, err: (e as Error).message }, "add-on dilewati");
+    }
+  }
+  const file = path.join(paths().runs, `${run.id}.mcp.json`);
+  writeFileAtomic(file, JSON.stringify({ mcpServers: servers }, null, 2), 0o600);
+  return file;
+}
+
+/**
+ * Jalankan satu run yang sudah berstatus `running` (diambil oleh worker) sampai selesai,
+ * lalu pindahkan statusnya sesuai hasil dan aturan pemulihan PRD.
+ */
+export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow> {
+  const { db, config } = deps;
+  const log = logger().child({ run: run.id, persona: run.persona_id });
+  const logPath = path.join(paths().runs, `${run.id}.jsonl`);
+
+  let persona;
+  try {
+    persona = loadPersona(run.persona_id);
+  } catch (e) {
+    return transition(db, run.id, "failed", { error: (e as Error).message, finished_at: nowIso(), log_path: logPath });
+  }
+
+  // Profil login yang dibutuhkan job harus aktif; bila kedaluwarsa run diblokir, bukan gagal.
+  const job = run.job_id
+    ? (db.prepare("SELECT * FROM jobs WHERE persona_id = ? AND id = ?").get(run.persona_id, run.job_id) as
+        | { requires_profiles: string; timeout_sec: number | null; approval_mode: "policy" | "none" | "required" }
+        | undefined)
+    : undefined;
+  const required: string[] = job ? JSON.parse(job.requires_profiles) : [];
+  const expired = required.filter((id) => getProfile(db, id)?.session_status === "expired");
+  if (expired.length) {
+    const msg = `Login ${expired.join(", ")} kedaluwarsa. Login ulang dari halaman Login & Akses, lalu job dilanjutkan.`;
+    void notifier.owner(`🔒 ${msg}`);
+    return transition(db, run.id, "blocked", { error: msg });
+  }
+
+  const addonIds = enabledAddonsFor(db, persona.id).filter((a) => persona.addons.includes(a));
+  const profileIds = persona.browser_profiles.map((p) => p.id);
+  const approvalMode = job?.approval_mode ?? "policy";
+  const policy = computeToolPolicy({ persona, phase: run.phase, approvalMode, addonIds });
+  const mcpPath = buildRunMcpConfig(deps, run, profileIds, addonIds);
+
+  const system = [
+    approvalInstructions(persona, run.phase),
+    approvalMode === "required" && run.phase === "normal"
+      ? "Job ini WAJIB approval sebelum aksi keluar apa pun, termasuk pesan ke orang lain."
+      : "",
+    `Run Claudia #${run.id}. Waktu sekarang: ${new Date().toLocaleString("id-ID", { timeZone: config.timezone })} (${config.timezone}).`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const impl = deps.runClaudeImpl ?? runClaude;
+  log.info({ phase: run.phase, attempt: run.attempt }, "run mulai");
+  const res = await impl({
+    bin: config.claudeBin,
+    cwd: personaDir(persona.id),
+    prompt: run.prompt,
+    allowedTools: policy.allowed,
+    disallowedTools: policy.disallowed,
+    appendSystemPrompt: system,
+    mcpConfigPath: mcpPath,
+    resumeSessionId: run.resume_session_id,
+    model: persona.model,
+    timeoutSec: job?.timeout_sec ?? config.runs.defaultTimeoutSec,
+    logPath,
+    env: { CLAUDIA_RUN_ID: String(run.id) },
+    signal: deps.signal,
+    onSpawn: (pid) => db.prepare("UPDATE runs SET pid = ? WHERE id = ?").run(pid, run.id),
+  });
+  try {
+    fs.unlinkSync(mcpPath);
+  } catch {
+    /* sudah terhapus */
+  }
+
+  const base = {
+    session_id: res.sessionId,
+    tokens_in: res.tokensIn,
+    tokens_out: res.tokensOut,
+    cost_usd: res.costUsd,
+    result_text: res.resultText ? res.resultText.slice(0, 100_000) : null,
+    log_path: logPath,
+    pid: null,
+  };
+  log.info({ outcome: res.outcome, ms: res.durationMs }, "run selesai");
+  return settle(deps, getRun(db, run.id)!, res, base);
+}
+
+function settle(
+  deps: ExecuteDeps,
+  run: RunRow,
+  res: ClaudeResult,
+  base: Partial<RunRow>,
+): RunRow {
+  const { db, config } = deps;
+  // Run bisa sudah dibatalkan dari luar selama berjalan.
+  if (run.status !== "running") return run;
+
+  switch (res.outcome) {
+    case "success": {
+      if (pendingForRun(db, run.id).length > 0) {
+        return transition(db, run.id, "waiting_approval", base);
+      }
+      if (run.phase === "approved") finalizeApprovedPhase(db, run);
+      const done = transition(db, run.id, "succeeded", { ...base, finished_at: nowIso(), error: null });
+      if (done.chat_ref) {
+        if (done.session_id) {
+          const [channel, ...rest] = done.chat_ref.split(":");
+          db.prepare("UPDATE chats SET session_id = ?, updated_at = ? WHERE channel = ? AND sender = ?").run(
+            done.session_id,
+            nowIso(),
+            channel!,
+            rest.join(":"),
+          );
+        }
+        void notifier.reply(done.chat_ref, clip(done.result_text || "Selesai."));
+      } else if (done.source === "schedule" || done.source === "catchup" || done.source === "approval") {
+        void notifier.owner(clip(`✅ ${labelOf(done)} selesai.\n\n${done.result_text ?? ""}`));
+      }
+      return done;
+    }
+    case "aborted":
+      return transition(db, run.id, "canceled", { ...base, finished_at: nowIso(), error: res.error ?? null });
+    case "rate_limited": {
+      const tooOld = Date.now() - new Date(run.created_at).getTime() > 24 * 3_600_000;
+      if (tooOld) return fail(deps, run, base, "Kuota langganan terus habis selama 24 jam.");
+      transition(db, run.id, "deferred", { ...base, error: res.error ?? "Kuota habis" });
+      kvSet(db, "quota.limited_at", nowIso());
+      const nb = new Date(Date.now() + config.runs.rateLimitDelaySec * 1000);
+      // Penundaan karena kuota tidak menghabiskan jatah retry.
+      return transition(db, run.id, "queued", { not_before: nowIso(nb), attempt: Math.max(0, run.attempt - 1) });
+    }
+    case "auth_required": {
+      kvSet(db, PAUSE_KEY, "Login Claude habis atau tidak valid. Jalankan `claude` di Mac mini lalu login ulang, kemudian `claudia resume`.");
+      audit(db, "system", "worker.paused", "auth");
+      void notifier.owner("⚠️ Login akun Claude di Mac mini perlu diperbarui. Semua otomasi dijeda sampai login ulang.");
+      return transition(db, run.id, "failed", { ...base, finished_at: nowIso(), error: res.error ?? "Perlu login ulang" });
+    }
+    case "spawn_failed":
+      return fail(deps, run, base, res.error ?? "Claude Code tidak bisa dijalankan.");
+    case "timeout":
+    case "error":
+    default: {
+      const temp = res.outcome === "timeout" ? "timeout" : "interrupted";
+      return retryOrFail(deps, run, base, temp, res.error ?? "Run gagal.");
+    }
+  }
+}
+
+/** Gagal sementara → antre ulang dengan jeda bertingkat, atau gagal permanen bila jatah habis. */
+export function retryOrFail(
+  deps: ExecuteDeps,
+  run: RunRow,
+  base: Partial<RunRow>,
+  temp: "timeout" | "interrupted",
+  error: string,
+): RunRow {
+  const { db, config } = deps;
+  const job = run.job_id
+    ? (db.prepare("SELECT retryable FROM jobs WHERE persona_id = ? AND id = ?").get(run.persona_id, run.job_id) as
+        | { retryable: number }
+        | undefined)
+    : undefined;
+  const retryable = (job?.retryable ?? 1) === 1 && run.phase !== "approved";
+  transition(db, run.id, temp, { ...base, error });
+  if (run.phase === "approved") {
+    const unsure = db
+      .prepare("SELECT id FROM approvals WHERE status = 'uncertain' AND run_id IN (SELECT parent_run_id FROM runs WHERE id = ?)")
+      .all(run.id) as { id: number }[];
+    if (unsure.length) {
+      void notifier.owner(
+        `⚠️ Eksekusi approval #${unsure.map((u) => u.id).join(", #")} terputus. Claudia TIDAK mengulangnya otomatis supaya tidak terjadi dua kali. Periksa hasilnya di sistem tujuan.`,
+      );
+    }
+  }
+  if (retryable && run.attempt <= run.max_retries) {
+    const delays = config.runs.retryDelaysSec;
+    const delay = delays[Math.min(run.attempt - 1, delays.length - 1)] ?? 60;
+    return transition(db, run.id, "queued", { not_before: nowIso(new Date(Date.now() + delay * 1000)) });
+  }
+  return fail(deps, getRun(db, run.id)!, {}, error, true);
+}
+
+function fail(deps: ExecuteDeps, run: RunRow, base: Partial<RunRow>, error: string, fromTemp = false): RunRow {
+  const out = transition(deps.db, run.id, "failed", { ...base, finished_at: nowIso(), error });
+  const msg = `❌ ${labelOf(out)} gagal${fromTemp ? ` setelah ${out.attempt} percobaan` : ""}: ${error}`;
+  if (out.chat_ref) void notifier.reply(out.chat_ref, clip(msg));
+  else void notifier.owner(clip(msg));
+  return out;
+}
+
+function finalizeApprovedPhase(db: DB, run: RunRow): void {
+  if (!run.parent_run_id) return;
+  const rows = db
+    .prepare("SELECT id, status FROM approvals WHERE run_id = ? AND status IN ('approved','uncertain')")
+    .all(run.parent_run_id) as { id: number; status: string }[];
+  for (const r of rows) {
+    db.prepare("UPDATE approvals SET status = 'executed', executed_at = ? WHERE id = ?").run(nowIso(), r.id);
+    audit(db, `run:${run.id}`, "approval.executed", String(r.id), "ditandai selesai saat run sukses");
+  }
+  void getApproval;
+}
+
+function labelOf(r: RunRow): string {
+  return r.job_id ? `Job "${r.job_id}" (${r.persona_id})` : `Run #${r.id} (${r.persona_id})`;
+}

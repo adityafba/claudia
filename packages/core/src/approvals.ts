@@ -1,0 +1,181 @@
+import crypto from "node:crypto";
+import { type DB, nowIso, tx, audit } from "./db.js";
+import { enqueueRun, getRun, transition } from "./runs/repo.js";
+import { notifier } from "./notify.js";
+
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired" | "executed" | "uncertain";
+
+export interface ApprovalRow {
+  id: number;
+  run_id: number;
+  persona_id: string;
+  idem_key: string;
+  action: string;
+  summary: string;
+  preview_json: string | null;
+  status: ApprovalStatus;
+  decided_by: string | null;
+  note: string | null;
+  decided_at: string | null;
+  expires_at: string;
+  executed_at: string | null;
+  created_at: string;
+}
+
+export function getApproval(db: DB, id: number): ApprovalRow | undefined {
+  return db.prepare("SELECT * FROM approvals WHERE id = ?").get(id) as ApprovalRow | undefined;
+}
+
+export function listApprovals(db: DB, status?: ApprovalStatus, limit = 100): ApprovalRow[] {
+  if (status) {
+    return db.prepare("SELECT * FROM approvals WHERE status = ? ORDER BY id DESC LIMIT ?").all(status, limit) as unknown as ApprovalRow[];
+  }
+  return db.prepare("SELECT * FROM approvals ORDER BY id DESC LIMIT ?").all(limit) as unknown as ApprovalRow[];
+}
+
+/** Dipanggil dari tool MCP claudia.request_approval selama run berjalan. */
+export async function requestApproval(
+  db: DB,
+  input: { runId: number; action: string; summary: string; preview?: unknown; ttlHours: number },
+): Promise<ApprovalRow> {
+  const run = getRun(db, input.runId);
+  if (!run) throw new Error(`Run #${input.runId} tidak ditemukan.`);
+  if (run.status !== "running") throw new Error(`Run #${input.runId} tidak sedang berjalan (status ${run.status}).`);
+  if (run.phase === "dry") throw new Error("Dry-run tidak boleh meminta approval.");
+  const previewJson =
+    input.preview === undefined ? null : typeof input.preview === "string" ? input.preview : JSON.stringify(input.preview, null, 2);
+  const expires = new Date(Date.now() + input.ttlHours * 3_600_000);
+  const row = db
+    .prepare(
+      `INSERT INTO approvals(run_id, persona_id, idem_key, action, summary, preview_json, expires_at)
+       VALUES (?,?,?,?,?,?,?) RETURNING *`,
+    )
+    .get(
+      run.id,
+      run.persona_id,
+      crypto.randomUUID(),
+      input.action.slice(0, 200),
+      input.summary.slice(0, 4000),
+      previewJson ? previewJson.slice(0, 50_000) : null,
+      nowIso(expires),
+    ) as unknown as ApprovalRow;
+  audit(db, `run:${run.id}`, "approval.request", String(row.id), { action: row.action });
+  await notifier.approval({
+    id: row.id,
+    personaId: row.persona_id,
+    action: row.action,
+    summary: row.summary,
+    preview: row.preview_json ?? undefined,
+    expiresAt: row.expires_at,
+  });
+  return row;
+}
+
+export function pendingForRun(db: DB, runId: number): ApprovalRow[] {
+  return db.prepare("SELECT * FROM approvals WHERE run_id = ? AND status = 'pending'").all(runId) as unknown as ApprovalRow[];
+}
+
+/**
+ * Putuskan approval. Saat semua approval milik satu run sudah diputuskan,
+ * run asal keluar dari waiting_approval, dan bila ada yang disetujui
+ * dibuat SATU run lanjutan (fase approved) yang melanjutkan sesi Claude yang sama.
+ */
+export function decideApproval(
+  db: DB,
+  id: number,
+  decision: "approved" | "rejected",
+  by: string,
+  note?: string,
+): { approval: ApprovalRow; resumeRunId?: number } {
+  return tx(db, () => {
+    const a = getApproval(db, id);
+    if (!a) throw new Error(`Approval #${id} tidak ditemukan.`);
+    if (a.status !== "pending") throw new Error(`Approval #${id} sudah ${a.status}.`);
+    if (new Date(a.expires_at) <= new Date()) {
+      db.prepare("UPDATE approvals SET status = 'expired' WHERE id = ?").run(id);
+      settleRunIfDecided(db, a.run_id);
+      throw new Error(`Approval #${id} sudah kedaluwarsa.`);
+    }
+    db.prepare("UPDATE approvals SET status = ?, decided_by = ?, note = ?, decided_at = ? WHERE id = ?").run(
+      decision,
+      by,
+      note ?? null,
+      nowIso(),
+      id,
+    );
+    audit(db, by, `approval.${decision}`, String(id), note);
+    const resumeRunId = settleRunIfDecided(db, a.run_id);
+    return { approval: getApproval(db, id)!, resumeRunId };
+  });
+}
+
+function settleRunIfDecided(db: DB, runId: number): number | undefined {
+  const run = getRun(db, runId);
+  if (!run || run.status !== "waiting_approval") return undefined;
+  if (pendingForRun(db, runId).length > 0) return undefined;
+  const all = db.prepare("SELECT * FROM approvals WHERE run_id = ? ORDER BY id").all(runId) as unknown as ApprovalRow[];
+  const approved = all.filter((x) => x.status === "approved");
+  if (approved.length === 0) {
+    const anyRejected = all.some((x) => x.status === "rejected");
+    transition(db, runId, anyRejected ? "rejected" : "expired", { finished_at: nowIso() });
+    return undefined;
+  }
+  transition(db, runId, "succeeded", { finished_at: nowIso() });
+  const lines = all.map((x) => {
+    const verdict = x.status === "approved" ? "DISETUJUI" : x.status === "rejected" ? "DITOLAK" : "KEDALUWARSA";
+    return `- Approval #${x.id} (${x.action}): ${verdict}${x.note ? `. Catatan pemilik: ${x.note}` : ""}`;
+  });
+  const prompt = [
+    "Keputusan pemilik atas permintaan approval sebelumnya:",
+    ...lines,
+    "",
+    "Kerjakan HANYA aksi yang DISETUJUI, masing-masing tepat satu kali, dengan memperhatikan catatan pemilik.",
+    "Untuk setiap aksi: panggil mcp__claudia__mark_executing(id) sebelum mulai dan mcp__claudia__mark_executed(id) setelah selesai.",
+    "Aksi yang ditolak atau kedaluwarsa TIDAK boleh dikerjakan. Akhiri dengan laporan singkat hasilnya.",
+  ].join("\n");
+  const resume = enqueueRun(db, {
+    personaId: run.persona_id,
+    jobId: run.job_id,
+    source: "approval",
+    prompt,
+    phase: "approved",
+    priority: 90,
+    maxRetries: 0,
+    resumeSessionId: run.session_id,
+    parentRunId: run.id,
+    chatRef: run.chat_ref,
+  });
+  return resume.id;
+}
+
+/** Tandai aksi sedang dieksekusi. Bila proses mati setelah ini, statusnya tetap "uncertain". */
+export function markExecuting(db: DB, id: number): void {
+  const a = getApproval(db, id);
+  if (!a) throw new Error(`Approval #${id} tidak ditemukan.`);
+  if (a.status !== "approved") throw new Error(`Approval #${id} berstatus ${a.status}; hanya yang disetujui boleh dieksekusi.`);
+  db.prepare("UPDATE approvals SET status = 'uncertain' WHERE id = ?").run(id);
+  audit(db, "agent", "approval.executing", String(id));
+}
+
+export function markExecuted(db: DB, id: number): void {
+  const a = getApproval(db, id);
+  if (!a) throw new Error(`Approval #${id} tidak ditemukan.`);
+  if (a.status !== "uncertain" && a.status !== "approved") throw new Error(`Approval #${id} berstatus ${a.status}.`);
+  db.prepare("UPDATE approvals SET status = 'executed', executed_at = ? WHERE id = ?").run(nowIso(), id);
+  audit(db, "agent", "approval.executed", String(id));
+}
+
+/** Kedaluwarsakan approval yang lewat batas waktu. */
+export function expireApprovals(db: DB, now = new Date()): number {
+  const rows = db
+    .prepare("SELECT id, run_id FROM approvals WHERE status = 'pending' AND expires_at <= ?")
+    .all(nowIso(now)) as { id: number; run_id: number }[];
+  for (const r of rows) {
+    tx(db, () => {
+      db.prepare("UPDATE approvals SET status = 'expired' WHERE id = ?").run(r.id);
+      audit(db, "system", "approval.expired", String(r.id));
+      settleRunIfDecided(db, r.run_id);
+    });
+  }
+  return rows.length;
+}

@@ -1,0 +1,128 @@
+import fs from "node:fs";
+import crypto from "node:crypto";
+import { z } from "zod";
+import { paths, writeFileAtomic } from "./paths.js";
+
+export const ConfigSchema = z.object({
+  version: z.literal(1).default(1),
+  timezone: z.string().default("Asia/Jakarta"),
+  apiHost: z.string().default("127.0.0.1"),
+  apiPort: z.number().int().default(3738),
+  webPort: z.number().int().default(3737),
+  /** Token rahasia untuk API lokal daemon. Dibuat otomatis saat init. */
+  apiToken: z.string().min(32),
+  concurrency: z.number().int().min(1).max(4).default(2),
+  claudeBin: z.string().default("claude"),
+  owner: z
+    .object({
+      name: z.string().default(""),
+      /** Persona default untuk pesan chat yang belum dipetakan. */
+      defaultPersona: z.string().optional(),
+    })
+    .default({}),
+  channels: z
+    .object({
+      telegram: z
+        .object({
+          enabled: z.boolean().default(false),
+          /** chat id Telegram yang diizinkan (angka sebagai string) */
+          allowlist: z.array(z.string()).default([]),
+        })
+        .default({}),
+      whatsapp: z
+        .object({
+          enabled: z.boolean().default(false),
+          /** nomor WA yang diizinkan dalam format 62812xxxx */
+          allowlist: z.array(z.string()).default([]),
+        })
+        .default({}),
+    })
+    .default({}),
+  web: z
+    .object({
+      /** scrypt hash PIN web UI: salt:hash (hex). Kosong = belum disetel. */
+      pinHash: z.string().default(""),
+      sessionSecret: z.string().default(""),
+    })
+    .default({}),
+  runs: z
+    .object({
+      defaultTimeoutSec: z.number().int().min(30).default(900),
+      maxRetries: z.number().int().min(0).max(5).default(2),
+      retryDelaysSec: z.array(z.number().int()).default([60, 300]),
+      rateLimitDelaySec: z.number().int().default(1800),
+      approvalTtlHours: z.number().int().min(1).default(24),
+      catchUpHours: z.number().int().min(0).default(24),
+      logRetentionDays: z.number().int().min(1).default(90),
+    })
+    .default({}),
+  backup: z
+    .object({
+      keepDays: z.number().int().min(1).default(7),
+    })
+    .default({}),
+});
+
+export type Config = z.infer<typeof ConfigSchema>;
+
+export function newToken(bytes = 32): string {
+  return crypto.randomBytes(bytes).toString("hex");
+}
+
+export function defaultConfig(): Config {
+  return ConfigSchema.parse({ apiToken: newToken(), web: { sessionSecret: newToken() } });
+}
+
+export function loadConfig(file = paths().config): Config {
+  if (!fs.existsSync(file)) {
+    throw new Error(`Konfigurasi belum ada (${file}). Jalankan "claudia init" dulu.`);
+  }
+  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  return ConfigSchema.parse(raw);
+}
+
+/** Muat konfigurasi, atau buat baru bila belum ada. Idempoten. */
+export function loadOrCreateConfig(file = paths().config): Config {
+  if (fs.existsSync(file)) return loadConfig(file);
+  const cfg = defaultConfig();
+  saveConfig(cfg, file);
+  return cfg;
+}
+
+export function saveConfig(cfg: Config, file = paths().config): void {
+  const valid = ConfigSchema.parse(cfg);
+  writeFileAtomic(file, JSON.stringify(valid, null, 2) + "\n", 0o600);
+}
+
+export function updateConfig(mutator: (c: Config) => void, file = paths().config): Config {
+  const cfg = loadConfig(file);
+  mutator(cfg);
+  saveConfig(cfg, file);
+  return cfg;
+}
+
+/* ---------- PIN web UI ---------- */
+
+export function hashPin(pin: string): string {
+  if (!/^\d{4,12}$/.test(pin)) throw new Error("PIN harus 4–12 digit angka.");
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(pin, salt, 32);
+  return `${salt.toString("hex")}:${hash.toString("hex")}`;
+}
+
+export function verifyPin(pin: string, stored: string): boolean {
+  const [saltHex, hashHex] = stored.split(":");
+  if (!saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = crypto.scryptSync(pin, Buffer.from(saltHex, "hex"), expected.length);
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+/** Perbandingan token waktu-konstan untuk autentikasi API. */
+export function tokenEquals(a: string | undefined, b: string): boolean {
+  if (!a) return false;
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}

@@ -1,0 +1,138 @@
+# 07 — Roadmap & tiket
+
+Setiap tiket berdiri sendiri, punya kriteria terima, dan bisa diberikan ke Claude Code dengan `/tiket <kode>`.
+Kerjakan berurutan dalam satu fase. Jangan memulai fase berikutnya sebelum gerbangnya terpenuhi.
+
+---
+
+## Fase A — Verifikasi di Mac mini
+
+Gerbang: `install.sh` bersih di Mac baru < 30 menit, `claudia doctor` tanpa "gagal", satu job sungguhan selesai lewat chat.
+
+### A1 — Uji installer di Mac bersih
+- Jalankan `CLAUDIA_LOCAL_SRC=<repo> ./install.sh` di user macOS baru. Catat setiap langkah yang gagal di `docs/catatan-uji.md`.
+- Perbaiki skrip; jalankan dua kali (idempoten).
+- **Terima bila:** dua kali jalan sukses; `claudia doctor` 0 gagal; web UI terbuka.
+
+### A2 — Verifikasi id plugin
+- `claude plugin marketplace list` dan `claude plugin list` setelah `claudia plugins`.
+- Sesuaikan `packages/core/src/plugins.ts` (`installId`, `marketplace`) dengan nama sebenarnya; pastikan `enabledPlugins`
+  di `.claude/settings.json` persona dihormati Claude Code.
+- **Terima bila:** doctor menunjukkan ketiga plugin "terpasang"; persona dengan `caveman: off` tidak memuat Caveman.
+
+### A3 — Run sungguhan dengan Claude Code
+- Buat persona Dosen lewat interview; jalankan `rekap-tugas-mingguan` uji kering lalu normal.
+- Periksa `runs/<id>.jsonl`: format `stream-json` sesuai parser (`session_id`, `result`, `usage`).
+- Uji `--allowedTools` dengan pola `mcp__playwright-siakad` (server-level) dan blokir `…__browser_click`.
+- **Terima bila:** run sukses; klik pada profil sensitif ditolak di fase normal dan berhasil di fase approved.
+
+### A4 — Telegram end-to-end
+- Bot baru, allowlist, kirim perintah, terima hasil, putuskan approval lewat tombol.
+- **Terima bila:** alur approval lengkap terjadi hanya dari HP.
+
+### A5 — Add-on pendapat kedua
+- Verifikasi perintah: `codex exec --skip-git-repo-check "<prompt>"` dan `gemini -p "<prompt>"`; sesuaikan
+  `packages/mcp/src/addons/second-opinion.ts` dan `addons/second-opinion/addon.yaml`.
+- **Terima bila:** tes koneksi dari menu Add-on lulus untuk minimal satu provider dengan akun Pro.
+
+### A6 — WhatsApp (opsional)
+- `claudia channel whatsapp-install`, aktifkan, scan QR (dari `kv whatsapp.qr`), uji pesan + approval teks.
+- Tambahkan tampilan QR di web UI (Pengaturan) membaca endpoint baru `GET /api/channels/whatsapp/qr`.
+
+---
+
+## Fase B — API untuk Rasi
+
+Gerbang: semua endpoint di `docs/02-api.md` bagian "BARU" tersedia, teruji, dan tercatat.
+
+### B1 — Event bus core
+- `packages/core/src/events.ts`: `EventEmitter` bertipe (`ClaudiaEvent` union sesuai tabel di 02-api).
+- Pancarkan dari `transition()` (run.started saat → running, run.finished saat status akhir/waiting), `requestApproval`,
+  `decideApproval`, `expireApprovals`, `checkSession`, `Worker.pause/resume`, dan langkah dari `runClaude.onEvent`
+  (dibatasi 1/detik/run).
+- **Terima bila:** tes unit memastikan urutan event untuk alur approval di `flow.test.ts`.
+
+### B2 — `GET /api/events` (SSE) + proxy web
+- Rute Fastify `text/event-stream`, heartbeat 15 detik, bersihkan listener saat klien putus.
+- Rute web `app/api/d/events/route.ts` meneruskan stream tanpa buffer (cek sesi dulu).
+- **Terima bila:** `curl -N` menerima event saat job dijalankan; tidak ada kebocoran listener setelah 100 koneksi buka-tutup.
+
+### B3 — `GET /api/galaxy`
+- Agregasi sesuai skema di 02-api. Hitung `prevAt/nextAt` dengan croner; `lastStatus` dari run terakhir per job.
+- **Terima bila:** tes API dengan 2 persona; respons < 50 ms dengan 7 persona × 6 job.
+
+### B4 — `GET /api/runs/:id/stream`
+- SSE langkah satu run (dari file jsonl yang sedang ditulis + event baru).
+- **Terima bila:** halaman laporan misi bisa menampilkan langkah secara langsung.
+
+### B5 — Anggaran energi
+- Pengaturan `energyBudget24h` (default 3.000.000 token) di `config.ts` + PUT settings; `energy.level` di `/api/galaxy`.
+- **Terima bila:** level turun sesuai rumus di 05; `limitedAt` < 5 jam memaksa level ≤ 0.1.
+
+---
+
+## Fase C — UI Rasi (web)
+
+Gerbang: pemilik awam bisa membuat persona, melihat misi berjalan, dan memutuskan approval hanya dari UI Rasi, di laptop dan HP.
+
+### C1 — Fondasi
+- Pasang `three`, `@react-three/fiber`, `@react-three/drei`, `@react-three/postprocessing`, `zustand`.
+- Skrip `apps/web/scripts/tokens.mjs`: `docs/design-tokens.json` → `styles/tokens.css` (jalan di `prebuild`).
+- Font self-host (Space Grotesk, Inter, JetBrains Mono) via `next/font/local`.
+- Pindahkan halaman lama ke "Ruang mesin" (`/mesin/*`), route group baru `(game)`.
+- **Terima bila:** build lulus; halaman lama tetap bisa dibuka dari `/mesin`.
+
+### C2 — Store + SSE
+- `game/store.ts`, `game/sse.ts` sesuai 05. Indikator koneksi di HUD.
+- **Terima bila:** mematikan daemon menampilkan "terputus" ≤ 45 detik dan pulih otomatis.
+
+### C3 — Layar judul (L1)
+- **Terima bila:** navigasi keyboard/sentuh; "Keputusan menunggu" emas muncul saat ada approval; kurangi-gerakan dihormati.
+
+### C4 — Peta galaksi + HUD (L2)
+- `game/layout.ts` + tes unit; komponen scene; HUD (Energi, Konsol, Transmisi, Log ringkas).
+- Konsol memanggil `POST /api/runs` (awalan `@persona`).
+- **Terima bila:** anggaran performa di 05 terpenuhi; screenshot 0/1/3/7 persona; tampilan daftar setara.
+
+### C5 — Momen keputusan (L4)
+- **Terima bila:** pratinjau data penuh dapat digulir; tombol tidak aktif 1 detik pertama; keputusan tercatat; animasi
+  berhenti selama kartu terbuka; bekerja di 390×844.
+
+### C6 — Planet (L3)
+- Panel Misi/Kru/Arsip/Stasiun/Aturan; aksi jalankan, uji coba, aktif/nonaktif, login stasiun, seret dokumen.
+
+### C7 — Pembuatan karakter (L5)
+- Pilih kelas, nama, dialog bab 1–5 (memakai API interview yang ada), kartu ringkasan, kelahiran planet, luncurkan.
+- **Terima bila:** persona lengkap terbentuk tanpa membuka Ruang mesin.
+
+### C8 — Kru, Arsip, Log misi + penggeser waktu (L6–L8)
+
+### C9 — Versi HP (L10) dan aksesibilitas
+- **Terima bila:** Lighthouse aksesibilitas ≥ 90 di tampilan daftar; peta 30 fps di iPhone kelas menengah.
+
+### C10 — Suara (opsional), mati bawaan
+
+---
+
+## Fase D — Claudia.app
+
+Gerbang: pengguna awam memasang dari `.dmg` tanpa Terminal.
+
+### D1 — Proyek Xcode + menu bar + SSE
+### D2 — Notifikasi dengan aksi approval
+### D3 — Pembuka (Setup Assistant) layar 1–10 sesuai 06
+### D4 — Jendela utama WKWebView + `POST /api/auth/local-session`
+### D5 — Bundel Node + app standalone + SMAppService
+### D6 — Tanda tangan, notarisasi, Sparkle
+
+---
+
+## Templat tiket baru
+
+```
+### <KODE> — <judul singkat>
+- Konteks: <kenapa>
+- Kerjakan: <poin>
+- Jangan: <batas, invarian yang relevan dari CLAUDE.md>
+- **Terima bila:** <kriteria yang bisa diuji>
+```

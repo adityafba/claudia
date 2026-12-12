@@ -1,0 +1,25 @@
+{
+  "name": "@claudia/daemon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "CLAUDIA_LOG_STDOUT=1 node dist/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@claudia/core": "workspace:*",
+    "fastify": "^5.4.0",
+    "grammy": "^1.36.3",
+    "yaml": "^2.8.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,36 @@
+id: umum
+name: Umum (peran lain)
+description: Untuk peran apa pun yang belum punya role pack khusus — jurnalis, analis, admin, dll.
+automation_ideas:
+  - Ringkasan pagi dari sumber yang dipantau
+  - Draf dokumen berulang dari templat
+  - Pengingat tenggat
+stages:
+  - n: 1
+    title: Identitas
+    goal: Kenali peran pemilik.
+    questions:
+      - Peran ini apa, di mana, dan untuk siapa hasil kerjanya?
+  - n: 2
+    title: Rutinitas
+    goal: Temukan pekerjaan berulang.
+    questions:
+      - Ceritakan satu minggu kerja biasa untuk peran ini.
+      - Pekerjaan apa yang paling berulang atau melelahkan?
+  - n: 3
+    title: Sistem dan akses
+    goal: Petakan sistem.
+    questions:
+      - Aplikasi atau situs apa yang dipakai? Mana yang perlu login dan apa alamat login-nya?
+  - n: 4
+    title: Knowledge
+    goal: Dokumen rujukan.
+    questions:
+      - Dokumen, templat, atau contoh apa yang sering dipakai?
+  - n: 5
+    title: Batas dan izin
+    goal: Izin.
+    questions:
+      - Mana yang boleh otomatis, wajib izin, dan dilarang? Jam kerja dan penerima laporan?
+defaults:
+  plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }

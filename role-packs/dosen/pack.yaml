@@ -1,0 +1,94 @@
+id: dosen
+name: Dosen
+description: Administrasi akademik — tugas, nilai, bimbingan, dokumen kampus.
+automation_ideas:
+  - Rekap tugas masuk/belum per kelas setiap pekan
+  - Draf feedback per mahasiswa berdasarkan rubrik
+  - Hitung nilai akhir sesuai bobot lalu input ke sistem akademik (dengan approval)
+  - Pengingat mahasiswa bimbingan yang lama tidak bimbingan
+  - Draf RPS, soal, atau laporan kinerja dari templat kampus
+stages:
+  - n: 1
+    title: Identitas
+    goal: Kenali pemilik sebagai dosen dan gaya komunikasinya.
+    questions:
+      - Mengajar di kampus dan program studi apa? Jabatan fungsionalnya?
+      - Lebih suka gaya bahasa seperti apa untuk laporan dan pesan?
+  - n: 2
+    title: Rutinitas
+    goal: Temukan pekerjaan berulang dan yang paling menyita waktu.
+    questions:
+      - Ceritakan satu minggu mengajar biasa, dari Senin sampai Jumat.
+      - Berapa mata kuliah, kelas, dan mahasiswa per kelas semester ini?
+      - Berapa mahasiswa bimbingan skripsi/tesis?
+      - Pekerjaan administrasi apa yang paling melelahkan dan berapa jam per minggu?
+  - n: 3
+    title: Sistem dan akses
+    goal: Petakan sistem yang dipakai dan mana yang perlu login.
+    questions:
+      - Tugas dikumpulkan lewat mana (sistem akademik kampus, e-learning, email, WhatsApp)?
+      - Nilai diinput ke sistem apa? Apa alamat halaman login-nya?
+      - Apakah ada spreadsheet atau folder yang selalu dipakai?
+  - n: 4
+    title: Knowledge
+    goal: Kumpulkan dokumen rujukan.
+    questions:
+      - Dokumen apa yang sering dibuka (RPS, rubrik, panduan akademik, templat laporan)?
+      - Bagaimana bobot nilai (tugas, UTS, UAS, kehadiran)?
+  - n: 5
+    title: Batas dan izin
+    goal: Tentukan yang otomatis, wajib izin, dan dilarang.
+    questions:
+      - Mana yang boleh Claudia kerjakan tanpa bertanya (merangkum, membuat draf)?
+      - Mana yang wajib minta izin dulu (input nilai, pesan ke mahasiswa)?
+      - Ada yang sama sekali tidak boleh disentuh?
+      - Jam kerja dan ke mana laporan dikirim?
+defaults:
+  plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }
+  policy:
+    approval_actions:
+      - input atau ubah nilai di sistem akademik
+      - kirim pesan atau email ke mahasiswa
+      - unggah dokumen ke sistem kampus
+    private_data: [nilai mahasiswa, NIM dan identitas mahasiswa, nomor telepon mahasiswa]
+  rules:
+    - Nilai selalu ditampilkan sebagai tabel untuk diperiksa sebelum diinput.
+    - Feedback ke mahasiswa sopan, spesifik, dan membangun.
+  agents:
+    - id: pemeriksa-tugas
+      name: Pemeriksa tugas
+      description: Mengecek tugas masuk dan yang belum, menilai awal berdasarkan rubrik, membuat draf feedback.
+      instructions: |
+        1. Kumpulkan daftar tugas per kelas dari sumber yang disebut di persona.
+        2. Tandai: sudah masuk, belum, terlambat.
+        3. Bila diminta menilai: pakai rubrik di knowledge, tulis skor awal + alasan singkat. Ini DRAF untuk dosen.
+        4. Simpan hasil di folder `hasil/` dengan nama yang jelas (kelas-tanggal).
+    - id: asisten-nilai
+      name: Asisten nilai
+      description: Menghitung nilai akhir sesuai bobot, menyiapkan tabel, dan menginput ke sistem akademik setelah disetujui.
+      instructions: |
+        1. Ambil komponen nilai dari sumber yang disepakati.
+        2. Hitung nilai akhir sesuai bobot di knowledge. Tunjukkan rumusnya.
+        3. Siapkan tabel (NIM, nama, komponen, akhir, huruf) dan simpan sebagai CSV di `hasil/`.
+        4. Minta approval dengan pratinjau tabel. Input ke sistem hanya setelah disetujui, lalu laporkan baris yang berhasil/gagal.
+  skills:
+    - id: format-rekap-nilai
+      name: Format rekap nilai
+      description: Format baku tabel rekap nilai dan cara menghitung huruf mutu.
+      body: |
+        Kolom: No, NIM, Nama, Tugas, UTS, UAS, Kehadiran, Akhir, Huruf.
+        Bulatkan nilai akhir 2 desimal. Konversi huruf memakai tabel di knowledge; bila tidak ada, tanyakan ke pemilik.
+  jobs:
+    - id: rekap-tugas-mingguan
+      title: Rekap tugas mingguan
+      trigger: schedule
+      schedule: Senin 07:00
+      agent: pemeriksa-tugas
+      prompt: Rekap tugas yang masuk minggu lalu per kelas (masuk, belum, terlambat), lalu kirim ringkasannya ke pemilik.
+      approval: policy
+    - id: input-nilai
+      title: Input nilai
+      trigger: manual
+      agent: asisten-nilai
+      prompt: Siapkan nilai akhir kelas yang diminta dan input ke sistem akademik setelah disetujui.
+      approval: required

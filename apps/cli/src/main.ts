@@ -1,0 +1,473 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import readline from "node:readline/promises";
+import { spawnSync, spawn } from "node:child_process";
+import { Command } from "commander";
+import {
+  initHome, loadConfig, paths, appRoot, runDoctor, summarize, backup, restore, openDb,
+  listPersonaIds, loadPersona, hashPin, updateConfig, secrets, secretKeys, kvSet, PAUSE_KEY, PLUGINS,
+  type Check,
+} from "@claudia/core";
+
+const program = new Command();
+program.name("claudia").description("Claudia — asisten kerja pribadi berbasis Claude Code").version(readVersion());
+
+function readVersion(): string {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(appRoot(), "package.json"), "utf8")).version;
+  } catch {
+    return "0.0.0";
+  }
+}
+
+const c = {
+  ok: (s: string) => `\x1b[32m${s}\x1b[0m`,
+  warn: (s: string) => `\x1b[33m${s}\x1b[0m`,
+  fail: (s: string) => `\x1b[31m${s}\x1b[0m`,
+  dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
+  b: (s: string) => `\x1b[1m${s}\x1b[0m`,
+};
+
+/** Panggil API daemon lokal. */
+async function api<T = unknown>(method: string, p: string, body?: unknown): Promise<T> {
+  const cfg = loadConfig();
+  let res: Response;
+  try {
+    res = await fetch(`http://${cfg.apiHost}:${cfg.apiPort}${p}`, {
+      method,
+      headers: { authorization: `Bearer ${cfg.apiToken}`, "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Daemon Claudia tidak berjalan. Jalankan: claudia service restart");
+  }
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+}
+
+function die(e: unknown): never {
+  console.error(c.fail(`✖ ${(e as Error).message}`));
+  process.exit(1);
+}
+
+const run =
+  <A extends unknown[]>(fn: (...a: A) => unknown) =>
+  async (...a: A): Promise<void> => {
+    try {
+      await fn(...a);
+    } catch (e) {
+      die(e);
+    }
+  };
+
+/* ---------------- init & doctor ---------------- */
+
+program
+  .command("init")
+  .description("Siapkan folder data, konfigurasi, dan database (aman dijalankan ulang)")
+  .action(run(() => {
+    const { created } = initHome();
+    console.log(created ? c.ok(`✔ Claudia disiapkan di ${paths().home}`) : c.ok(`✔ Sudah siap (${paths().home}); tidak ada yang ditimpa.`));
+  }));
+
+function printChecks(checks: Check[]) {
+  for (const ch of checks) {
+    const icon = ch.status === "ok" ? c.ok("✔") : ch.status === "warn" ? c.warn("!") : ch.status === "fail" ? c.fail("✖") : c.dim("–");
+    console.log(`${icon} ${ch.title} ${c.dim(`— ${ch.detail}`)}`);
+    if (ch.status !== "ok" && ch.status !== "skip" && ch.fix) console.log(`    ${c.dim("perbaikan:")} ${ch.fix}`);
+  }
+  const s = summarize(checks);
+  console.log(`\n${c.ok(`${s.ok} baik`)}, ${c.warn(`${s.warn} peringatan`)}, ${c.fail(`${s.fail} gagal`)}`);
+}
+
+program
+  .command("doctor")
+  .description("Periksa semua komponen Claudia")
+  .option("--fix", "jalankan perbaikan otomatis yang aman")
+  .option("--json", "keluaran JSON")
+  .option("--quick", "lewati pemeriksaan lambat")
+  .action(run((opts: { fix?: boolean; json?: boolean; quick?: boolean }) => {
+    const checks = runDoctor({ quick: opts.quick });
+    if (opts.fix) {
+      for (const ch of checks) {
+        if (ch.autofix) {
+          try {
+            console.log(c.ok(`↻ ${ch.title}: ${ch.autofix()}`));
+          } catch (e) {
+            console.log(c.fail(`✖ ${ch.title}: ${(e as Error).message}`));
+          }
+        }
+      }
+    }
+    if (opts.json) {
+      console.log(JSON.stringify(checks.map(({ autofix, ...x }) => x), null, 2));
+    } else printChecks(checks);
+    if (summarize(checks).fail > 0) process.exitCode = 2;
+  }));
+
+/* ---------------- status, persona, job ---------------- */
+
+program
+  .command("status")
+  .description("Ringkasan kondisi Claudia")
+  .action(run(async () => {
+    const o = await api<{
+      paused: string | null; counts: Record<string, number>; pendingApprovals: { id: number; action: string }[];
+      upcoming: { personaId: string; jobId: string; at: string }[]; personas: { id: string; name: string }[]; channels: string[];
+    }>("GET", "/api/overview");
+    console.log(o.paused ? c.warn(`! Otomasi dijeda: ${o.paused}`) : c.ok("✔ Otomasi berjalan"));
+    console.log(`Persona: ${o.personas.map((p) => p.name).join(", ") || "(belum ada)"}`);
+    console.log(`Kanal chat: ${o.channels.join(", ") || "(belum ada)"}`);
+    console.log(`Run: ${Object.entries(o.counts).map(([k, v]) => `${k} ${v}`).join(", ") || "-"}`);
+    console.log(`Approval menunggu: ${o.pendingApprovals.map((a) => `#${a.id} ${a.action}`).join("; ") || "-"}`);
+    console.log("Jadwal berikutnya:");
+    for (const u of o.upcoming) console.log(`  ${new Date(u.at).toLocaleString("id-ID")}  ${u.personaId}/${u.jobId}`);
+  }));
+
+const persona = program.command("persona").description("Kelola persona");
+persona.command("list").action(run(() => {
+  for (const id of listPersonaIds()) {
+    try {
+      const p = loadPersona(id);
+      console.log(`${c.b(p.id)}  ${p.name}  ${c.dim(`${p.jobs.length} job, ${p.agents.length} agent`)}`);
+    } catch (e) {
+      console.log(`${c.fail(id)}  ${(e as Error).message.split("\n")[0]}`);
+    }
+  }
+}));
+persona
+  .command("export <id>")
+  .description("Ekspor persona ke .tar.gz (tanpa riwayat git)")
+  .action(run((id: string) => {
+    loadPersona(id);
+    const out = path.resolve(`persona-${id}.tar.gz`);
+    const r = spawnSync("tar", ["-czf", out, "--exclude", ".git", "-C", paths().personas, id], { stdio: "inherit" });
+    if (r.status !== 0) throw new Error("Ekspor gagal.");
+    console.log(c.ok(`✔ ${out}`));
+  }));
+persona
+  .command("import <file>")
+  .description("Impor persona dari .tar.gz")
+  .action(run(async (file: string) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "claudia-import-"));
+    if (spawnSync("tar", ["-xzf", file, "-C", tmp]).status !== 0) throw new Error("Arsip tidak bisa dibuka.");
+    const [id] = fs.readdirSync(tmp);
+    if (!id || !fs.existsSync(path.join(tmp, id, "persona.yaml"))) throw new Error("Arsip tidak berisi persona.");
+    if (listPersonaIds().includes(id)) throw new Error(`Persona "${id}" sudah ada.`);
+    fs.renameSync(path.join(tmp, id), path.join(paths().personas, id));
+    await api("POST", `/api/personas/${id}/regenerate`).catch(() => undefined);
+    console.log(c.ok(`✔ Persona ${id} diimpor.`));
+  }));
+
+program
+  .command("run <persona> <job>")
+  .description("Jalankan job sekarang")
+  .option("--dry-run", "uji kering tanpa aksi keluar")
+  .action(run(async (p: string, j: string, o: { dryRun?: boolean }) => {
+    const r = await api<{ runId: number }>("POST", `/api/jobs/${p}/${j}/run`, { dry: !!o.dryRun });
+    console.log(c.ok(`✔ Diantre sebagai run #${r.runId}. Pantau: claudia logs --run ${r.runId}`));
+  }));
+
+for (const [name, decision] of [["approve", "approved"], ["reject", "rejected"]] as const) {
+  program
+    .command(`${name} <id> [catatan...]`)
+    .description(decision === "approved" ? "Setujui approval" : "Tolak approval")
+    .action(run(async (id: string, note: string[]) => {
+      const r = await api<{ resumeRunId?: number }>("POST", `/api/approvals/${id}/decide`, {
+        decision,
+        note: note?.join(" ") || undefined,
+        by: "cli",
+      });
+      console.log(c.ok(`✔ Approval #${id} ${decision === "approved" ? "disetujui" : "ditolak"}${r.resumeRunId ? `; dikerjakan di run #${r.resumeRunId}` : ""}.`));
+    }));
+}
+
+program
+  .command("approvals")
+  .description("Daftar approval yang menunggu")
+  .action(run(async () => {
+    const rows = await api<{ id: number; persona_id: string; action: string; summary: string; expires_at: string }[]>("GET", "/api/approvals?status=pending");
+    if (!rows.length) return console.log("Tidak ada approval yang menunggu.");
+    for (const a of rows) console.log(`${c.b(`#${a.id}`)} [${a.persona_id}] ${a.action}\n   ${a.summary.split("\n")[0]}\n   ${c.dim(`berlaku sampai ${a.expires_at}`)}`);
+  }));
+
+program
+  .command("logs")
+  .description("Lihat log daemon atau satu run")
+  .option("--run <id>", "tampilkan langkah satu run")
+  .option("-f, --follow", "ikuti log daemon")
+  .action(run(async (o: { run?: string; follow?: boolean }) => {
+    if (o.run) {
+      const r = await api<{ run: { status_label: string; error: string | null; result_text: string | null }; steps: { kind: string; text: string }[] }>("GET", `/api/runs/${o.run}`);
+      for (const s of r.steps) console.log(`${c.dim(`[${s.kind}]`)} ${s.text}`);
+      console.log(`\nStatus: ${c.b(r.run.status_label)}${r.run.error ? ` — ${r.run.error}` : ""}`);
+      return;
+    }
+    const day = new Date().toISOString().slice(0, 10);
+    const file = path.join(paths().logs, `claudia-${day}.log`);
+    if (!fs.existsSync(file)) return console.log("Belum ada log hari ini.");
+    spawn("tail", o.follow ? ["-n", "100", "-f", file] : ["-n", "100", file], { stdio: "inherit" });
+  }));
+
+program.command("pause [alasan...]").description("Jeda semua otomasi").action(run(async (r: string[]) => {
+  await api("POST", "/api/worker/pause", { reason: r?.join(" ") || "Dijeda dari CLI." });
+  console.log(c.ok("✔ Otomasi dijeda."));
+}));
+program.command("resume").description("Lanjutkan otomasi yang dijeda").action(run(async () => {
+  try {
+    await api("POST", "/api/worker/resume");
+  } catch {
+    const db = openDb();
+    kvSet(db, PAUSE_KEY, "");
+  }
+  console.log(c.ok("✔ Otomasi dilanjutkan."));
+}));
+
+/* ---------------- login browser ---------------- */
+
+program
+  .command("login <profil>")
+  .description("Buka Chrome dengan profil tertentu untuk login manual")
+  .action(run(async (id: string) => {
+    const r = await api<{ message: string }>("POST", `/api/profiles/${id}/login`);
+    console.log(r.message);
+  }));
+
+/* ---------------- interview di terminal ---------------- */
+
+program
+  .command("interview")
+  .description("Interview di terminal (alternatif web UI)")
+  .requiredOption("--persona <id>", "id persona baru, mis. dosen")
+  .option("--name <nama>", "nama persona", "")
+  .option("--pack <rolepack>", "role pack (dosen, bisnis, developer, umum)", "umum")
+  .action(run(async (o: { persona: string; name: string; pack: string }) => {
+    const iv = await api<{ id: string }>("POST", "/api/interviews", { personaId: o.persona, personaName: o.name || o.persona, rolePack: o.pack });
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    console.log(c.dim("Ketik jawabanmu. Ketik /selesai untuk membuat persona, /keluar untuk menjeda.\n"));
+    let r = await api<{ reply: string; finished: boolean }>("POST", `/api/interviews/${iv.id}/message`, { text: "Halo, mari mulai." });
+    for (;;) {
+      console.log(`\n${c.b("Claudia:")} ${r.reply}\n`);
+      if (r.finished) console.log(c.ok("Wawancara selesai. Ketik /selesai untuk membuat persona."));
+      const a = (await rl.question("> ")).trim();
+      if (a === "/keluar") {
+        console.log(`Dijeda. Lanjutkan dari web UI (interview ${iv.id}).`);
+        break;
+      }
+      if (a === "/selesai") {
+        console.log(c.dim("Membuat persona… (bisa beberapa menit)"));
+        const g = await api<{ personaId: string; jobs: { id: string; title: string; schedule: string | null }[] }>("POST", `/api/interviews/${iv.id}/generate`, {});
+        console.log(c.ok(`✔ Persona ${g.personaId} dibuat. Job:`));
+        for (const j of g.jobs) console.log(`  - ${j.id}: ${j.title} ${c.dim(j.schedule ?? "manual")}`);
+        break;
+      }
+      r = await api("POST", `/api/interviews/${iv.id}/message`, { text: a });
+    }
+    rl.close();
+  }));
+
+/* ---------------- pengaturan ---------------- */
+
+program
+  .command("set-pin <pin>")
+  .description("Setel PIN web UI (4–12 digit)")
+  .action(run((pin: string) => {
+    const h = hashPin(pin);
+    updateConfig((cfg) => {
+      cfg.web.pinHash = h;
+    });
+    console.log(c.ok("✔ PIN disimpan."));
+  }));
+
+const channel = program.command("channel").description("Kanal chat");
+channel
+  .command("telegram <token>")
+  .description("Simpan token bot Telegram (dari @BotFather) dan aktifkan kanal")
+  .option("--allow <chatIds...>", "chat id yang diizinkan")
+  .action(run((token: string, o: { allow?: string[] }) => {
+    if (!/^\d+:[A-Za-z0-9_-]{30,}$/.test(token)) throw new Error("Format token bot tidak valid.");
+    secrets().set(secretKeys.telegramBotToken, token);
+    updateConfig((cfg) => {
+      cfg.channels.telegram.enabled = true;
+      if (o.allow) cfg.channels.telegram.allowlist = o.allow;
+    });
+    console.log(c.ok("✔ Telegram aktif. Kirim /start ke bot untuk melihat chat id kamu bila belum diizinkan."));
+  }));
+channel
+  .command("whatsapp-install")
+  .description("Pasang paket WhatsApp (Baileys) — opsional")
+  .action(run(() => {
+    const r = spawnSync("pnpm", ["--filter", "@claudia/daemon", "add", "@whiskeysockets/baileys@^6.7.18"], { cwd: appRoot(), stdio: "inherit" });
+    if (r.status !== 0) throw new Error("Pemasangan gagal.");
+    console.log(c.ok("✔ Terpasang. Aktifkan WhatsApp di web UI → Pengaturan, lalu scan QR."));
+  }));
+
+/* ---------------- layanan launchd ---------------- */
+
+const LABELS = ["dev.claudia.daemon", "dev.claudia.web"] as const;
+const agentsDir = () => path.join(os.homedir(), "Library", "LaunchAgents");
+const uid = () => process.getuid?.() ?? 501;
+
+function plist(label: string): string {
+  const root = appRoot();
+  const node = process.execPath;
+  const home = paths().home;
+  const logs = paths().logs;
+  const envPath = [path.dirname(node), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin", path.join(os.homedir(), ".local", "bin")].join(":");
+  const args =
+    label === "dev.claudia.daemon"
+      ? [node, path.join(root, "apps", "daemon", "dist", "main.js")]
+      : [node, path.join(root, "apps", "web", "node_modules", "next", "dist", "bin", "next"), "start", "-p", "3737", "-H", "127.0.0.1"];
+  const cwd = label === "dev.claudia.daemon" ? root : path.join(root, "apps", "web");
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>${label}</string>
+  <key>ProgramArguments</key>
+  <array>${args.map((a) => `<string>${esc(a)}</string>`).join("")}</array>
+  <key>WorkingDirectory</key><string>${esc(cwd)}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>CLAUDIA_HOME</key><string>${esc(home)}</string>
+    <key>CLAUDIA_APP_ROOT</key><string>${esc(root)}</string>
+    <key>PATH</key><string>${esc(envPath)}</string>
+    <key>NODE_ENV</key><string>production</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key>
+  <dict><key>SuccessfulExit</key><false/></dict>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>${esc(path.join(logs, `${label}.out.log`))}</string>
+  <key>StandardErrorPath</key><string>${esc(path.join(logs, `${label}.err.log`))}</string>
+</dict>
+</plist>
+`;
+}
+
+const service = program.command("service").description("Layanan latar belakang (launchd)");
+service.command("install").description("Pasang dan jalankan layanan").action(run(() => {
+  if (process.platform !== "darwin") throw new Error("Layanan launchd hanya di macOS. Di sistem lain jalankan: node apps/daemon/dist/main.js");
+  fs.mkdirSync(agentsDir(), { recursive: true });
+  for (const l of LABELS) {
+    const file = path.join(agentsDir(), `${l}.plist`);
+    spawnSync("launchctl", ["bootout", `gui/${uid()}/${l}`], { stdio: "ignore" });
+    fs.writeFileSync(file, plist(l));
+    const r = spawnSync("launchctl", ["bootstrap", `gui/${uid()}`, file], { encoding: "utf8" });
+    if (r.status !== 0) throw new Error(`Gagal memasang ${l}: ${r.stderr}`);
+    console.log(c.ok(`✔ ${l}`));
+  }
+}));
+service.command("restart").description("Mulai ulang layanan").action(run(() => {
+  for (const l of LABELS) spawnSync("launchctl", ["kickstart", "-k", `gui/${uid()}/${l}`], { stdio: "inherit" });
+  console.log(c.ok("✔ Dimulai ulang."));
+}));
+service.command("uninstall").description("Hapus layanan (data tetap)").action(run(() => {
+  for (const l of LABELS) {
+    spawnSync("launchctl", ["bootout", `gui/${uid()}/${l}`], { stdio: "ignore" });
+    fs.rmSync(path.join(agentsDir(), `${l}.plist`), { force: true });
+  }
+  console.log(c.ok("✔ Layanan dihapus. Data di ~/claudia tidak disentuh."));
+}));
+
+/* ---------------- backup, update, rollback ---------------- */
+
+program
+  .command("backup")
+  .option("--with-logins", "ikut sertakan profil browser (cookie login)")
+  .action(run((o: { withLogins?: boolean }) => {
+    const db = openDb();
+    console.log(c.ok(`✔ ${backup(db, { includeBrowserProfiles: !!o.withLogins })}`));
+    db.close();
+  }));
+
+program
+  .command("restore <arsip>")
+  .description("Pulihkan dari arsip backup (layanan dihentikan dulu)")
+  .action(run(async (file: string) => {
+    if (process.platform === "darwin") for (const l of LABELS) spawnSync("launchctl", ["bootout", `gui/${uid()}/${l}`], { stdio: "ignore" });
+    restore(path.resolve(file));
+    console.log(c.ok("✔ Dipulihkan. Jalankan: claudia service install"));
+  }));
+
+function sh(cmd: string, args: string[], cwd = appRoot()): boolean {
+  return spawnSync(cmd, args, { cwd, stdio: "inherit" }).status === 0;
+}
+function gitHead(): string {
+  return spawnSync("git", ["-C", appRoot(), "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
+}
+
+program
+  .command("update")
+  .description("Perbarui Claudia dengan uji asap dan rollback otomatis")
+  .action(run(() => {
+    const prev = gitHead();
+    if (!prev) throw new Error("Folder aplikasi bukan repo git; jalankan ulang install.sh.");
+    const db = openDb();
+    console.log(c.dim(`Cadangan: ${backup(db)}`));
+    db.close();
+    fs.writeFileSync(path.join(paths().home, ".previous-version"), prev);
+    const okSteps = sh("git", ["pull", "--ff-only"]) && sh("pnpm", ["install", "--frozen-lockfile"]) && sh("pnpm", ["build"]);
+    const smoke = okSteps && summarize(runDoctor({ quick: true })).fail === 0;
+    if (!smoke) {
+      console.log(c.warn("! Pembaruan gagal uji asap. Kembali ke versi sebelumnya…"));
+      sh("git", ["reset", "--hard", prev]);
+      sh("pnpm", ["install", "--frozen-lockfile"]);
+      sh("pnpm", ["build"]);
+      throw new Error("Pembaruan dibatalkan; versi lama tetap dipakai.");
+    }
+    if (process.platform === "darwin") for (const l of LABELS) spawnSync("launchctl", ["kickstart", "-k", `gui/${uid()}/${l}`]);
+    console.log(c.ok(`✔ Diperbarui ke ${gitHead().slice(0, 8)}.`));
+  }));
+
+program
+  .command("rollback")
+  .description("Kembali ke versi sebelum update terakhir")
+  .action(run(() => {
+    const f = path.join(paths().home, ".previous-version");
+    if (!fs.existsSync(f)) throw new Error("Tidak ada versi sebelumnya yang tercatat.");
+    const prev = fs.readFileSync(f, "utf8").trim();
+    if (!(sh("git", ["reset", "--hard", prev]) && sh("pnpm", ["install", "--frozen-lockfile"]) && sh("pnpm", ["build"]))) {
+      throw new Error("Rollback gagal.");
+    }
+    if (process.platform === "darwin") for (const l of LABELS) spawnSync("launchctl", ["kickstart", "-k", `gui/${uid()}/${l}`]);
+    console.log(c.ok(`✔ Kembali ke ${prev.slice(0, 8)}. Database cadangan ada di ${paths().backups}.`));
+  }));
+
+program
+  .command("plugins")
+  .description("Pasang/perbarui plugin Claude Code yang dipakai Claudia")
+  .action(run(() => {
+    const cfg = loadConfig();
+    for (const p of PLUGINS) {
+      if (p.marketplace) sh(cfg.claudeBin, ["plugin", "marketplace", "add", p.marketplace], os.homedir());
+      const ok = sh(cfg.claudeBin, ["plugin", "install", p.installId], os.homedir());
+      console.log(ok ? c.ok(`✔ ${p.key}`) : c.warn(`! ${p.key} gagal dipasang — coba manual: claude plugin install ${p.installId}`));
+    }
+  }));
+
+program
+  .command("uninstall")
+  .option("--purge", "hapus juga semua data di ~/claudia")
+  .action(run(async (o: { purge?: boolean }) => {
+    if (process.platform === "darwin") {
+      for (const l of LABELS) {
+        spawnSync("launchctl", ["bootout", `gui/${uid()}/${l}`], { stdio: "ignore" });
+        fs.rmSync(path.join(agentsDir(), `${l}.plist`), { force: true });
+      }
+    }
+    if (o.purge) {
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const a = await rl.question(`Ketik HAPUS untuk menghapus ${paths().home} beserta semua persona: `);
+      rl.close();
+      if (a.trim() !== "HAPUS") return console.log("Dibatalkan.");
+      fs.rmSync(paths().home, { recursive: true, force: true });
+    }
+    console.log(c.ok(`✔ Claudia dicopot${o.purge ? " beserta datanya" : "; data tetap di " + paths().home}.`));
+  }));
+
+program.parseAsync().catch(die);

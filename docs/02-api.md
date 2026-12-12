@@ -1,0 +1,139 @@
+# 02 — Kontrak API daemon
+
+Basis: `http://127.0.0.1:3738`. Semua rute kecuali `/api/health` wajib `Authorization: Bearer <apiToken>` (dari `config.json`).
+Browser memanggil lewat proxy web `/api/d/<path>` (tanpa awalan `/api`), yang menambahkan token. Error: `{ "error": "pesan" }`
+dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilkan apa adanya.
+
+## Endpoint yang sudah ada
+
+### Kesehatan & ringkasan
+| Metode | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/api/health` | `{ok, version, uptimeSec, db, paused, channels[]}` — tanpa token |
+| GET | `/api/overview` | `owner, paused, quotaLimitedAt, counts{status:n}, usage24h{runs,tokensIn,tokensOut}, pendingApprovals[], recentRuns[], upcoming[{personaId,jobId,at}], personas[{id,name,rolePack,jobs,ok,error?}], channels[], active` |
+
+### Persona
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/personas` | `[{id,name,rolePack,summary,jobs,agents,ok,error?}]` |
+| GET | `/api/personas/:id` | `{id, spec, error, files{"persona.yaml","CLAUDE.md","rules/aturan.md"}, history[{hash,date,message}], knowledge[]}` |
+| PUT | `/api/personas/:id/yaml` | `{yaml}` → validasi penuh lalu tulis ulang semua file |
+| POST | `/api/personas/:id/regenerate` | tulis ulang file turunan dari persona.yaml |
+| POST | `/api/personas/:id/restore` | `{hash}` → kembali ke commit (commit baru) |
+| POST | `/api/personas/:id/dry-run` | `{runIds[]}` |
+| GET | `/api/personas/:id/export` | `application/gzip` |
+
+### Job & run
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/jobs` | baris tabel `jobs` + `schedule_label` |
+| POST | `/api/jobs/:persona/:job/run` | `{dry?: boolean}` → `{runId}` |
+| POST | `/api/jobs/:persona/:job/toggle` | `{enabled}` (menulis persona.yaml) |
+| GET | `/api/runs?persona&status&limit&offset` | baris `runs` + `status_label` |
+| GET | `/api/runs/:id` | `{run, steps[{kind: teks|tool|hasil|error|sistem, text}], approvals[]}` |
+| POST | `/api/runs` | `{persona, prompt}` → `{runId}` |
+| POST | `/api/runs/:id/cancel` | batalkan queued/running/deferred/blocked |
+
+### Approval
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/approvals?status=pending` | baris `approvals` |
+| POST | `/api/approvals/:id/decide` | `{decision: approved|rejected, note?, by?}` → `{approval, resumeRunId?}` |
+
+### Interview
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/rolepacks` | `[{id,name,description,stages[]}]` |
+| GET | `/api/interviews` | daftar |
+| POST | `/api/interviews` | `{personaId, personaName, rolePack}` |
+| GET | `/api/interviews/:id` | `{interview, summaries{n:text}, messages[], stages[]}` |
+| POST | `/api/interviews/:id/message` | `{text}` → `{reply, stage, finished}` (sinkron, bisa 10–60 detik) |
+| PUT | `/api/interviews/:id/summary` | `{stage, text}` |
+| POST | `/api/interviews/:id/generate` | `{enableJobs?[], dryRun?}` → `{personaId, jobs[], dryRunIds[]}` |
+
+### Knowledge, login, add-on
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/knowledge/:persona` | `persona` boleh `shared` |
+| POST | `/api/knowledge/:persona` | `{name, base64, note?}` → `{path, indexed}` (maks 50 MB) |
+| DELETE | `/api/knowledge/:persona/:name` | |
+| GET | `/api/profiles` | baris `browser_profiles` |
+| POST | `/api/profiles/:id/login` | buka Chrome terlihat → `{pid, message}` |
+| POST | `/api/profiles/:id/check` | `{status: active|expired|error|unknown}` |
+| GET | `/api/addons` | manifest + `enabled, personaIds, settings, lastTestOk, fields[]` |
+| POST | `/api/addons/:id/configure` | `{values{}, personaIds[]}` → `{ok, test{ok,output}}` |
+| POST | `/api/addons/:id/test` | `{ok, output}` |
+| POST | `/api/addons/:id/disable` | `{purge?}` |
+| POST | `/api/addons/:id/login-command` | `{values}` → `{command}` |
+
+### Pengaturan & pemeliharaan
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET/PUT | `/api/settings` | lihat `server.ts`; PUT menerima ownerName, defaultPersona, timezone, concurrency, defaultTimeoutSec, approvalTtlHours, telegram/whatsapp enabled + allowlist |
+| POST | `/api/settings/telegram-token` | `{token}` → Keychain |
+| POST | `/api/auth/set-pin` | `{pin, oldPin?}` (hanya dari server web, bukan proxy) |
+| POST | `/api/auth/verify-pin` | `{pin}` → `{ok, sessionSecret?}` |
+| GET | `/api/doctor` | `{checks[{id,title,status,detail,fix,canFix}], summary}` |
+| POST | `/api/doctor/fix` | `{results[]}` |
+| POST | `/api/worker/pause` · `/api/worker/resume` | `{reason?}` |
+| POST | `/api/backup` | `{includeBrowserProfiles?}` → `{file}` |
+| POST | `/api/resync` | muat ulang persona dari disk |
+
+### Internal (hanya untuk server MCP selama run)
+`POST /internal/approvals`, `GET /internal/approvals/:id`, `POST /internal/approvals/:id/executing|executed`,
+`POST /internal/notify`, `POST /internal/knowledge/search`. Ditolak 409 bila run tidak `running`.
+
+---
+
+## Endpoint BARU untuk Rasi (Fase B)
+
+### `GET /api/galaxy`
+Satu panggilan berisi semua yang dibutuhkan untuk menggambar peta. Ringan (< 20 KB untuk 10 persona).
+
+```jsonc
+{
+  "now": "2026-12-11T06:00:00.000Z",
+  "owner": { "name": "Aditya" },
+  "energy": { "runs24h": 18, "tokens24h": 412000, "limitedAt": null, "level": 0.72 },  // level 0..1, lihat 05-galaksi-teknis
+  "paused": null,
+  "personas": [
+    {
+      "id": "dosen", "name": "Dosen", "rolePack": "dosen", "ok": true,
+      "agents": [{ "id": "asisten-nilai", "name": "Asisten nilai" }],
+      "jobs": [
+        { "id": "rekap-tugas-mingguan", "title": "Rekap tugas mingguan", "enabled": true,
+          "cron": "0 7 * * 1", "label": "Senin pukul 07:00",
+          "nextAt": "2026-12-14T00:00:00.000Z", "prevAt": "2026-12-07T00:00:00.000Z",
+          "lastStatus": "succeeded" }
+      ],
+      "stations": [{ "id": "siakad", "label": "SIAKAD", "session": "active" }],
+      "knowledgeCount": 12
+    }
+  ],
+  "activeRuns": [{ "id": 41, "personaId": "dosen", "jobId": "input-nilai", "agent": "asisten-nilai",
+                   "stationIds": ["siakad"], "startedAt": "…", "phase": "normal" }],
+  "pendingApprovals": [{ "id": 7, "personaId": "dosen", "action": "Input nilai kelas A", "expiresAt": "…" }]
+}
+```
+
+`prevAt` dihitung dari jadwal (bukan riwayat) agar orbit bisa digambar: posisi = `(now - prevAt) / (nextAt - prevAt)`.
+
+### `GET /api/events` (Server-Sent Events)
+Mengganti polling. Proxy web harus meneruskan stream tanpa buffering.
+
+| event | data | Dipakai untuk |
+| --- | --- | --- |
+| `run.started` | `{id, personaId, jobId, stationIds[]}` | Komet berangkat |
+| `run.step` | `{id, kind, text}` (dibatasi 1/detik/run) | Jejak komet, log misi langsung |
+| `run.finished` | `{id, status, personaId}` | Kilatan / debu merah |
+| `approval.created` | `{id, personaId, action, expiresAt}` | Cahaya emas, transmisi |
+| `approval.decided` | `{id, status}` | Kartu hilang |
+| `profile.session` | `{id, status}` | Stasiun menyala/redup |
+| `worker.paused` / `worker.resumed` | `{reason?}` | Banner HUD |
+| `heartbeat` | `{now}` setiap 15 detik | Deteksi putus |
+
+Implementasi: `EventEmitter` di core (`events.ts`), dipancarkan dari `transition()`, `requestApproval()`, `decideApproval()`,
+`checkSession()`, `Worker.pause/resume`; rute Fastify menulis `text/event-stream`.
+
+### `GET /api/runs/:id/stream`
+SSE khusus satu run (langkah-langkah agent) untuk layar "Misi aktif".

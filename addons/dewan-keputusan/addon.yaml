@@ -1,0 +1,11 @@
+id: dewan-keputusan
+name: Dewan keputusan
+version: 0.1.0
+category: keputusan
+description: >
+  Beberapa sudut pandang (keuangan, risiko, pelanggan/mahasiswa, operasional) menilai satu keputusan
+  sebelum diajukan ke pemilik. Tidak butuh akun tambahan; memakai Claude yang sama.
+cost_note: Tanpa biaya tambahan; memakai kuota langganan Claude.
+requires: []
+installs:
+  skills: ["./skills/dewan-keputusan"]

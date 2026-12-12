@@ -1,0 +1,22 @@
+{
+  "name": "claudia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claudia \u2014 framework otomasi kerja pribadi berbasis Claude Code untuk Mac mini",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "pnpm run build:core && pnpm --filter @claudia/web run build",
+    "build:core": "pnpm -r --filter \"./packages/**\" --filter \"./apps/daemon\" --filter \"./apps/cli\" run build",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm --filter @claudia/core --filter @claudia/daemon run test",
+    "dev:daemon": "pnpm --filter @claudia/daemon run dev",
+    "dev:web": "pnpm --filter @claudia/web run dev"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": []
+  }
+}

@@ -1,0 +1,55 @@
+id: second-opinion
+name: Pendapat kedua (model AI lain)
+version: 0.1.0
+category: keputusan
+description: >
+  Keputusan penting dinilai juga oleh model AI lain secara independen. Hasilnya (setuju/ragu/tidak setuju + alasan)
+  ikut tampil saat agent meminta approval, sehingga kamu memutuskan dengan dua sudut pandang.
+cost_note: Memakai akun langganan Pro provider (default) atau API key; biaya mengikuti akun/provider tersebut.
+permissions: [network:api, cli:codex, cli:gemini]
+requires:
+  - key: provider
+    label: Provider model kedua
+    type: select
+    options: [openai, gemini]
+    default: openai
+    help: "openai = ChatGPT/Codex, gemini = Google Gemini"
+  - key: auth
+    label: Cara koneksi
+    type: select
+    options: [subscription, api_key]
+    default: subscription
+    help: "subscription = login dengan akun Pro (disarankan); api_key = kunci API berbayar per pemakaian"
+  - key: login_openai
+    label: Login akun ChatGPT
+    type: cli-login
+    when: provider == openai
+    command: ["npx", "-y", "@openai/codex", "login"]
+    required: false
+  - key: login_gemini
+    label: Login akun Google
+    type: cli-login
+    when: provider == gemini
+    command: ["npx", "-y", "@google/gemini-cli"]
+    required: false
+  - key: api_key
+    label: API key
+    type: secret
+    when: auth == api_key
+  - key: model
+    label: Model
+    type: text
+    default: auto
+    required: false
+    help: "Kosongkan atau 'auto' untuk model bawaan provider."
+installs:
+  mcp:
+    command: "{{node}}"
+    args: ["{{app_root}}/packages/mcp/dist/addons/second-opinion.js"]
+    env:
+      SO_PROVIDER: "{{provider}}"
+      SO_AUTH: "{{auth}}"
+      SO_MODEL: "{{model}}"
+      SO_API_KEY: "{{api_key}}"
+  skills: ["./skills/pakai-pendapat-kedua"]
+test: ["./test.sh"]

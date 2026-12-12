@@ -1,0 +1,194 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { paths, appRoot } from "./paths.js";
+import { loadConfig, type Config } from "./config.js";
+import { openDb, integrityOk, kvGet, type DB } from "./db.js";
+import { listPersonaIds, loadPersona } from "./persona/store.js";
+import { listAddonManifests } from "./addons.js";
+import { listProfiles } from "./browser.js";
+import { PLUGINS } from "./plugins.js";
+import { secrets, secretKeys } from "./secrets.js";
+import { PAUSE_KEY } from "./runner/execute.js";
+import { reindexAll } from "./knowledge.js";
+
+export type CheckStatus = "ok" | "warn" | "fail" | "skip";
+
+export interface Check {
+  id: string;
+  title: string;
+  status: CheckStatus;
+  detail: string;
+  fix?: string;
+  /** perbaikan otomatis yang aman (dijalankan oleh doctor --fix) */
+  autofix?: () => string;
+}
+
+const MIN_CLAUDE = [2, 1, 85] as const;
+const isMac = process.platform === "darwin";
+
+function sh(cmd: string, args: string[], timeout = 15_000) {
+  const r = spawnSync(cmd, args, { encoding: "utf8", timeout });
+  return { ok: r.status === 0, out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim(), missing: (r.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT" };
+}
+
+function versionGte(v: string, min: readonly number[]): boolean {
+  const m = v.match(/(\d+)\.(\d+)\.(\d+)/);
+  if (!m) return false;
+  const parts = [Number(m[1]), Number(m[2]), Number(m[3])];
+  for (let i = 0; i < 3; i++) {
+    if (parts[i]! > min[i]!) return true;
+    if (parts[i]! < min[i]!) return false;
+  }
+  return true;
+}
+
+export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = {}): Check[] {
+  const checks: Check[] = [];
+  const add = (c: Check) => checks.push(c);
+  const p = paths();
+
+  // 1. Sistem
+  add({
+    id: "platform",
+    title: "macOS Apple Silicon",
+    status: isMac && os.arch() === "arm64" ? "ok" : "warn",
+    detail: `${process.platform}/${os.arch()}`,
+    fix: isMac ? undefined : "Claudia ditujukan untuk Mac mini Apple Silicon. Di sistem lain hanya untuk pengembangan.",
+  });
+  const nodeOk = versionGte(process.versions.node, [22, 13, 0]);
+  add({ id: "node", title: "Node.js ≥ 22.13", status: nodeOk ? "ok" : "fail", detail: process.versions.node, fix: "Jalankan ulang install.sh (memasang Node LTS lewat fnm)." });
+  const freeGb = diskFreeGb(p.home);
+  add({
+    id: "disk",
+    title: "Ruang disk ≥ 20 GB",
+    status: freeGb === null ? "skip" : freeGb >= 20 ? "ok" : freeGb >= 5 ? "warn" : "fail",
+    detail: freeGb === null ? "tidak terbaca" : `${freeGb.toFixed(0)} GB kosong`,
+    fix: "Kosongkan ruang disk; log lama bisa dihapus lewat Pengaturan.",
+  });
+
+  // 2. Konfigurasi & database
+  let cfg = opts.config;
+  try {
+    cfg ??= loadConfig();
+    add({ id: "config", title: "Konfigurasi", status: "ok", detail: p.config });
+  } catch (e) {
+    add({ id: "config", title: "Konfigurasi", status: "fail", detail: (e as Error).message, fix: "claudia init" });
+  }
+  let db = opts.db;
+  try {
+    db ??= openDb();
+    const ok = integrityOk(db);
+    add({ id: "db", title: "Database", status: ok ? "ok" : "fail", detail: ok ? p.db : "pemeriksaan integritas gagal", fix: ok ? undefined : "claudia restore <arsip> (backup harian ada di ~/claudia/backups)" });
+  } catch (e) {
+    add({ id: "db", title: "Database", status: "fail", detail: (e as Error).message, fix: "claudia restore <arsip>" });
+  }
+  if (db) {
+    const paused = kvGet(db, PAUSE_KEY);
+    add({ id: "worker", title: "Otomasi berjalan", status: paused ? "warn" : "ok", detail: paused || "tidak dijeda", fix: paused ? "Perbaiki penyebabnya lalu jalankan: claudia resume" : undefined });
+  }
+
+  // 3. Claude Code
+  const bin = cfg?.claudeBin ?? "claude";
+  const cv = sh(bin, ["--version"]);
+  if (cv.missing || !cv.ok) {
+    add({ id: "claude", title: "Claude Code terpasang", status: "fail", detail: cv.out || "tidak ditemukan", fix: "curl -fsSL https://claude.ai/install.sh | bash" });
+  } else {
+    const ok = versionGte(cv.out, MIN_CLAUDE);
+    add({ id: "claude", title: `Claude Code ≥ ${MIN_CLAUDE.join(".")}`, status: ok ? "ok" : "warn", detail: cv.out.split("\n")[0]!, fix: ok ? undefined : "claude update" });
+    const credFile = path.join(os.homedir(), ".claude", ".credentials.json");
+    const loggedIn = fs.existsSync(credFile) || (isMac && sh("security", ["find-generic-password", "-s", "Claude Code-credentials"]).ok);
+    add({ id: "claude-login", title: "Login akun Claude", status: loggedIn ? "ok" : "warn", detail: loggedIn ? "kredensial ditemukan" : "kredensial tidak terdeteksi", fix: "Jalankan `claude` di Terminal Mac mini lalu ikuti login." });
+    if (!opts.quick) {
+      const list = sh(bin, ["plugin", "list"], 30_000);
+      for (const pl of PLUGINS) {
+        const name = pl.installId.split("@")[0]!;
+        const has = list.ok && list.out.includes(name);
+        add({
+          id: `plugin-${pl.key}`,
+          title: `Plugin ${pl.key}`,
+          status: has ? "ok" : "warn",
+          detail: has ? "terpasang" : list.ok ? "belum terpasang" : "daftar plugin tidak terbaca",
+          fix: `${pl.marketplace ? `claude plugin marketplace add ${pl.marketplace} && ` : ""}claude plugin install ${pl.installId}`,
+        });
+      }
+    }
+  }
+
+  // 4. Browser & remote
+  const chrome = fs.existsSync("/Applications/Google Chrome.app") || !!process.env.CLAUDIA_CHROME;
+  add({ id: "chrome", title: "Google Chrome", status: chrome ? "ok" : isMac ? "fail" : "skip", detail: chrome ? "terpasang" : "tidak ditemukan", fix: "brew install --cask google-chrome" });
+  const npx = sh("npx", ["--version"]);
+  add({ id: "npx", title: "npx (untuk Playwright MCP)", status: npx.ok ? "ok" : "fail", detail: npx.out || "tidak ditemukan", fix: "Pasang ulang Node lewat install.sh" });
+  if (isMac) {
+    const ts = sh("tailscale", ["status", "--json"]);
+    add({ id: "tailscale", title: "Tailscale (remote)", status: ts.ok ? "ok" : "warn", detail: ts.ok ? "tersambung" : "belum tersambung", fix: "Buka aplikasi Tailscale dan login." });
+    const fv = sh("fdesetup", ["status"]);
+    add({ id: "filevault", title: "FileVault (enkripsi disk)", status: /On/.test(fv.out) ? "ok" : "warn", detail: fv.out || "tidak terbaca", fix: "System Settings → Privacy & Security → FileVault → Turn On" });
+    const pm = sh("pmset", ["-g"]);
+    const noSleep = /\bsleep\s+0\b/.test(pm.out);
+    add({ id: "sleep", title: "Mac tidak tidur", status: noSleep ? "ok" : "warn", detail: noSleep ? "sleep 0" : "Mac bisa tidur", fix: "sudo pmset -a sleep 0 disksleep 0 autorestart 1" });
+    for (const label of ["dev.claudia.daemon", "dev.claudia.web"]) {
+      const l = sh("launchctl", ["print", `gui/${process.getuid?.() ?? 501}/${label}`]);
+      add({ id: `launchd-${label}`, title: `Layanan ${label}`, status: l.ok ? "ok" : "warn", detail: l.ok ? "terdaftar" : "tidak terdaftar", fix: "claudia service install" });
+    }
+  }
+
+  // 5. Persona, profil, add-on, kanal
+  const ids = listPersonaIds();
+  if (ids.length === 0) add({ id: "personas", title: "Persona", status: "warn", detail: "belum ada persona", fix: "Buka web UI → Interview" });
+  for (const id of ids) {
+    try {
+      const s = loadPersona(id);
+      add({ id: `persona-${id}`, title: `Persona ${s.name}`, status: "ok", detail: `${s.jobs.length} job, ${s.agents.length} agent` });
+    } catch (e) {
+      add({ id: `persona-${id}`, title: `Persona ${id}`, status: "fail", detail: (e as Error).message, fix: "Perbaiki persona.yaml atau kembalikan versi sebelumnya di halaman Persona." });
+    }
+  }
+  if (db) {
+    for (const pr of listProfiles(db)) {
+      add({
+        id: `profile-${pr.id}`,
+        title: `Login ${pr.label}`,
+        status: pr.session_status === "active" ? "ok" : pr.session_status === "expired" ? "fail" : "warn",
+        detail: `${pr.session_status}${pr.checked_at ? ` (dicek ${pr.checked_at})` : ""}`,
+        fix: `claudia login ${pr.id}`,
+      });
+    }
+    const ftsCount = (db.prepare("SELECT COUNT(*) AS n FROM knowledge_fts").get() as { n: number }).n;
+    add({
+      id: "knowledge-index",
+      title: "Indeks knowledge",
+      status: "ok",
+      detail: `${ftsCount} dokumen terindeks`,
+      autofix: () => `${reindexAll(db!, ids)} dokumen diindeks ulang`,
+    });
+  }
+  const manifests = listAddonManifests();
+  add({ id: "addons", title: "Katalog add-on", status: manifests.length ? "ok" : "warn", detail: `${manifests.length} add-on tersedia` });
+  if (cfg?.channels.telegram.enabled) {
+    const tok = secrets().get(secretKeys.telegramBotToken);
+    add({ id: "telegram", title: "Telegram", status: tok ? "ok" : "fail", detail: tok ? `${cfg.channels.telegram.allowlist.length} penerima diizinkan` : "token bot belum disimpan", fix: "Web UI → Setup → Telegram" });
+  }
+  const mcpBuilt = fs.existsSync(path.join(appRoot(), "packages", "mcp", "dist", "main.js"));
+  add({ id: "mcp-claudia", title: "Server MCP Claudia", status: mcpBuilt ? "ok" : "fail", detail: mcpBuilt ? "siap" : "belum dibangun", fix: "cd ~/claudia/app && pnpm build" });
+  return checks;
+}
+
+function diskFreeGb(dir: string): number | null {
+  try {
+    const st = fs.statfsSync(fs.existsSync(dir) ? dir : os.homedir());
+    return (st.bavail * st.bsize) / 1e9;
+  } catch {
+    return null;
+  }
+}
+
+export function summarize(checks: Check[]): { ok: number; warn: number; fail: number } {
+  return {
+    ok: checks.filter((c) => c.status === "ok").length,
+    warn: checks.filter((c) => c.status === "warn").length,
+    fail: checks.filter((c) => c.status === "fail").length,
+  };
+}
