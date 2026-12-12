@@ -215,6 +215,17 @@ Rincian fakta dan batas platform: [12-sesi-interaktif.md](12-sesi-interaktif.md)
 | I4 | Doctor read-only, tes core/daemon/web dan bukti layar | Selesai; uji Mac mini di checklist tetap terbuka |
 | I5 | Uji manual computer use, izin terminal, akun dan Screen Sharing lewat Tailscale pada Mac mini asli | Belum; wajib pemilik membuka sesi dan menyetujui aplikasi |
 
+## Fase K — Konteks & ingatan
+
+Rincian fakta, pengukuran konteks, dan arsitektur: [14-konteks-ingatan.md](14-konteks-ingatan.md), ADR-13.
+
+| Tiket | Hasil | Status |
+| --- | --- | --- |
+| K1 | Fakta konteks persona, pengukuran token, perilaku `claude-mem` dan `--system-prompt-snapshot`, serta desain ingatan di `docs/14` | Selesai |
+| K2 | Tabel `memories` + `memories_fts` (migrasi 4), redaksi/tolak rahasia, `buildMemoryDigest`, `recordRunJejak`, benih interview, render `ingatan.md` (`.gitignore`), dan symlink plugin akun terkelola | Selesai |
+| K3 | Tool MCP `memory_search` / `memory_add`, `/internal/memory/*`, REST `/api/memories` (CRUD + forget + export + stats), perintah chat `ingat:` / `lupakan:`, jendela sesi chat, dan pemeriksaan `doctor` | Selesai |
+| K4 | UI Ingatan (Planet → tab Ingatan, Pengaturan → Ingatan pemilik dengan ekspor & lupakan per frasa berpratinjau, Ruang mesin `/mesin/ingatan`), tes Vitest, tangkapan layar desktop/HP, dan ADR-13 di `docs/09` | Selesai |
+
 ## Fase L — Mesin bantuan di balik Claudia
 
 Rincian fakta, perubahan arah pemilik, batas platform dan arsitektur: [15-orca-untuk-claudia.md](15-orca-untuk-claudia.md), ADR-14.

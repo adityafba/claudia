@@ -10,6 +10,7 @@ const ITEMS: [string, string][] = [
   ["/mesin/persona", "Persona"],
   ["/mesin/impor", "Impor persona"],
   ["/mesin/knowledge", "Knowledge"],
+  ["/mesin/ingatan", "Ingatan"],
   ["/mesin/akses", "Login & Akses"],
   ["/mesin/otomasi", "Otomasi"],
   ["/mesin/pemicu", "Pemicu"],

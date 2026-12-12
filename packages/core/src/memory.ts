@@ -203,12 +203,17 @@ export function forgetMemory(db: DB, id: number, actor = "pemilik"): boolean {
   return true;
 }
 
+/** Pratinjau ingatan yang cocok dengan "Lupakan semua tentang X" (semua kata kueri harus muncul / AND). */
+export function previewForgetMatching(db: DB, about: string, o: { personaId?: string | null } = {}): MemoryRow[] {
+  return matchMemories(db, about, { personaId: o.personaId ?? null, mode: "all", limit: 1000 });
+}
+
 /**
  * "Lupakan semua tentang X": semua kata kueri harus muncul (AND), supaya "Budi Santoso" tidak menghapus semua "Budi".
  * personaId kosong = semua persona + pemilik; berisi = persona itu + ingatan pemilik.
  */
 export function forgetMatching(db: DB, about: string, o: { personaId?: string | null; actor?: string } = {}): number {
-  const rows = matchMemories(db, about, { personaId: o.personaId ?? null, mode: "all", limit: 1000 });
+  const rows = previewForgetMatching(db, about, { personaId: o.personaId ?? null });
   let n = 0;
   for (const r of rows) if (forgetMemory(db, r.id, o.actor ?? "pemilik")) n++;
   if (n) audit(db, o.actor ?? "pemilik", "memory.forget_matching", undefined, { count: n });
@@ -246,6 +251,7 @@ export interface MemoryFilter {
   /** "owner" = hanya ingatan pemilik; id persona = ingatan persona itu (+ pemilik bila includeOwner) */
   personaId?: string | "owner";
   includeOwner?: boolean;
+  includeForgotten?: boolean;
   kind?: MemoryKind;
   status?: MemoryStatus;
   q?: string;
@@ -258,7 +264,7 @@ export function listMemories(db: DB, f: MemoryFilter = {}): MemoryRow[] {
     const rows = matchMemories(db, f.q, { personaId: null, mode: "any", limit: 1000 });
     return rows.filter((r) => matchesFilter(r, f)).slice(0, limit);
   }
-  const where: string[] = ["forgotten_at IS NULL"];
+  const where: string[] = f.includeForgotten ? ["1"] : ["forgotten_at IS NULL"];
   const args: (string | number)[] = [];
   if (f.personaId === "owner") where.push("scope = 'owner'");
   else if (f.personaId) {
@@ -269,7 +275,9 @@ export function listMemories(db: DB, f: MemoryFilter = {}): MemoryRow[] {
   if (f.status) (where.push("status = ?"), args.push(f.status));
   args.push(limit);
   return db
-    .prepare(`SELECT * FROM memories WHERE ${where.join(" AND ")} ORDER BY pinned DESC, status = 'usulan' DESC, updated_at DESC, id DESC LIMIT ?`)
+    .prepare(
+      `SELECT * FROM memories WHERE ${where.join(" AND ")} ORDER BY forgotten_at IS NOT NULL ASC, pinned DESC, status = 'usulan' DESC, updated_at DESC, id DESC LIMIT ?`,
+    )
     .all(...args) as unknown as MemoryRow[];
 }
 

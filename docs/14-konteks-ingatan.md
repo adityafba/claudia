@@ -1,6 +1,6 @@
 # 14 — Konteks & ingatan (Fase K)
 
-Status: fakta + desain + irisan implementasi K2/K3. UI (K4) dan ADR-13 formal di `09-keputusan.md` belum.
+Status: selesai (K1–K4 + ADR-13 di `09-keputusan.md` dan tiket Fase K di `07-roadmap-tiket.md`).
 
 ## 1. Fakta
 
@@ -46,11 +46,10 @@ Status: fakta + desain + irisan implementasi K2/K3. UI (K4) dan ADR-13 formal di
 
 ## 3. Implementasi vs ditunda
 
-Selesai (K2/K3, commit `K2: …`): `memory.ts`, migrasi 4, config `memory.*`, digest + jejak di `execute.ts`, jejak penolakan di `approvals.ts`,
+Selesai (K2–K4): `memory.ts`, migrasi 4, config `memory.*`, digest + jejak di `execute.ts`, jejak penolakan di `approvals.ts`,
 benih interview (babak 1 → usulan pemilik), `ingatan.md` + impor CLAUDE.md, MCP `memory_search`/`memory_add`, `/internal/memory/*`,
-`GET/POST/PATCH/DELETE /api/memories` (+ `/forget`, `/export`, `/stats`), proxy web PATCH, chat `ingat:` / `ingat semua:` / `lupakan:`,
-jendela sesi chat, doctor (`memory`, `plugin-akun-*`, `claude-mem-worker`), tes core (15) dan daemon (8, termasuk MCP stdio).
+`GET/POST/PATCH/DELETE /api/memories` (+ `/forget` dengan `dryRun`, `/export`, `/stats`, `includeForgotten`), proxy web PATCH, chat `ingat:` / `ingat semua:` / `lupakan:`,
+jendela sesi chat, doctor (`memory`, `plugin-akun-*`, `claude-mem-worker`), UI K4 (Planet → tab Ingatan, Pengaturan → Ingatan pemilik, Ruang mesin `/mesin/ingatan`), ADR-13 di `09-keputusan.md`, tiket Fase K di `07-roadmap-tiket.md`, serta tes core, daemon, dan web.
 
-Ditunda: K4 UI (tab Ingatan di Planet, Pengaturan "Ingatan pemilik", `/mesin/ingatan`); ADR-13 di `09` dan tiket di `07`;
-cermin ke claude-mem via `/api/memory/save` (auth Unknown, menulis DB nyata pemilik); MCP `claudia` di sesi interaktif (butuh token berlingkup);
+Ditunda: cermin ke claude-mem via `/api/memory/save` (auth Unknown, menulis DB nyata pemilik); MCP `claudia` di sesi interaktif (butuh token berlingkup);
 nama proyek claude-mem unik per persona (`claudia-<id>`) via `CLAUDE_MEM_PROJECT_ENVIRONMENTS`.

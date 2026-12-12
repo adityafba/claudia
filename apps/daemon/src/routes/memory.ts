@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import {
-  addMemory, updateMemory, forgetMemory, forgetMatching, getMemory, listMemories, memoryStats, exportMemories,
+  addMemory, updateMemory, forgetMemory, forgetMatching, previewForgetMatching, getMemory, listMemories, memoryStats, exportMemories,
   renderMemoryFiles, listPersonaIds, MEMORY_KINDS, type MemoryRow,
 } from "@claudia/core";
 import type { Ctx } from "../context.js";
@@ -31,6 +31,7 @@ export function registerMemoryRoutes(app: FastifyInstance, ctx: Ctx): void {
       .object({
         persona: z.string().max(64).optional(),
         includeOwner: z.enum(["0", "1"]).optional(),
+        includeForgotten: z.enum(["0", "1"]).optional(),
         q: z.string().max(300).optional(),
         kind: z.enum(MEMORY_KINDS).optional(),
         status: z.enum(["aktif", "usulan"]).optional(),
@@ -42,6 +43,7 @@ export function registerMemoryRoutes(app: FastifyInstance, ctx: Ctx): void {
     const rows = listMemories(db, {
       personaId: q.data.persona,
       includeOwner: q.data.includeOwner === "1",
+      includeForgotten: q.data.includeForgotten === "1",
       q: q.data.q,
       kind: q.data.kind,
       status: q.data.status,
@@ -109,11 +111,19 @@ export function registerMemoryRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.post("/api/memories/forget", async (req, reply) => {
     const b = z
-      .object({ about: z.string().trim().min(2, "Tulis hal yang ingin dilupakan.").max(300), personaId: z.string().max(64).optional() })
+      .object({
+        about: z.string().trim().min(2, "Tulis hal yang ingin dilupakan.").max(300),
+        personaId: z.string().max(64).optional(),
+        dryRun: z.boolean().optional(),
+      })
       .strict()
       .safeParse(req.body ?? {});
     if (!b.success) return badRequest(reply, zodMessage(b.error));
     if (b.data.personaId && (!personaOk(b.data.personaId) || b.data.personaId === "owner")) return reply.code(404).send({ error: "Persona tidak ditemukan." });
+    if (b.data.dryRun) {
+      const rows = previewForgetMatching(db, b.data.about, { personaId: b.data.personaId ?? null });
+      return { count: rows.length, preview: rows.slice(0, 5).map(memoryView) };
+    }
     return { count: forgetMatching(db, b.data.about, { personaId: b.data.personaId ?? null, actor: "owner" }) };
   });
 

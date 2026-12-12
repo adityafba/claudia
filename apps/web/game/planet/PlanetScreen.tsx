@@ -12,6 +12,7 @@ import { RulesText } from "./RulesText";
 import { SessionMenu } from "./SessionMenu";
 import { ComputerUseEditor } from "./ComputerUseEditor";
 import { AlwaysReadyCrew } from "./AlwaysReadyCrew";
+import { MemoryPanel } from "../memory";
 import type { PersonaDetail } from "./types";
 import styles from "./planet.module.css";
 
@@ -93,6 +94,9 @@ export function PlanetScreen({ id }: { id: string }) {
               <div className={styles.crewHeading}><div className={styles.portrait} aria-hidden="true" style={{ transform: `rotate(${i * 30}deg)` }}><span /></div><h3>{agent.name}</h3></div>
               <p>{agent.description}</p><p className={styles.muted}>Stasiun yang boleh dipakai: {agent.profiles.length ? agent.profiles.map((p) => persona.stations.find((s) => s.id === p)?.label ?? p).join(", ") : "Tidak ada"}</p>
             </article>)}</>}
+          {persona && tab === "Ingatan" && <><h2>Ingatan planet</h2><p className={styles.muted}>Hal yang diingat Claudia khusus untuk planet ini. Yang disematkan selalu dimuat saat kru bekerja.</p>
+            <MemoryPanel key={id} scope="persona" personaId={id} scopeTitle={persona.name} />
+            <p className={styles.memoryFootnote}>Ingatan umum yang berlaku untuk semua planet dapat diatur di <Link href="/pengaturan#ingatan-pemilik">Pengaturan → Ingatan pemilik</Link>.</p></>}
           {persona && tab === "Arsip" && <ArchiveTab id={id} />}
           {persona && tab === "Stasiun" && <StationTab stations={persona.stations} />}
           {persona && tab === "Aturan" && <><h2>Aturan planet</h2><div className={styles.rules}>
