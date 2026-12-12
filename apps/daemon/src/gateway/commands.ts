@@ -38,10 +38,10 @@ export const HELP = [
   "Perintah Claudia:",
   "/status — ringkasan hari ini",
   "/persona — lihat persona; /persona <id> — ganti persona aktif",
-  "/jobs — daftar otomasi persona aktif",
-  "/run <job> — jalankan job sekarang",
+  "/jobs — daftar misi persona aktif",
+  "/run <misi> — jalankan misi sekarang",
   "/approve <id> [catatan] — setujui; /reject <id> [catatan] — tolak",
-  "/stop <run> — hentikan run",
+  "/stop <nomor> — hentikan misi berjalan",
   "/baru — mulai percakapan baru (lupakan konteks obrolan)",
   "ingat: <hal> — ingat untuk persona aktif; ingat semua: <hal> — untuk semua persona",
   "lupakan: <hal> — hapus ingatan tentang hal itu",
@@ -71,8 +71,8 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
       return [
         paused ? `⚠️ Otomasi dijeda: ${paused}` : "✅ Otomasi berjalan.",
         `Persona aktif: ${personaForSender(deps, channel, sender) ?? "(belum ada)"}`,
-        `Approval menunggu: ${pend.length}${pend.length ? " — " + pend.map((a) => `#${a.id} ${a.action}`).join("; ") : ""}`,
-        "Run terakhir:",
+        `Keputusan menunggu: ${pend.length}${pend.length ? " — " + pend.map((a) => `#${a.id} ${a.action}`).join("; ") : ""}`,
+        "Misi terakhir:",
         ...recent.map((r) => `#${r.id} ${r.job_id ?? r.source} — ${STATUS_LABEL[r.status]}`),
       ].join("\n");
     }
@@ -105,7 +105,7 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
       if (!pid) return "Belum ada persona.";
       const spec = loadPersona(pid);
       const job = spec.jobs.find((j) => j.id === arg);
-      if (!job) return `Job "${arg}" tidak ada. Lihat /jobs.`;
+      if (!job) return `Misi "${arg}" tidak ada. Lihat /jobs.`;
       const r = enqueueRun(db, {
         personaId: pid,
         jobId: job.id,
@@ -115,7 +115,7 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
         chatRef: `${channel}:${sender}`,
         maxRetries: deps.config().runs.maxRetries,
       });
-      return `⏳ Job ${job.id} diantre (#${r.id}).`;
+      return `⏳ Misi ${job.id} diantre (#${r.id}).`;
     }
     case "/approve":
     case "/setuju":
@@ -127,16 +127,16 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
       try {
         const r = decideApproval(db, Number(m[1]), decision, `${channel}:${sender}`, m[2] || undefined);
         return decision === "approved"
-          ? `✅ Approval #${m[1]} disetujui.${r.resumeRunId ? ` Dikerjakan di run #${r.resumeRunId}.` : ""}`
-          : `🚫 Approval #${m[1]} ditolak.`;
+          ? `✅ Keputusan #${m[1]} disetujui.${r.resumeRunId ? ` Dikerjakan sebagai misi #${r.resumeRunId}.` : ""}`
+          : `🚫 Keputusan #${m[1]} ditolak.`;
       } catch (e) {
         return `Gagal: ${(e as Error).message}`;
       }
     }
     case "/stop": {
       const id = Number(arg.replace("#", ""));
-      if (!id) return "Format: /stop <nomor run>";
-      return deps.worker.cancel(id) ? `Run #${id} dihentikan.` : `Run #${id} tidak bisa dihentikan.`;
+      if (!id) return "Format: /stop <nomor misi>";
+      return deps.worker.cancel(id) ? `Misi #${id} dihentikan.` : `Misi #${id} tidak bisa dihentikan.`;
     }
   }
 

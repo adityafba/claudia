@@ -96,7 +96,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   const required: string[] = job ? JSON.parse(job.requires_profiles) : [];
   const expired = required.filter((id) => getProfile(db, id)?.session_status === "expired");
   if (expired.length) {
-    const msg = `Login ${expired.join(", ")} kedaluwarsa. Login ulang dari halaman Login & Akses, lalu job dilanjutkan.`;
+    const msg = `Login ${expired.join(", ")} kedaluwarsa. Login ulang dari halaman Login & Akses, lalu misi dilanjutkan.`;
     void notifier.owner(`🔒 ${msg}`);
     return transition(db, run.id, "blocked", { error: msg });
   }
@@ -106,7 +106,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   if (run.account_id) {
     const acc = getAccount(db, run.account_id);
     if (!acc) {
-      return transition(db, run.id, "failed", { error: "Akun Claude untuk run ini sudah dihapus.", finished_at: nowIso(), log_path: logPath });
+      return transition(db, run.id, "failed", { error: "Akun Claude untuk misi ini sudah dihapus.", finished_at: nowIso(), log_path: logPath });
     }
     configDir = acc.home;
     // Plugin (claude-mem, superpowers, caveman) dipasang di ~/.claude; akun terkelola memakainya lewat symlink.
@@ -238,7 +238,7 @@ function settle(
       const done = transition(db, run.id, "succeeded", { ...base, finished_at: nowIso(), error: null });
       recordJejak(deps, done);
       if (done.source === "event" || done.chat_ref?.startsWith("hook:")) {
-        void notifier.owner(`✅ ${labelOf(db, done)} selesai. Lihat laporan run #${done.id} di Aktivitas.`);
+        void notifier.owner(`✅ ${labelOf(db, done)} selesai. Lihat laporan misi #${done.id} di Aktivitas.`);
       } else if (done.chat_ref) {
         if (done.session_id) {
           const [channel, ...rest] = done.chat_ref.split(":");
@@ -261,7 +261,7 @@ function settle(
       // Invarian 2: eksekusi approval tidak pernah diulang otomatis, juga tidak di akun lain.
       if (run.phase === "approved") {
         if (account) setAccountCooldown(db, account.id, cooldownUntil(res));
-        return retryOrFail(deps, run, base, "interrupted", res.error ?? "Kuota habis saat eksekusi approval.");
+        return retryOrFail(deps, run, base, "interrupted", res.error ?? "Kuota habis saat mengerjakan keputusan.");
       }
       const tooOld = Date.now() - new Date(run.created_at).getTime() > 24 * 3_600_000;
       if (tooOld) return fail(deps, run, base, "Kuota langganan terus habis selama 24 jam.");
@@ -321,7 +321,7 @@ function settle(
     case "error":
     default: {
       const temp = res.outcome === "timeout" ? "timeout" : "interrupted";
-      return retryOrFail(deps, run, base, temp, res.error ?? "Run gagal.");
+      return retryOrFail(deps, run, base, temp, res.error ?? "Misi gagal.");
     }
   }
 }
@@ -374,7 +374,7 @@ export function retryOrFail(
       .all(run.id) as { id: number }[];
     if (unsure.length) {
       void notifier.owner(
-        `⚠️ Eksekusi approval #${unsure.map((u) => u.id).join(", #")} terputus. Claudia TIDAK mengulangnya otomatis supaya tidak terjadi dua kali. Periksa hasilnya di sistem tujuan.`,
+        `⚠️ Pengerjaan keputusan #${unsure.map((u) => u.id).join(", #")} terputus. Claudia TIDAK mengulangnya otomatis supaya tidak terjadi dua kali. Periksa hasilnya di sistem tujuan.`,
       );
     }
   }
@@ -390,7 +390,7 @@ function fail(deps: ExecuteDeps, run: RunRow, base: Partial<RunRow>, error: stri
   const out = transition(deps.db, run.id, "failed", { ...base, finished_at: nowIso(), error });
   recordJejak(deps, out);
   const msg = `❌ ${labelOf(deps.db, out)} gagal${fromTemp ? ` setelah ${out.attempt} percobaan` : ""}: ${error}`;
-  if (out.source === "event" || out.chat_ref?.startsWith("hook:")) void notifier.owner(`❌ ${labelOf(deps.db, out)} gagal. Lihat laporan run #${out.id} di Aktivitas.`);
+  if (out.source === "event" || out.chat_ref?.startsWith("hook:")) void notifier.owner(`❌ ${labelOf(deps.db, out)} gagal. Lihat laporan misi #${out.id} di Aktivitas.`);
   else if (out.chat_ref) void notifier.reply(out.chat_ref, clip(msg));
   else void notifier.owner(clip(msg));
   return out;
@@ -410,5 +410,5 @@ function finalizeApprovedPhase(db: DB, run: RunRow): void {
 
 function labelOf(db: DB, r: RunRow): string {
   if (r.phase === "approved" || r.source === "approval") return runTitle(db, r);
-  return r.job_id ? `Job "${r.job_id}" (${r.persona_id})` : `Run #${r.id} (${r.persona_id})`;
+  return r.job_id ? `Misi "${r.job_id}" (${r.persona_id})` : `Misi #${r.id} (${r.persona_id})`;
 }

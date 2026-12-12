@@ -69,7 +69,7 @@ export async function startTelegram(deps: ChatDeps): Promise<() => Promise<void>
       const r = decideApproval(deps.db, id, decision, `telegram:${ctx.chat?.id}`);
       await ctx.answerCallbackQuery({ text: decision === "approved" ? "Disetujui" : "Ditolak" });
       await ctx.editMessageReplyMarkup({ reply_markup: undefined });
-      await ctx.reply(decision === "approved" ? `✅ Approval #${id} disetujui${r.resumeRunId ? `, dikerjakan di run #${r.resumeRunId}` : ""}.` : `🚫 Approval #${id} ditolak.`);
+      await ctx.reply(decision === "approved" ? `✅ Keputusan #${id} disetujui${r.resumeRunId ? `, dikerjakan sebagai misi #${r.resumeRunId}` : ""}.` : `🚫 Keputusan #${id} ditolak.`);
     } catch (e) {
       await ctx.answerCallbackQuery({ text: (e as Error).message.slice(0, 180), show_alert: true });
     }
@@ -88,7 +88,7 @@ export async function startTelegram(deps: ChatDeps): Promise<() => Promise<void>
     async approval(n: ApprovalNotice) {
       const kb = new InlineKeyboard().text("✅ Setujui", `ap:${n.id}:y`).text("🚫 Tolak", `ap:${n.id}:n`);
       const body = [
-        `🔐 Approval #${n.id} — persona ${n.personaId}`,
+        `🔐 Keputusan #${n.id} — persona ${n.personaId}`,
         `Aksi: ${n.action}`,
         "",
         n.summary,
@@ -104,9 +104,9 @@ export async function startTelegram(deps: ChatDeps): Promise<() => Promise<void>
     { command: "status", description: "Ringkasan" },
     { command: "persona", description: "Lihat/ganti persona" },
     { command: "jobs", description: "Daftar otomasi" },
-    { command: "run", description: "Jalankan job" },
-    { command: "approve", description: "Setujui approval" },
-    { command: "reject", description: "Tolak approval" },
+    { command: "run", description: "Jalankan misi" },
+    { command: "approve", description: "Setujui keputusan" },
+    { command: "reject", description: "Tolak keputusan" },
     { command: "baru", description: "Percakapan baru" },
     { command: "help", description: "Bantuan" },
   ]).catch(() => undefined);

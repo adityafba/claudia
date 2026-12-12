@@ -39,7 +39,7 @@ export async function startWhatsApp(deps: ChatDeps): Promise<() => Promise<void>
     sock.ev.on("connection.update", (u: any) => {
       if (u.qr) {
         kvSet(deps.db, "whatsapp.qr", u.qr);
-        log.info("QR WhatsApp tersedia di web UI → Pengaturan");
+        log.info("WhatsApp meminta pindai QR; tampilan QR belum ada (docs/07-roadmap-tiket.md A6)");
       }
       if (u.connection === "open") {
         kvSet(deps.db, "whatsapp.qr", "");
@@ -103,7 +103,7 @@ export async function startWhatsApp(deps: ChatDeps): Promise<() => Promise<void>
     },
     async approval(n) {
       const body = [
-        `🔐 Approval #${n.id} — persona ${n.personaId}`,
+        `🔐 Keputusan #${n.id} — persona ${n.personaId}`,
         `Aksi: ${n.action}`,
         "",
         n.summary,

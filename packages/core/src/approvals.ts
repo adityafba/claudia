@@ -95,12 +95,12 @@ export function decideApproval(
 ): { approval: ApprovalRow; resumeRunId?: number } {
   return tx(db, () => {
     const a = getApproval(db, id);
-    if (!a) throw new Error(`Approval #${id} tidak ditemukan.`);
-    if (a.status !== "pending") throw new Error(`Approval #${id} sudah ${a.status}.`);
+    if (!a) throw new Error(`Keputusan #${id} tidak ditemukan.`);
+    if (a.status !== "pending") throw new Error(`Keputusan #${id} sudah diputuskan.`);
     if (new Date(a.expires_at) <= new Date()) {
       db.prepare("UPDATE approvals SET status = 'expired' WHERE id = ?").run(id);
       settleRunIfDecided(db, a.run_id);
-      throw new Error(`Approval #${id} sudah kedaluwarsa.`);
+      throw new Error(`Keputusan #${id} sudah kedaluwarsa.`);
     }
     db.prepare("UPDATE approvals SET status = ?, decided_by = ?, note = ?, decided_at = ? WHERE id = ?").run(
       decision,

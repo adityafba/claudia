@@ -563,7 +563,7 @@ channel
     const p = await resolvePnpm(appRoot());
     const r = spawnSync(p.cmd, [...p.prefix, "--filter", "@claudia/daemon", "add", "@whiskeysockets/baileys@^6.7.18"], { cwd: appRoot(), stdio: "inherit" });
     if (r.status !== 0) throw new Error("Pemasangan gagal.");
-    console.log(c.ok("✔ Terpasang. Aktifkan WhatsApp di web UI → Pengaturan, lalu scan QR."));
+    console.log(c.ok("✔ Terpasang. Catatan: tampilan kode QR belum tersedia, jadi nomor belum bisa disambungkan."));
   }));
 
 /* ---------------- layanan launchd ---------------- */

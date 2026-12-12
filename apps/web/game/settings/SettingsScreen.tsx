@@ -645,7 +645,7 @@ export function SettingsScreen() {
               <div className={styles.switchGroup}>
                 <SwitchRow
                   label="Aktifkan WhatsApp"
-                  description="Memakai WhatsApp Web (disarankan nomor khusus). Pemindaian kode QR dilakukan di Ruang mesin."
+                  description="Memakai WhatsApp Web (disarankan nomor khusus). Tampilan kode QR belum tersedia, jadi belum bisa disambungkan."
                   checked={waEnabled}
                   disabled={loading || waBusy}
                   onChange={(next) => void toggleWhatsapp(next)}
@@ -664,12 +664,7 @@ export function SettingsScreen() {
                   placeholder="mis. 6281234567890"
                 />
                 <p className={styles.helpText}>
-                  Format nomor Indonesia otomatis dinormalisasi (awalan 0 menjadi 62). Untuk memasang dan memindai QR
-                  WhatsApp, buka{" "}
-                  <Link href="/mesin/pengaturan" className={styles.inlineLink} prefetch={false}>
-                    Pengaturan di Ruang mesin
-                  </Link>
-                  .
+                  Format nomor Indonesia otomatis dinormalisasi (awalan 0 menjadi 62).
                 </p>
                 <div className={styles.actions}>
                   <Button type="submit" variant="ghost" size="sm" disabled={loading || waBusy}>
