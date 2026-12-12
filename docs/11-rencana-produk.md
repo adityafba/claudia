@@ -11,7 +11,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | C1–C2 | Fondasi web (3D, token, font, Ruang mesin), store + SSE + kit UI | Selesai |
 | C3–C4 | Layar judul, peta galaksi 3D, HUD, tampilan daftar | Selesai |
 | C5 | Momen keputusan (approval) | Selesai |
-| C6 | Planet: misi, kru, arsip, stasiun, aturan | Dikerjakan |
+| C6 | Planet: misi, kru, arsip, stasiun, aturan | Selesai |
 | C7 | Pembuatan persona (interview bergaya game) | Selesai |
 | C8 | Kru, Arsip (cari teks penuh), Log misi + penggeser waktu | Dikerjakan |
 | C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Antre |
