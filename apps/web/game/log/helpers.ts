@@ -260,6 +260,26 @@ export function formatStepKindLabel(kind: string): string {
   }
 }
 
+const OUTCOME_LABEL_ID: Record<string, string> = {
+  success: "berhasil",
+  error: "gagal",
+  timeout: "waktu habis",
+  rate_limited: "kuota habis",
+  auth_required: "perlu login ulang",
+  spawn_failed: "Claude tidak bisa dijalankan",
+  aborted: "dibatalkan",
+};
+
+/** Langkah "sistem" dari runner berisi kata mentah (`start`, `end: success`); tampilkan dalam Bahasa Indonesia. */
+export function formatStepText(kind: string, text: string): string {
+  if (kind !== "sistem") return text;
+  if (text === "start") return "Misi dimulai";
+  const m = /^end(?:: ([a-z_]+))?(?: — ([\s\S]*))?$/.exec(text);
+  if (!m) return text;
+  const outcome = m[1] ? (OUTCOME_LABEL_ID[m[1]] ?? m[1]) : null;
+  return `Misi berakhir${outcome ? `: ${outcome}` : ""}${m[2] ? ` — ${m[2]}` : ""}`;
+}
+
 /** Selaraskan waktu jangkar ke batas jam atas agar kisi 168 jam rapi. */
 export function alignAnchorToHourEnd(nowMs: number): number {
   if (!Number.isFinite(nowMs)) return 0;

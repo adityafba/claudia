@@ -11,6 +11,7 @@ import {
   formatDurationId,
   formatEnergyTokensId,
   formatStepKindLabel,
+  formatStepText,
   humanizeJobId,
   isCancellableStatus,
   isLiveStatus,
@@ -418,7 +419,7 @@ export function MissionReportScreen({ id }: MissionReportScreenProps) {
                             </span>
                             <span className={styles.stepIndex}>#{idx + 1}</span>
                           </div>
-                          <p className={isMono ? styles.stepTextMono : styles.stepText}>{step.text}</p>
+                          <p className={isMono ? styles.stepTextMono : styles.stepText}>{formatStepText(step.kind, step.text)}</p>
                         </div>
                       </li>
                     );
