@@ -1,0 +1,42 @@
+# 11 — Rencana produk: dari kode sampai siap dipasang
+
+Satu daftar untuk semua yang harus selesai agar Claudia menjadi produk yang bisa dipasang orang awam. Status per 2026-12-12.
+Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-keputusan.md](09-keputusan.md).
+
+## Fitur
+
+| Area | Isi | Status |
+| --- | --- | --- |
+| Fase B — API Rasi | Event bus, SSE `/api/events` + stream run, `/api/galaxy`, energi | Selesai |
+| C1–C2 | Fondasi web (3D, token, font, Ruang mesin), store + SSE + kit UI | Selesai |
+| C3–C4 | Layar judul, peta galaksi 3D, HUD, tampilan daftar | Dikerjakan |
+| C5 | Momen keputusan (approval) | Selesai |
+| C6 | Planet: misi, kru, arsip, stasiun, aturan | Antre (setelah C3–C4) |
+| C7 | Pembuatan persona (interview bergaya game) | Selesai |
+| C8 | Kru, Arsip (cari teks penuh), Log misi + penggeser waktu | Antre (API siap) |
+| C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Antre |
+| C10 | Suara (mati bawaan) | Antre |
+| C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, tampilan, PIN) | Antre |
+| Desain | Design pass seluruh layar oleh Antigravity gemini-4-neon, material ala Apple, Ruang mesin bertema gelap | Antre (setelah C3–C4) |
+| Merek | Logo bintang + orbit, favicon, footer "Claudia by a.f.b.a" di semua layar, ikon app Mac | Selesai (ikon app di Fase D) |
+| Fase E | Multi-akun Claude (pola Orca), pindah akun saat kuota habis | Selesai |
+| Fase F | Bot: pemicu webhook (F1–F2); antena di peta (F3) | F1–F2 selesai, F3 antre |
+| Fase G | Pembaruan satu klik: cek harian, notifikasi, pasang aman + rollback | Dikerjakan |
+| Fase H | Impor persona dari Hermes, OpenClaw, subagent Claude Code | Dikerjakan |
+| Fase D | Claudia.app (SwiftPM): menu bar, notifikasi approval, setup assistant, jendela utama, launch agent | Dikerjakan |
+
+## Rilis
+
+| Langkah | Isi | Status |
+| --- | --- | --- |
+| Installer Terminal | `install.sh` idempoten (Node via fnm, pnpm terkunci, layanan launchd) | Ada; diuji ulang di akhir |
+| Installer `.dmg` | `Claudia.app` berisi runtime Node + app; tanpa Developer ID → ditandatangani ad-hoc (klik kanan → Buka) | Fase D |
+| README | Cara pasang (dmg, Terminal, dan **prompt agent** siap tempel untuk Claude Code/Codex), cara update, cara impor persona | Di akhir |
+| Uji di mesin ini | Impor persona Hermes + subagent Claude ke rumah uji; alur penuh dengan Claude palsu; `/cek` | Di akhir |
+
+## Butuh tindakan pemilik
+
+- Fase A di Mac mini sungguhan: bot Telegram, login Claude, scan QR WhatsApp, `tailscale funnel` untuk `/hooks/` (lihat `08-pengujian.md`).
+- Akun Apple Developer (USD 99/tahun) bila ingin `.dmg` tanpa peringatan Gatekeeper; tanpa itu tetap bisa dipasang.
+- Repo git jarak jauh (mis. GitHub) sebagai sumber pembaruan.
+- Rotasi token lokal codex-multi-auth (sempat tercetak di output alat saat riset; hanya berlaku di 127.0.0.1).
