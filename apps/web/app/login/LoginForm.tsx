@@ -19,7 +19,7 @@ export default function LoginForm({ setup }: { setup: boolean }) {
     });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (res.ok) window.location.href = setup ? "/setup" : "/";
+    if (res.ok) window.location.href = setup ? "/mesin/setup" : "/";
     else if (data.needsSetup) window.location.reload();
     else setErr(data.error ?? "Gagal masuk.");
   }

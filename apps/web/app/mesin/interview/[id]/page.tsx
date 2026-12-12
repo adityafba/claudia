@@ -86,9 +86,9 @@ export default function InterviewChat({ params }: { params: Promise<{ id: string
             Otomasi: {gen.jobs.map((j) => `${j.title}${j.enabled ? "" : " (nonaktif)"}`).join(", ")}
           </div>
           <div className="row" style={{ marginTop: 8 }}>
-            <Link className="btn" href={`/persona/${gen.personaId}`}>Lihat persona</Link>
-            <Link className="btn" href="/otomasi">Atur otomasi</Link>
-            <Link className="btn" href="/akses">Login ke situs</Link>
+            <Link className="btn" href={`/mesin/persona/${gen.personaId}`}>Lihat persona</Link>
+            <Link className="btn" href="/mesin/otomasi">Atur otomasi</Link>
+            <Link className="btn" href="/mesin/akses">Login ke situs</Link>
           </div>
         </div>
       )}

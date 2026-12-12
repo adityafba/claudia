@@ -34,7 +34,7 @@ export default function RunDetail({ params }: { params: Promise<{ id: string }> 
         <div className="card"><div className="muted small">Percobaan</div>{r.attempt} / {r.max_retries + 1}</div>
         <div className="card"><div className="muted small">Token</div>{(r.tokens_in + r.tokens_out).toLocaleString("id-ID")}</div>
       </div>
-      {r.parent_run_id && <p className="small">Lanjutan dari <Link href={`/aktivitas/${r.parent_run_id}`}>run #{r.parent_run_id}</Link> setelah approval.</p>}
+      {r.parent_run_id && <p className="small">Lanjutan dari <Link href={`/mesin/aktivitas/${r.parent_run_id}`}>run #{r.parent_run_id}</Link> setelah approval.</p>}
       {r.error && <div className="notice err">{r.error}</div>}
       {data.approvals.length > 0 && (
         <div className="card">

@@ -36,7 +36,7 @@ export default function Home() {
       )}
       {data.personas.length === 0 && (
         <div className="notice ok">
-          Belum ada persona. <Link href="/interview">Mulai interview</Link> supaya Claudia mengenal pekerjaanmu.
+          Belum ada persona. <Link href="/mesin/interview">Mulai interview</Link> supaya Claudia mengenal pekerjaanmu.
         </div>
       )}
       {data.personas.filter((p) => !p.ok).map((p) => (
@@ -52,7 +52,7 @@ export default function Home() {
 
       {data.pendingApprovals.length > 0 && (
         <div className="card">
-          <div className="row between"><h2>Menunggu izinmu</h2><Link href="/approval">Buka semua →</Link></div>
+          <div className="row between"><h2>Menunggu izinmu</h2><Link href="/mesin/approval">Buka semua →</Link></div>
           {data.pendingApprovals.slice(0, 5).map((a) => (
             <div key={a.id} className="step">
               <b>#{a.id}</b> [{a.persona_id}] {a.action}
@@ -74,12 +74,12 @@ export default function Home() {
           )}
         </div>
         <div className="card">
-          <div className="row between"><h2>Aktivitas terakhir</h2><Link href="/aktivitas">Semua →</Link></div>
+          <div className="row between"><h2>Aktivitas terakhir</h2><Link href="/mesin/aktivitas">Semua →</Link></div>
           {data.recentRuns.length === 0 ? <p className="muted">Belum ada aktivitas.</p> : (
             <table><tbody>
               {data.recentRuns.map((r) => (
                 <tr key={r.id}>
-                  <td><Link href={`/aktivitas/${r.id}`}>#{r.id}</Link></td>
+                  <td><Link href={`/mesin/aktivitas/${r.id}`}>#{r.id}</Link></td>
                   <td>{r.job_id ?? r.source}<div className="muted small">{r.persona_id} · {fmtDate(r.created_at)}</div></td>
                   <td><Badge status={r.status} /></td>
                 </tr>

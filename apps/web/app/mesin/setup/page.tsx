@@ -40,8 +40,8 @@ export default function Setup() {
                 <Badge status={done ? "ok" : "warn"} label={done ? "selesai" : "perlu dicek"} />
               </div>
               <div className="small muted">{s.how}</div>
-              {s.title === "Kanal chat" && <Link className="small" href="/pengaturan">Buka Pengaturan →</Link>}
-              {s.title === "Persona pertama" && <Link className="small" href="/interview">Mulai interview →</Link>}
+              {s.title === "Kanal chat" && <Link className="small" href="/mesin/pengaturan">Buka Pengaturan →</Link>}
+              {s.title === "Persona pertama" && <Link className="small" href="/mesin/interview">Mulai interview →</Link>}
             </div>
           );
         })}

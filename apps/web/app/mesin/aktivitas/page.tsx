@@ -38,7 +38,7 @@ export default function Aktivitas() {
             <tbody>
               {data.map((r) => (
                 <tr key={r.id}>
-                  <td><Link href={`/aktivitas/${r.id}`}>{r.id}</Link></td>
+                  <td><Link href={`/mesin/aktivitas/${r.id}`}>{r.id}</Link></td>
                   <td>
                     {r.job_id ?? r.source}{r.phase !== "normal" && <span className="badge info" style={{ marginLeft: 6 }}>{r.phase === "dry" ? "uji kering" : "setelah izin"}</span>}
                     <div className="muted small">{r.persona_id} · {r.source}{r.attempt > 1 ? ` · percobaan ${r.attempt}` : ""}</div>

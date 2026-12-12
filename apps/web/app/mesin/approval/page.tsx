@@ -41,7 +41,7 @@ function Card({ a, onDone }: { a: A; onDone: () => void }) {
       <div className="row" style={{ marginTop: 10 }}>
         <button className="primary" disabled={busy} onClick={() => decide("approved")}>Setujui</button>
         <button className="danger" disabled={busy} onClick={() => decide("rejected")}>Tolak</button>
-        <Link href={`/aktivitas/${a.run_id}`} className="small">Lihat langkah agent →</Link>
+        <Link href={`/mesin/aktivitas/${a.run_id}`} className="small">Lihat langkah agent →</Link>
       </div>
     </div>
   );

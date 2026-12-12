@@ -10,13 +10,13 @@ export default function PersonaList() {
   return (
     <div className="stack">
       <PageHeader title="Persona" sub="Peran-peranmu. Masing-masing punya knowledge, agent, login, dan aturan sendiri.">
-        <Link className="btn primary" href="/interview">+ Persona baru</Link>
+        <Link className="btn primary" href="/mesin/interview">+ Persona baru</Link>
       </PageHeader>
       <ErrorNote error={error} />
-      {data && data.length === 0 && <Empty>Belum ada persona. Mulai dari <Link href="/interview">interview</Link>.</Empty>}
+      {data && data.length === 0 && <Empty>Belum ada persona. Mulai dari <Link href="/mesin/interview">interview</Link>.</Empty>}
       <div className="grid g2">
         {data?.map((p) => (
-          <Link key={p.id} href={`/persona/${p.id}`} className="card" style={{ color: "inherit", textDecoration: "none" }}>
+          <Link key={p.id} href={`/mesin/persona/${p.id}`} className="card" style={{ color: "inherit", textDecoration: "none" }}>
             <div className="row between">
               <h2 style={{ margin: 0 }}>{p.name}</h2>
               {p.ok ? <Badge status="ok" label={p.rolePack} /> : <Badge status="failed" label="bermasalah" />}

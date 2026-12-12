@@ -4,20 +4,30 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3737 -H 127.0.0.1",
+    "predev": "node scripts/tokens.mjs",
+    "prebuild": "node scripts/tokens.mjs",
     "build": "next build",
     "start": "next start -p 3737 -H 127.0.0.1",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
     "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "three": "^0.187.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "typescript": "^5.8.3"
+    "@types/three": "^0.187.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.7"
   }
 }
