@@ -69,6 +69,16 @@ export const BrowserProfileSpecSchema = z.object({
 });
 
 export const PolicySchema = z.object({
+  /** Hanya sesi yang dibuka pemilik, tidak pernah job headless. */
+  computer_use: z.object({
+    enabled: z.boolean().default(false),
+    apps: z.array(z.string().trim().min(1, "nama aplikasi wajib diisi").max(120)
+      .regex(/^[^\x00-\x1f\x7f]+$/, "nama aplikasi harus satu baris")).max(50).default([]),
+  }).superRefine((value, ctx) => {
+    if (value.enabled && !value.apps.length) ctx.addIssue({ code: "custom", path: ["apps"], message: "isi aplikasi yang boleh dipakai sebelum mengaktifkan computer use" });
+    if (new Set(value.apps.map((app) => app.toLowerCase())).size !== value.apps.length)
+      ctx.addIssue({ code: "custom", path: ["apps"], message: "nama aplikasi tidak boleh berulang" });
+  }).default({}),
   /** pola tool yang selalu boleh */
   auto: z.array(z.string()).default([]),
   /** pola tool yang hanya dibuka pada fase setelah approval */

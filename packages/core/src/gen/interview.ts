@@ -169,11 +169,12 @@ const EXTRACT_SPEC = `Keluarkan HANYA satu objek JSON (tanpa teks lain, tanpa \`
             "event"?: {"source": "webhook", "max_per_hour": 30, "filter"?: {"header"?: {"x-github-event": "issues"}, "json_path_equals"?: {"$.action": "opened"}}},
             "prompt": string, "approval": "policy"|"required"|"none", "requires_profiles": string[], "enabled": boolean}],
   "rules": string[],
-  "policy": {"approval_actions": string[], "private_data": string[]},
+  "policy": {"approval_actions": string[], "private_data": string[], "computer_use": {"enabled": false, "apps": string[]}},
   "report_to": string[]
 }
 Aturan: id hanya huruf kecil/angka/minus. Jadwal memakai format "Senin 07:00", "setiap hari 21:00", "hari kerja 06:00".
 Usulkan 3–7 job yang paling menghemat waktu; job yang mengirim/submit/publikasi memakai approval "required".
+Jika peran membutuhkan aplikasi desktop, boleh usulkan nama aplikasi di policy.computer_use.apps, tetapi enabled selalu false; pemilik menyalakannya sendiri. Computer use hanya sesi interaktif, tidak boleh menjadi ketergantungan job terjadwal; browser memakai Playwright.
 Untuk kejadian luar (misalnya issue GitHub masuk), boleh usulkan trigger "event" dengan event.source "webhook" dan max_per_hour 1–600 (bawaan 30). Hanya trigger event boleh memiliki event; trigger event wajib memilikinya. Pemicu dan rahasia TIDAK dibuat otomatis; pemilik membuatnya lewat menu Pemicu atau claudia pemicu buat.
 Jangan menyertakan password atau data pribadi pihak ketiga. URL login hanya bila disebut pemilik; jika tidak tahu, jangan buat profilnya.`;
 
@@ -237,6 +238,8 @@ ${EXTRACT_SPEC}`;
       try {
         const obj = parseJsonLoose(res.resultText) as Partial<PersonaSpec>;
         const spec = mergeWithPack({ ...obj, id: iv.persona_id, name: obj.name || meta.personaName, role_pack: pack.id }, pack);
+        // Interview hanya mengusulkan daftar; opt-in desktop selalu keputusan pemilik sesudahnya.
+        spec.policy.computer_use.enabled = false;
         if (opts.enableJobs) for (const j of spec.jobs) j.enabled = opts.enableJobs.includes(j.id);
         writePersona(db, spec, { message: `Persona dibuat dari interview ${id}` });
         fs.copyFileSync(path.join(interviewDir(id), "meta.json"), path.join(paths().personas, spec.id, "interview-meta.json"));

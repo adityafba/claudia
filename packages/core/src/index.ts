@@ -21,6 +21,7 @@ export * from "./notify.js";
 export * from "./secrets.js";
 export * from "./addons.js";
 export * from "./browser.js";
+export * from "./computer-use.js";
 export * from "./knowledge.js";
 export * from "./gen/rolepacks.js";
 export * from "./gen/generate.js";

@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
+import { COMPUTER_USE_TOOLS } from "../computer-use.js";
 
 export interface ClaudeInvocation {
   bin: string;
@@ -111,7 +112,8 @@ export function buildArgs(inv: ClaudeInvocation): string[] {
   const args = ["-p", inv.prompt, "--output-format", "stream-json", "--verbose"];
   if (inv.resumeSessionId) args.push("--resume", inv.resumeSessionId);
   if (inv.allowedTools.length) args.push("--allowedTools", inv.allowedTools.join(","));
-  if (inv.disallowedTools.length) args.push("--disallowedTools", inv.disallowedTools.join(","));
+  // Pertahanan terakhir juga mencakup interview/ekstraksi yang tidak memakai computeToolPolicy.
+  args.push("--disallowedTools", [...new Set([...inv.disallowedTools, ...COMPUTER_USE_TOOLS])].join(","));
   if (inv.appendSystemPrompt) args.push("--append-system-prompt", inv.appendSystemPrompt);
   // --strict-mcp-config: abaikan .mcp.json proyek; pakai konfigurasi per-run buatan Claudia saja.
   if (inv.mcpConfigPath) args.push("--mcp-config", inv.mcpConfigPath, "--strict-mcp-config");

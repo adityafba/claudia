@@ -50,6 +50,16 @@ Dokumen rujukan ada di `knowledge/` (daftar di `knowledge/INDEX.md`). Cari denga
 
 ## Aturan
 Baca dan patuhi `rules/aturan.md`.
+
+## Computer use (sesi interaktif)
+{{#if p.policy.computer_use.enabled}}
+Computer use hanya untuk aplikasi: {{join p.policy.computer_use.apps ", "}}; jangan membuka aplikasi lain.
+Pemilik mengaktifkan `computer-use` lewat `/mcp` dan menyetujui aplikasi di sesi ini. Jangan menyetujui aplikasi di luar daftar.
+{{else}}
+Computer use dimatikan untuk persona ini. Jangan memakai tool desktop.
+{{/if}}
+Computer use hanya saat pemilik membuka sesi interaktif; job terjadwal tidak boleh bergantung padanya.
+Login situs selalu manual oleh pemilik; jangan menyimpan atau mengetik password, OTP, atau melewati CAPTCHA.
 {{#if p.plugins.superpowers}}
 {{#if (eq p.plugins.superpowers "lite")}}
 
