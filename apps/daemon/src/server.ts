@@ -19,6 +19,7 @@ import {
 } from "@claudia/core";
 import type { Ctx } from "./context.js";
 import { registerSse, type SseOptions } from "./routes/sse.js";
+import { registerGalaxyRoutes } from "./routes/galaxy.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -100,6 +101,8 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       active: ctx.worker.activeCount(),
     };
   });
+
+  registerGalaxyRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 
@@ -394,6 +397,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       owner: c.owner,
       timezone: c.timezone,
       concurrency: c.concurrency,
+      energyBudget24h: c.energyBudget24h,
       runs: c.runs,
       channels: c.channels,
       telegramTokenSet: !!secrets().get(secretKeys.telegramBotToken),
@@ -410,6 +414,11 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
         defaultPersona: z.string().optional(),
         timezone: z.string().optional(),
         concurrency: z.number().int().min(1).max(4).optional(),
+        energyBudget24h: z
+          .number({ invalid_type_error: "harus berupa angka" })
+          .int("harus bilangan bulat")
+          .min(1, "harus lebih dari 0")
+          .optional(),
         defaultTimeoutSec: z.number().int().min(30).max(7200).optional(),
         approvalTtlHours: z.number().int().min(1).max(720).optional(),
         telegramAllowlist: z.array(z.string().regex(/^-?\d+$/)).optional(),
@@ -431,6 +440,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       if (b.defaultPersona !== undefined) c.owner.defaultPersona = b.defaultPersona || undefined;
       if (b.timezone) c.timezone = b.timezone;
       if (b.concurrency) c.concurrency = b.concurrency;
+      if (b.energyBudget24h) c.energyBudget24h = b.energyBudget24h;
       if (b.defaultTimeoutSec) c.runs.defaultTimeoutSec = b.defaultTimeoutSec;
       if (b.approvalTtlHours) c.runs.approvalTtlHours = b.approvalTtlHours;
       if (b.telegramAllowlist) c.channels.telegram.allowlist = b.telegramAllowlist;

@@ -12,6 +12,8 @@ export const ConfigSchema = z.object({
   /** Token rahasia untuk API lokal daemon. Dibuat otomatis saat init. */
   apiToken: z.string().min(32),
   concurrency: z.number().int().min(1).max(4).default(2),
+  /** Anggaran token per 24 jam untuk perkiraan "energi" di Rasi (lihat docs/05-galaksi-teknis.md). */
+  energyBudget24h: z.number().int().positive().default(3_000_000),
   claudeBin: z.string().default("claude"),
   owner: z
     .object({
