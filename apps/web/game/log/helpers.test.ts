@@ -6,6 +6,7 @@ import {
   computeScrubberWindow,
   formatDurationId,
   formatEnergyTokensId,
+  formatStepText,
   formatWindowLabelId,
   HOUR_MS,
   maxScrubberPosition,
@@ -163,5 +164,18 @@ describe("game/log/helpers", () => {
       expect(createEventSource).toHaveBeenCalledTimes(1);
       stop();
     });
+  });
+});
+
+describe("formatStepText", () => {
+  it("menerjemahkan langkah sistem mentah ke Bahasa Indonesia", () => {
+    expect(formatStepText("sistem", "start")).toBe("Misi dimulai");
+    expect(formatStepText("sistem", "end: success")).toBe("Misi berakhir: berhasil");
+    expect(formatStepText("sistem", "end: rate_limited — usage limit")).toBe("Misi berakhir: kuota habis — usage limit");
+    expect(formatStepText("sistem", "end")).toBe("Misi berakhir");
+  });
+  it("tidak mengubah langkah lain", () => {
+    expect(formatStepText("teks", "start")).toBe("start");
+    expect(formatStepText("sistem", "lainnya")).toBe("lainnya");
   });
 });
