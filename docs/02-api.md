@@ -87,16 +87,125 @@ Sumber selalu dibaca ulang di server (draf dari browser tidak dipercaya). Semua 
 sebelum keluar dari core, jadi respons, `persona.yaml`, Arsip, dan audit tidak memuat kunci. Kesalahan masukan
 (id/kelas tidak valid) → 400 dengan pesan Bahasa Indonesia. Folder yang dipindai = `CLAUDIA_IMPORT_HOME` atau folder rumah.
 
-### Interview
+### Wawancara (J2)
+
+Logika di `packages/core/src/gen/interview.ts` dan `interview-state.ts`; rute di `apps/daemon/src/server.ts`.
+"Babak" = bagian wawancara; "slot" = satu butir informasi yang harus digali dalam sebuah babak.
+
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
-| GET | `/api/rolepacks` | `[{id,name,description,stages[],automationIdeas[]}]` |
-| GET | `/api/interviews` | daftar |
-| POST | `/api/interviews` | `{personaId, personaName, rolePack}` |
-| GET | `/api/interviews/:id` | `{interview, summaries{n:text}, messages[], stages[]}` |
-| POST | `/api/interviews/:id/message` | `{text}` → `{reply, stage, finished}` (sinkron, bisa 10–60 detik) |
-| PUT | `/api/interviews/:id/summary` | `{stage, text}` |
-| POST | `/api/interviews/:id/generate` | `{enableJobs?[], dryRun?}` → `{personaId, jobs[], dryRunIds[]}` |
+| GET | `/api/rolepacks` | `[{id,name,description,stages[],automationIdeas[],roles[{id,title,summary,missions[],approvals[]}],limitations[]}]`; tiap babak memuat `slots[{id,question_hint,required}]` |
+| GET | `/api/interviews` | baris tabel `interviews`, terbaru dulu |
+| POST | `/api/interviews` | `{personaId, personaName?, rolePack?, update?}` → baris wawancara (`Baris` di bawah) |
+| GET | `/api/interviews/:id` | `{interview: Baris, summaries{"1":teks}, messages[{role:"user"\|"assistant",content,stage,created_at}], stages: Babak[], state: Keadaan}`; 404 bila tidak ada |
+| POST | `/api/interviews/:id/message[?stream=1]` | `{text, skip?, editLast?}` → `Giliran` |
+| POST | `/api/interviews/:id/roles` | `{roles: Peran[1..3]}` → `Keadaan` |
+| POST | `/api/interviews/:id/attachments` | `{name, dataBase64}` → `Keadaan` |
+| PUT | `/api/interviews/:id/summary` | `{stage, text}` → `{ok:true}` |
+| POST | `/api/interviews/:id/generate` | `{enableJobs?[], dryRun?, singleMission?}` → hasil di bawah |
+| POST | `/api/personas/:id/missions` | formulir misi → `{id,title,enabled,schedule}` |
+
+#### Bentuk data
+
+```jsonc
+// Baris
+{ "id": "iv-dosen-a1b2c3", "persona_id": "dosen", "role_pack": "umum", "stage": 2, "session_id": "…",
+  "status": "active",            // active | paused | generating | done | failed
+  "summaries_json": "{…}", "state_json": "{…}", "created_at": "…", "updated_at": "…" }
+
+// Babak
+{ "n": 2, "title": "Rutinitas", "goal": "…", "questions": ["…"], "coverage": 75,   // persen slot terisi (yang dilewati tidak dihitung)
+  "slots": [{ "id": "volume", "question_hint": "…", "required": true, "status": "terisi" }] }  // terisi | kurang | lewati
+
+// Keadaan
+{ "deep": true,                  // false = wawancara lama sebelum J2
+  "update": false,               // true = "Ajari lagi"
+  "stages": [/* Babak */],
+  "roles": { "status": "menunggu", "proposed": [/* Peran */], "chosen": [] },  // belum | menunggu | dipilih
+  "asking": "volume",            // slot yang sedang ditanyakan, atau null
+  "canEditLast": true,
+  "attachments": [{ "name": "rekap.csv", "bytes": 120, "at": "…" }] }
+
+// Peran (dikirim balik boleh diubah atau dibuat sendiri; hanya "title" yang wajib)
+{ "id": "manajer-marketplace", "title": "Manajer marketplace", "summary": "…",
+  "missions": ["…"], "approvals": ["…"], "pack": "marketplace", "limits": ["…"] }
+
+// Giliran
+{ "reply": "teks Claudia tanpa penanda internal", "stage": 3, "finished": false, "state": {/* Keadaan */} }
+```
+
+#### Memulai dan "Ajari lagi"
+
+- `personaId`: huruf kecil, angka, minus. Persona baru wajib `personaName`; id yang sudah dipakai → 400.
+- Tanpa `rolePack` dipakai `umum`; peran Claudia (dan pack-nya) menjadi hasil babak pembuka.
+- `update: true` ("Ajari lagi") untuk persona yang sudah ada (404 bila tidak ada). `rolePack` diabaikan, wawancara mulai
+  dari babak 2, babak 1 diisi dari persona, dan peran dari wawancara sebelumnya langsung terpilih; bila tidak ada jejaknya,
+  usulan peran cadangan berstatus `menunggu`. Dari CLI: `claudia interview --persona <id> --ajari`.
+
+#### Satu giliran
+
+`text` maksimal 20.000 karakter. Menunggu jawaban Claude (bisa 10–60 detik, batas 300 detik). Pesan baru tersimpan hanya
+bila Claude menjawab; bila gagal, tidak ada yang berubah.
+
+- `skip: true` — "Lewati pertanyaan ini": slot `asking` ditandai `lewati`. `text` boleh `""`.
+- `editLast: true` — ganti jawaban terakhir: keadaan, ringkasan, dan pesan kembali ke sebelum giliran terakhir, lalu `text`
+  dikirim sebagai jawaban baru. Hanya satu giliran ke belakang (`canEditLast`); tidak berlaku lagi setelah memilih peran.
+  Lampiran dan suntingan ringkasan sesudahnya tetap ada. Tanpa giliran yang bisa diubah → 400.
+- Babak hanya maju bila pewawancara menutup babak aktif, slot wajibnya `terisi`/`lewati`, dan ada ringkasan.
+  Bila belum, server meminta pewawancara menjawab ulang sekali.
+
+Gagal (400, pesan boleh ditampilkan): giliran sebelumnya masih dijawab, wawancara sudah selesai atau sedang dibuat
+personanya, kuota Claude habis, atau login Claude perlu diperbarui.
+
+#### Stream (`?stream=1`)
+
+`Content-Type: text/event-stream`, body dan aturan sama. Wawancara tidak ada → 404 biasa (sebelum stream dibuka).
+Giliran tetap diselesaikan dan disimpan walau sambungan terputus.
+
+| event | data | Arti |
+| --- | --- | --- |
+| `start` | `{at}` | diterima, menunggu Claude |
+| `delta` | `{text}` | potongan teks, sambungkan |
+| `reset` | `{text}` | ganti seluruh teks yang sudah tampil (mis. jawaban diminta ulang) |
+| `done` | `Giliran` | selesai; `reply` = teks akhir |
+| `error` | `{error}` | giliran gagal, tidak ada yang tersimpan |
+
+#### Peran
+
+`roles` berisi 1–3 peran (dari `proposed`, hasil gabungan, atau tulisan sendiri). Peran pertama yang terkait role pack
+lain memindahkan wawancara ke pack itu untuk babak berikutnya (tidak berlaku saat "Ajari lagi"). Pemilik juga boleh
+memilih lewat teks di chat. Kosong atau lebih dari tiga → 400.
+
+#### Lampiran
+
+`name` + isi base64 (maks 10 MB). Jenis: teks, Markdown, CSV/TSV, JSON, PDF, gambar, Excel, Word. Nama dibersihkan; nama
+sama menimpa. Claudia membacanya pada giliran berikutnya, dan saat persona dibuat berkasnya masuk Arsip persona.
+
+#### Ringkasan dan pembuatan persona
+
+`PUT …/summary` mengganti ringkasan satu babak sebelum persona dibuat.
+
+`POST …/generate` (bisa beberapa menit):
+
+- `enableJobs`: hanya misi ini yang aktif. Tanpa itu: misi dari wawancara aktif, misi bawaan role pack mati, misi lama tetap.
+- `dryRun` (bawaan `true`): antrekan uji coba. `singleMission: true`: "cukup dulu", tepat satu misi.
+
+```jsonc
+{ "personaId": "toko", "jobs": [{ "id": "…", "title": "…", "enabled": true, "schedule": "setiap hari 08:00" }],
+  "dryRunIds": [41],
+  "quality": { "weak": [{ "id": "…", "issues": ["…"] }],   // lemah pada ekstraksi pertama
+               "fixed": ["…"],                             // diperbaiki Claude satu putaran
+               "remaining": [{ "id": "…", "issues": ["…"] }],
+               "dropped": ["…"] } }                        // dibuang karena tetap tanpa kontrak misi
+```
+
+Gagal → 400 dan `status` = `failed`; boleh dicoba lagi.
+
+#### Formulir misi (tanpa wawancara)
+
+`POST /api/personas/:id/missions` — `{what (≥5), source (≥3), needsApproval, when?, title?}`. Tidak memanggil Claude;
+selalu menghasilkan kontrak misi lengkap. `when` kosong = manual; contoh `"setiap hari 08:00"`, `"Senin 07:00"`.
+Jadwal tidak dikenali → 400; persona tidak ada → 404.
 
 ### Knowledge, login, add-on
 | Metode | Path | Body / hasil |

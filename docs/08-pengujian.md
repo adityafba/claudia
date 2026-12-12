@@ -8,6 +8,7 @@
 | Integrasi alur | `packages/core/test/flow.test.ts` | `pnpm test` |
 | Multi-akun Claude (E1–E3) | `packages/core/test/accounts.test.ts` | `pnpm test` |
 | API daemon + perintah chat | `apps/daemon/test/api.test.ts`, `apps/daemon/test/accounts.test.ts` | `pnpm test` |
+| Uji penerimaan wawancara (latihan) | `apps/daemon/test/uji-wawancara.test.ts` | `pnpm test` (butuh `pnpm build:core`) |
 | Pemicu webhook | `packages/core/test/hooks.test.ts`, `apps/daemon/test/hooks.test.ts` | `pnpm test` |
 | Installer + copot bersih (stub, HOME palsu) | `packages/core/test/install-uninstall.test.ts`, stub `packages/core/test/fixtures/install-stub.sh` | `pnpm test` (butuh `pnpm build:core` untuk CLI) |
 | UI (screenshot) | skrip Playwright + Chrome | lihat di bawah |
@@ -50,6 +51,41 @@ node -e 'const f=process.env.CLAUDIA_HOME+"/config.json";const c=require(f);c.cl
 CLAUDIA_LOG_STDOUT=1 node apps/daemon/dist/main.js &
 (cd apps/web && pnpm build && CLAUDIA_HOME=$CLAUDIA_HOME pnpm start) &
 ```
+
+## Uji penerimaan wawancara
+
+`scripts/uji-wawancara.mjs` menjalankan daemon sendiri di `CLAUDIA_HOME` sementara, menjeda worker (misi yang lahir tidak
+dikerjakan), lalu tiga pemilik tiruan berwawancara lewat API: `dosen` (irit kata), `penjual` (marketplace, melantur), dan
+`cs` (admin CS yang tidak tahu istilah). Data `~/claudia` tidak disentuh.
+
+```bash
+pnpm build:core
+node scripts/uji-wawancara.mjs --palsu                              # claude palsu, gratis
+CLAUDIA_UJI_CLAUDE_ASLI=1 node scripts/uji-wawancara.mjs            # Claude ASLI, memakai kuota
+```
+
+Tanpa `CLAUDIA_UJI_CLAUDE_ASLI=1` atau `--palsu`, skrip menolak jalan (kode keluar 2). Opsi: `--skenario dosen|penjual|cs`,
+`--maks-giliran 40`, `--simpan` (simpan folder uji; selalu disimpan pada Claude asli), `--json`. `CLAUDIA_CLAUDE_BIN`
+memilih biner `claude` lain.
+
+Yang diukur per skenario:
+
+1. Wawancara sampai selesai dalam batas giliran.
+2. Tidak ada babak dilompati; setiap babak punya ringkasan.
+3. Babak ditutup hanya bila slot wajibnya terisi. `lewati` hanya diterima untuk slot yang memang boleh dilewati pemilik tiruan itu.
+4. Penanda internal tidak muncul di teks pemilik.
+5. Claudia mengusulkan 2–3 peran, ada yang relevan, dan peran terpilih menentukan role pack persona.
+6. Setiap misi punya kontrak misi lengkap.
+7. Lampiran masuk Arsip persona.
+
+Di akhir dicetak jumlah giliran pemilik, panggilan Claude, token, dan biaya. Biaya adalah jumlah `total_cost_usd` yang
+dilaporkan Claude Code (perkiraan setara harga API, bukan tagihan langganan). Kode keluar 1 bila ada butir gagal.
+
+Batas `--palsu`: claude palsu mengisi semua slot setiap dua giliran dan selalu mengusulkan tiga peran toko, jadi butir
+"usulan relevan" hanya dicatat, dan kedalaman wawancara **tidak** terbukti. Itu hanya memastikan API, gerbang babak, dan
+penilaiannya bekerja. **Uji dengan Claude asli belum pernah dijalankan.** Saat menjalankannya, ingat bahwa `claude`
+ikut membaca `~/.claude` (CLAUDE.md dan plugin global) akun yang dipakai; hasilnya bisa terpengaruh. Catat hasil di
+`docs/catatan-uji.md`.
 
 ## Screenshot UI
 
