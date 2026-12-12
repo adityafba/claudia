@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { registerChannel, unregisterChannel, logger, clip, kvGet, kvSet, paths, events, type Channel, type DB } from "@claudia/core";
+import { registerChannel, unregisterChannel, logger, clip, kvGet, kvSet, paths, events, customerApprovalParts, type Channel, type DB } from "@claudia/core";
 import { handleMessage, type ChatDeps } from "./commands.js";
 import { handleVoice } from "./voice.js";
 import { MAX_AUDIO_BYTES, SpeechError } from "@claudia/core";
@@ -166,7 +166,7 @@ export async function startWhatsApp(
         if (m.key.fromMe || !m.key.remoteJid?.endsWith("@s.whatsapp.net")) continue;
         const sender = m.key.remoteJid.split("@")[0]!;
         if (!allowed().has(sender)) {
-          log.warn({ sender }, "pesan dari nomor tidak diizinkan diabaikan");
+          log.warn({ sender: `••••${sender.slice(-4)}` }, "pesan dari nomor tidak diizinkan diabaikan");
           continue;
         }
         const audio = m.message?.audioMessage;
@@ -214,6 +214,8 @@ export async function startWhatsApp(
       await sock.sendMessage(jidOf(sender), { text: clip(text) });
     },
     async approval(n) {
+      const parts = customerApprovalParts(n);
+      if(parts){for(const num of allowed()) for(const part of parts) await sock.sendMessage(jidOf(num),{text:part});return;}
       const body = [
         `🔐 Keputusan #${n.id} — persona ${n.personaId}`,
         `Aksi: ${n.action}`,

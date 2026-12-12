@@ -245,6 +245,51 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE VIRTUAL TABLE memories_fts USING fts5(text);
     `,
   },
+  {
+    version: 6,
+    // Fase T: identitas tujuan disimpan di Keychain; database dan audit hanya memuat hash/masker.
+    sql: `
+      CREATE TABLE customer_connections (
+        id TEXT PRIMARY KEY, persona_id TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        channel TEXT NOT NULL CHECK(channel IN ('whatsapp-cloud','telegram-customer','test')),
+        enabled INTEGER NOT NULL DEFAULT 0, phone_number_id TEXT, created_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX customer_phone ON customer_connections(channel, phone_number_id) WHERE phone_number_id IS NOT NULL;
+      CREATE TABLE customer_conversations (
+        id INTEGER PRIMARY KEY, persona_id TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        connection_id TEXT NOT NULL REFERENCES customer_connections(id), channel TEXT NOT NULL,
+        customer_hash TEXT NOT NULL, customer_mask TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed')),
+        updated_at TEXT NOT NULL, UNIQUE(connection_id, customer_hash)
+      );
+      CREATE INDEX customer_persona ON customer_conversations(persona_id, updated_at);
+      CREATE TABLE customer_messages (
+        id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES customer_conversations(id),
+        direction TEXT NOT NULL CHECK(direction IN ('inbound','outbound')), channel TEXT NOT NULL,
+        external_id TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL,
+        received_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        UNIQUE(conversation_id, direction, external_id)
+      );
+      CREATE TABLE customer_runs (
+        run_id INTEGER PRIMARY KEY REFERENCES runs(id), conversation_id INTEGER NOT NULL REFERENCES customer_conversations(id),
+        message_id INTEGER NOT NULL REFERENCES customer_messages(id)
+      );
+      CREATE TABLE customer_drafts (
+        id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES customer_conversations(id),
+        message_id INTEGER NOT NULL REFERENCES customer_messages(id), run_id INTEGER NOT NULL UNIQUE REFERENCES runs(id),
+        text TEXT NOT NULL, approval_id INTEGER UNIQUE REFERENCES approvals(id),
+        status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','approved','rejected','expired','sent','uncertain')),
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE orders (
+        id INTEGER PRIMARY KEY, persona_id TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        date TEXT NOT NULL, order_id TEXT NOT NULL, product TEXT NOT NULL, qty INTEGER NOT NULL CHECK(qty > 0),
+        price REAL NOT NULL CHECK(price >= 0), status TEXT NOT NULL, marketplace TEXT NOT NULL,
+        line_key TEXT NOT NULL, UNIQUE(persona_id, marketplace, order_id, line_key)
+      );
+      CREATE INDEX orders_summary ON orders(persona_id, date, status);
+    `,
+  },
 ];
 
 export function openDb(file = paths().db): DB {

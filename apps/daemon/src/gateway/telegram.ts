@@ -1,7 +1,7 @@
 import { Bot, InlineKeyboard } from "grammy";
 import {
   registerChannel, unregisterChannel, secrets, secretKeys, logger, clip, decideApproval, addKnowledge,
-  type Channel, type ApprovalNotice,
+  type Channel, type ApprovalNotice, customerApprovalParts,
 } from "@claudia/core";
 import { handleMessage, personaForSender, type ChatDeps } from "./commands.js";
 import { handleVoice, readVoiceResponse } from "./voice.js";
@@ -87,6 +87,11 @@ export async function startTelegram(deps: ChatDeps): Promise<() => Promise<void>
     },
     async approval(n: ApprovalNotice) {
       const kb = new InlineKeyboard().text("✅ Setujui", `ap:${n.id}:y`).text("🚫 Tolak", `ap:${n.id}:n`);
+      const parts = customerApprovalParts(n);
+      if(parts){
+        for(const id of allowed()) for(const [index,part] of parts.entries()) await bot.api.sendMessage(id,part,index===parts.length-1?{reply_markup:kb}:{});
+        return;
+      }
       const body = [
         `🔐 Keputusan #${n.id} — persona ${n.personaId}`,
         `Aksi: ${n.action}`,

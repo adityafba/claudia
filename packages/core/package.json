@@ -21,11 +21,12 @@
   },
   "dependencies": {
     "croner": "^9.1.0",
+    "exceljs": "4.4.0",
     "handlebars": "^4.7.8",
     "pino": "^9.7.0",
+    "playwright-core": "^1.53.0",
     "yaml": "^2.8.0",
-    "zod": "^3.25.76",
-    "playwright-core": "^1.53.0"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

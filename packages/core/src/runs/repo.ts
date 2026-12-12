@@ -38,7 +38,7 @@ export interface RunRow {
 export interface EnqueueInput {
   personaId: string;
   prompt: string;
-  source: "schedule" | "manual" | "chat" | "web" | "approval" | "system" | "catchup" | "event";
+  source: "schedule" | "manual" | "chat" | "web" | "approval" | "system" | "catchup" | "event" | "customer";
   jobId?: string | null;
   phase?: RunPhase;
   priority?: number;
@@ -78,6 +78,7 @@ export function getRun(db: DB, id: number): RunRow | undefined {
 
 /** Judul tampilan saja; prompt dan kebijakan eksekusi tetap utuh. */
 export function runTitle(db: DB, run: Pick<RunRow, "phase" | "source" | "parent_run_id" | "prompt">): string {
+  if (run.source === "customer") return "Siapkan draf balasan pelanggan";
   if (run.phase === "approved" || run.source === "approval") {
     const actions = run.parent_run_id == null ? [] : db.prepare(
       "SELECT action FROM approvals WHERE run_id = ? AND status IN ('approved','uncertain','executed') ORDER BY id",
