@@ -1,8 +1,23 @@
+<p align="center"><img src="apps/web/public/logo.svg" width="88" alt="Logo Claudia"></p>
+
 # Claudia
 
-Framework sekali-install yang mengubah Mac mini menjadi asisten kerja pribadi berbasis **Claude Code**.
-Claudia mewawancarai pemiliknya, lalu menyusun persona, agent, aturan, login situs, dan otomasi sesuai perannya
+Asisten kerja pribadi yang mengubah Mac (idealnya Mac mini yang selalu menyala) menjadi kru AI berbasis **Claude Code**.
+Claudia mewawancarai pemiliknya, lalu menyusun persona, kru (agent), aturan, login situs, dan misi otomatis sesuai perannya
 (dosen, bisnis, developer, atau peran lain). Semua kerja AI dijalankan oleh Claude Code resmi dengan akun langganan pemilik.
+
+## Fitur
+
+- **Rasi** — antarmuka bergaya game yang tenang: persona = planet, misi = satelit, misi berjalan = komet, keputusan = cahaya emas.
+  Ada tampilan daftar yang setara untuk pembaca layar, mode kurangi gerakan, dan versi HP.
+- **Keputusan tetap di tanganmu** — aksi tulis di situs sensitif diblokir lewat daftar tool sampai kamu menyetujuinya
+  (web, Telegram, notifikasi Mac).
+- **Bot** — misi bisa dibangunkan kejadian luar lewat webhook bertanda tangan (GitHub, formulir, layanan lain).
+- **Banyak akun Claude** — pindah akun otomatis saat kuota habis (opsional), tanpa Claudia pernah memegang token.
+- **Impor persona** dari Hermes Agent, OpenClaw, atau subagent Claude Code; rahasia dan riwayat chat tidak ikut.
+- **Pembaruan satu klik** — diuji di folder terpisah dulu, kembali otomatis ke versi lama bila gagal.
+- **Pengaturan mudah** untuk semua fitur dalam bahasa sehari-hari; Ruang mesin untuk yang teknis.
+- **Claudia.app** — menu bar, notifikasi keputusan dengan tombol Setujui/Tolak, asisten penyiapan 10 langkah.
 
 ## Dokumen
 
@@ -10,20 +25,53 @@ Claudia mewawancarai pemiliknya, lalu menyusun persona, agent, aturan, login sit
 - `docs/` — arsitektur, API, desain Rasi (gaya game), teknis galaksi, aplikasi Mac, roadmap tiket, pengujian, ADR
 - `.claude/commands/` — `/tiket <kode>`, `/cek`, `/uji-mac` untuk Claude Code
 
-## Pasang (Mac mini Apple Silicon, macOS 14+)
+## Pasang (Mac Apple Silicon, macOS 14+)
+
+Pilih salah satu. Ketiganya menghasilkan instalasi yang sama di `~/claudia` dan aman diulang.
+
+### 1. Aplikasi (`.dmg`) — paling mudah
+
+Unduh `Claudia.dmg` dari halaman rilis, seret **Claudia** ke **Applications**, lalu buka. Asisten penyiapan memandu sisanya.
+Selama aplikasi belum ditandatangani Developer ID, buka pertama kali dengan **klik kanan → Buka** (macOS akan bertanya sekali).
+
+### 2. Terminal
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<org>/claudia/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/<pemilik>/claudia/main/install.sh | bash
 ```
 
-Installer aman dijalankan ulang. Ada empat langkah manual yang dipandu:
+Variabel opsional: `CLAUDIA_REPO` (URL git repo Claudia), `CLAUDIA_REF` (branch/tag), `CLAUDIA_SKIP_PMSET=1`.
 
-1. Login akun Claude (`claude` → login di browser)
-2. Izin macOS: Accessibility, Screen Recording, Screen Sharing
-3. Login Tailscale (untuk akses dari HP/laptop)
-4. Login ke situs yang dipakai agent (dilakukan saat interview)
+### 3. Minta agent coding memasangkannya
 
-Setelah selesai buka `http://localhost:3737`, buat PIN, atur kanal chat, lalu mulai interview.
+Tempel prompt ini ke Claude Code, Codex, atau agent lain yang berjalan di Mac tujuan:
+
+```text
+Pasang Claudia (asisten kerja berbasis Claude Code) di Mac ini dan pastikan berjalan.
+
+1. Periksa prasyarat: macOS 14 atau lebih baru, Apple Silicon (`sw_vers`, `uname -m`), ruang disk >= 5 GB.
+   Laporkan dan berhenti bila tidak memenuhi.
+2. Jalankan installer resmi dan tunggu sampai selesai:
+   curl -fsSL https://raw.githubusercontent.com/<pemilik>/claudia/main/install.sh | bash
+   Bila gagal, baca ~/claudia/logs/install.log, perbaiki penyebabnya, lalu jalankan ulang (installer aman diulang).
+   Jangan memakai pnpm global; installer memakai versi pnpm yang dikunci proyek.
+3. Langkah ini HARUS dilakukan pemilik sendiri — berhenti, jelaskan, dan tunggu konfirmasi saya untuk masing-masing:
+   - login akun Claude: jalankan `claude` lalu login di browser;
+   - izin macOS (Accessibility, Screen Recording, Screen Sharing) di System Settings;
+   - membuat PIN web di http://127.0.0.1:3737 (atau `claudia set-pin <pin>` yang saya ketik sendiri);
+   - token bot Telegram dan login situs (Claudia dan kamu tidak pernah mengetik password saya).
+4. Jalankan `claudia doctor` dan perbaiki setiap butir "gagal" yang tidak butuh tindakan saya (`claudia doctor --fix`).
+5. Opsional, bila saya memakai Hermes Agent, OpenClaw, atau subagent Claude Code:
+   `claudia persona impor --daftar`, tunjukkan pratinjau (`--pratinjau`), dan impor hanya setelah saya setuju.
+6. Laporkan: versi terpasang (`claudia --version`), hasil `claudia doctor`, alamat web UI, dan langkah manual yang masih tersisa.
+Jangan menyimpan atau menampilkan token, password, atau kunci API apa pun.
+```
+
+### Setelah terpasang
+
+Langkah manual yang dipandu: login akun Claude, izin macOS, login Tailscale (akses dari HP/laptop), dan login ke situs
+yang dipakai kru. Lalu buka `http://localhost:3737`, buat PIN, dan pilih **Persona baru** — atau **Impor persona** bila
+sudah punya persona di aplikasi lain.
 
 ## Cara kerja
 
@@ -107,10 +155,12 @@ memulihkannya bila skema database berubah (paksa dengan `--db`, tolak dengan `--
 
 ## Pengembangan (Linux/macOS)
 
+Gunakan pnpm yang dikunci proyek (`corepack pnpm …` atau `npx -y pnpm@10.28.0 …`), bukan pnpm global versi lain.
+
 ```bash
 pnpm install
 pnpm build
-pnpm test                       # 42 tes unit, integrasi, dan API (memakai claude palsu)
+pnpm test                       # tes core + daemon (memakai claude palsu); web: pnpm --filter @claudia/web test
 
 export CLAUDIA_HOME=/tmp/claudia-dev CLAUDIA_SECRETS=file
 node apps/cli/dist/main.js init
@@ -128,3 +178,16 @@ Untuk mencoba tanpa akun Claude, setel `claudeBin` di `config.json` ke `packages
 - Rahasia (token bot, API key add-on) di macOS Keychain; tidak pernah ditulis ke folder persona.
 - Password situs tidak pernah disimpan; agent memakai cookie sesi dari login manual.
 - Kanal chat hanya melayani pengirim di allowlist.
+
+## Aplikasi Mac (pengembangan)
+
+```bash
+cd apps/mac && swift build && swift test
+apps/mac/scripts/bundle.sh                 # build/Claudia.app (ditandatangani ad-hoc)
+apps/mac/scripts/bundle.sh --with-runtime  # + Node dan aplikasi web/daemon di dalam bundle
+apps/mac/scripts/release.sh                # .dmg (notarisasi butuh Developer ID)
+```
+
+---
+
+<p align="center"><sub>Claudia by a.f.b.a</sub></p>
