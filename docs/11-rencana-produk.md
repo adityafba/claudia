@@ -27,7 +27,8 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Copot bersih | Manifest instalasi, `claudia uninstall --bersih`, mode coba `CLAUDIA_COBA=1` | Selesai (uji nyata di Mac menunggu pemilik) |
 | Fase J | Input suara (whisper lokal, mic di chat interview; voice note WA/Telegram setelah setup) + interview tuntas bergaya chat Claude dengan arah peran (marketplace, CS, …) | Dikerjakan |
 | Fase K | Ingatan & konteks terhubung: ingatan pemilik + persona + jejak misi, claude-mem, kendali lihat/ubah/lupakan | Dikerjakan |
-| Analisa | Analisa kekurangan oleh Claude Fable (`docs/13`) | Dikerjakan |
+| Analisa | Analisa kekurangan oleh Claude Fable (`docs/13`) | Selesai — kesimpulan: belum siap untuk orang awam; P0 ditindaklanjuti |
+| Fase S | Pengerasan pagar keamanan dari analisa (I1 agent bisa menulis kebijakannya sendiri, I2–I6) | Dikerjakan |
 | Fase L | Claudia memakai Orca: delegasi tugas ke agent lain (Codex/Gemini/GLM), persona ↔ bot Orca, konektor Gmail/Slack dengan approval | Dikerjakan |
 | Fase D | Claudia.app (SwiftPM): menu bar, notifikasi approval, setup assistant, jendela utama, launch agent | Selesai (Developer ID, notarisasi, Sparkle menunggu akun Apple) |
 
