@@ -40,11 +40,11 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
 struct DaemonClient {
     private static let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
 
-    static func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) throws -> URLRequest {
+    static func request(_ path: String, method: String = "GET", body: [String: Any]? = nil, timeout: TimeInterval = 20) throws -> URLRequest {
         let config = try AppConfiguration.load()
         var request = URLRequest(url: config.daemonURL.appendingPathComponent(path))
         request.httpMethod = method
-        request.timeoutInterval = 20
+        request.timeoutInterval = timeout
         request.setValue("Bearer \(config.apiToken)", forHTTPHeaderField: "Authorization")
         if let body {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -53,8 +53,8 @@ struct DaemonClient {
         return request
     }
 
-    static func data(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> Data {
-        let (data, response) = try await session.data(for: request(path, method: method, body: body))
+    static func data(_ path: String, method: String = "GET", body: [String: Any]? = nil, timeout: TimeInterval = 20) async throws -> Data {
+        let (data, response) = try await session.data(for: request(path, method: method, body: body, timeout: timeout))
         guard let http = response as? HTTPURLResponse else { throw ClientError.unavailable }
         guard (200..<300).contains(http.statusCode) else { throw ClientError.rejected(http.statusCode) }
         return data
@@ -64,7 +64,11 @@ struct DaemonClient {
         try JSONDecoder().decode(T.self, from: await data(path))
     }
 
-    static func post(_ path: String, body: [String: Any] = [:]) async throws {
-        _ = try await data(path, method: "POST", body: body)
+    static func post(_ path: String, body: [String: Any] = [:], timeout: TimeInterval = 20) async throws {
+        _ = try await data(path, method: "POST", body: body, timeout: timeout)
+    }
+
+    static func post<T: Decodable>(_ path: String, body: [String: Any] = [:], timeout: TimeInterval = 20) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await data(path, method: "POST", body: body, timeout: timeout))
     }
 }

@@ -44,6 +44,14 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         await deliver(id: UUID().uuidString, content: content)
     }
 
+    func updateResult(title: String, body: String, openSettings: Bool) async {
+        let content = UNMutableNotificationContent()
+        content.title = String(title.prefix(200))
+        content.body = String(body.prefix(500))
+        if openSettings { content.categoryIdentifier = "UPDATE" }
+        await deliver(id: "update-check", content: content)
+    }
+
     func removeApproval(_ id: Int) {
         center.removeDeliveredNotifications(withIdentifiers: ["approval-\(id)"])
     }
@@ -62,7 +70,17 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        guard response.notification.request.content.categoryIdentifier == "APPROVAL",
+        let category = response.notification.request.content.categoryIdentifier
+        if category == "UPDATE" {
+            Task { @MainActor in
+                if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+                    model?.openMain("/pengaturan#pembaruan")
+                }
+                completionHandler()
+            }
+            return
+        }
+        guard category == "APPROVAL",
               let id = response.notification.request.content.userInfo["approvalID"] as? Int, id > 0 else {
             completionHandler(); return
         }
