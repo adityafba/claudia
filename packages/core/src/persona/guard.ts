@@ -131,7 +131,8 @@ export function guardPersona(db: DB, id: string, ctx: GuardContext): GuardResult
     kvSet(db, anchorKey(id), head);
     audit(db, "system", "persona.anchored", id, { commit: head, reason: "pertama" });
   }
-  if (!pgit(dir, ["cat-file", "-e", `${trusted}^{commit}`]).ok) {
+  // HEAD yang sama dengan jangkar berarti commit-nya ada; pemeriksaan objek hanya perlu bila berbeda.
+  if (head !== trusted && !pgit(dir, ["cat-file", "-e", `${trusted}^{commit}`]).ok) {
     return fatal(`Versi tepercaya persona "${id}" tidak ditemukan di riwayatnya. Pulihkan dari cadangan, atau jalankan: claudia persona terapkan ${id}`);
   }
 

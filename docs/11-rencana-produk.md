@@ -33,7 +33,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Fase J | Input suara (whisper lokal, mic di chat interview; voice note WA/Telegram setelah setup) + interview tuntas bergaya chat Claude dengan arah peran (marketplace, CS, …) | Belum diuji nyata (whisper asli dicoba sekali; voice note kanal, izin mikrofon aplikasi Mac, dan wawancara dengan Claude asli belum: `scripts/uji-wawancara.mjs`) |
 | Fase K | Ingatan & konteks terhubung: ingatan pemilik + persona + jejak misi, claude-mem, kendali lihat/ubah/lupakan | Belum diuji nyata (claude palsu) |
 | Analisa | Analisa kekurangan oleh Claude Fable (`docs/13`) | Selesai — kesimpulan: belum siap untuk orang awam. P0 baru sebagian: B1, B2, C1 lewat J2; I1 dikerjakan (Fase S); A1, A2, A4, C3, E7 belum |
-| Fase S | Pengerasan pagar keamanan dari analisa (I1 agent bisa menulis kebijakannya sendiri, I2–I6) | Dikerjakan (belum digabung ke `main`) |
+| Fase S | Pengerasan pagar keamanan dari analisa (I1 agent bisa menulis kebijakannya sendiri, I2–I6) | Belum diuji nyata (claude palsu): I1–I6 dikerjakan, ADR-15; uji Claude asli di `docs/08`, bagian "Pagar keamanan (Fase S)" |
 | Fase L | Claudia memakai Orca: delegasi tugas ke agent lain (Codex/Gemini/GLM), persona ↔ bot Orca, konektor Gmail/Slack dengan approval | Sebagian, belum diuji nyata; konektor non-Orca dan agent lain (L7) belum |
 | Fase D | Claudia.app (SwiftPM): menu bar, notifikasi approval, setup assistant, jendela utama, launch agent | Belum diuji nyata (build dan tes Swift lulus; menu, notifikasi, pendaftaran layanan belum dicoba; Developer ID, notarisasi, Sparkle menunggu akun Apple) |
 

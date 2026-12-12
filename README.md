@@ -19,7 +19,7 @@ Claudia mewawancarai pemiliknya, lalu menyusun persona, kru (agent), aturan, log
 - **Impor persona** dari Hermes Agent, OpenClaw, atau subagent Claude Code; rahasia dan riwayat chat tidak ikut.
 - **Pembaruan satu klik** — diuji di folder terpisah dulu, kembali otomatis ke versi lama bila gagal.
 - **Pengaturan mudah** untuk semua fitur dalam bahasa sehari-hari; Ruang mesin untuk yang teknis.
-- **Claudia.app** — menu bar, notifikasi keputusan dengan tombol Setujui/Tolak, asisten penyiapan 10 langkah.
+- **Claudia.app** — menu bar, notifikasi keputusan dengan tombol Setujui/Tolak, asisten penyiapan 11 langkah (termasuk penjelasan privasi).
 
 ## Dokumen
 
