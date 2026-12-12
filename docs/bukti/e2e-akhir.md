@@ -141,15 +141,53 @@ Tidak ada di `claudia.db` (`.dump`: 0), `audit_log`, `logs/*.log`, log stdout da
 
 Commit (atas `main`): lihat `git log` — `Perbaiki: muat ulang wawancara selesai…`, `…langkah sistem…`, `…halaman 404 dan galat…`, `…pemilih persona di HP…`.
 
-## Terbuka (tidak diperbaiki; semuanya kecil / di luar lingkup QA)
+## Terbuka — tindak lanjut polesan QA (2026-12-12)
 
-1. **fake-claude tidak bisa menyelesaikan wawancara/ekstraksi persona**: mode pengembangan di `CLAUDE.md` tidak bisa menamatkan alur "Persona baru" tanpa pembungkus. Usul: mode `FAKE_MODE=interview` di `fake-claude.mjs`.
-2. `next start` memperingatkan `output: "standalone"` (docs/README dan perintah QA memakainya). Jalan, tetapi docs sebaiknya memakai `node .next/standalone/server.js` atau `next.config` tanpa standalone di pengembangan.
-3. Peringatan konsol `THREE.Clock deprecated` dari three.js/@react-three/fiber (bukan galat).
-4. Sumber pembaruan hanya bisa diatur lewat Terminal (`claudia update --sumber`); di Pengaturan, "Periksa sekarang" nonaktif sampai itu. Bertentangan dengan permintaan "pengaturan mudah untuk semua fitur" — saran: kolom alamat sumber di bagian Pembaruan.
-5. Run fase `approved` tampil di HUD/log dengan judul prompt internal ("Keputusan pemilik atas permintaan approval sebelumnya: …"); sebaiknya "Lanjutan setelah izin: <aksi>".
-6. Pilihan misi di Pengaturan → Bot & pemicu memakai id mentah (`dosen-informatika / tugas-baru-webhook`), bukan nama persona/misi.
-7. Memuat ulang wawancara di babak terakhir melewati kartu ringkasan Bab 5 (langsung ke "Lahirkan planet").
+Enam cacat diperbaiki; satu peringatan dependensi diperiksa dan sengaja dipertahankan sesuai lingkup tugas. Masing-masing punya tes dan commit `Perbaiki: …` sendiri.
+
+| # | Hasil | Perubahan dan tes |
+| --- | --- | --- |
+| 1 | **Diperbaiki** | `fake-claude.mjs` otomatis mengenali folder wawancara, bertanya lalu menutup setiap babak setelah dua giliran, dan menghasilkan JSON persona valid saat ekstraksi. Tanpa env/skrip pembungkus tambahan. `flow.test.ts` menjalankan proses fake asli untuk semua babak → generate → persona tersimpan + run dry diantrekan. |
+| 2 | **Diperbaiki** | `output: standalone` tetap. Layanan CLI memakai `apps/web/.next/standalone/apps/web/server.js` jika ada (`PORT=3737 HOSTNAME=127.0.0.1`), dengan `next start` sebagai cadangan. Build web menyalin static/public lewat skrip Node lintas platform. Tes pemilihan server dan salinan aset; README/CLAUDE diperbarui. Curl standalone: login, CSS, icon semuanya 200; bundel Mac dengan runtime lulus. |
+| 3 | **Diperiksa; dipertahankan** | Sumber tepat: `@react-three/fiber/dist/events-*.js`, `clock: new THREE.Clock()` (versi terpasang 9.8.2). Tidak ada konstruksi Clock di scene Claudia. Tes `lib/three-clock.test.ts` memastikan asal ini. Tidak menaikkan dependensi atau mengganti clock internal library; catatan ada di CLAUDE. |
+| 4 | **Diperbaiki** | `PUT /api/update/source {url}` memakai `setUpdateSource` yang sama dengan CLI; hanya HTTPS, SSH, atau path lokal absolut; galat Indonesia; 401 tanpa token/409 saat pembaruan berjalan. Cache sumber lama dibuang. Kolom bersama di Pengaturan → Pembaruan dan UpdateCard Ruang mesin; simpan memperbarui status dan mengaktifkan Periksa sekarang. Tes route dan helper masukan. |
+| 5 | **Diperbaiki** | API daftar/detail run, galaxy aktif, dan event `run.started` menyediakan `title`. Fase approved atau sumber approval memakai `Lanjutan setelah izin: <aksi>` dari approval induk yang disetujui/sedang dieksekusi/sudah selesai; fallback tanpa aksi tersedia. HUD, log, laporan, transmisi, dan label notifikasi lanjutan memakai judul ini. Tes multiaksi (termasuk penolakan), status setelah eksekusi, API/event/galaxy, dan helper/reducer web; kontrak docs/02 diperbarui. |
+| 6 | **Diperbaiki** | `/api/jobs` menambah `persona_name` dan `title` dari YAML terbaru, dibaca sekali per persona per permintaan. Kedua pemilih serta daftar pemicu memakai `Nama persona · Judul misi`; id tetap sebagai teks pendamping/cadangan. Tes metadata API yang mengikuti suntingan YAML dan helper label. |
+| 7 | **Diperbaiki** | Derivasi pemulihan wawancara menjaga Bab 5 sebagai ringkasan yang perlu diperiksa bila babak selesai tetapi persona belum dibuat. Status done tetap memulihkan langkah lahir dan daftar misinya. Tiga tes unit mencakup selesai-belum-generate, done, serta bab aktif/ringkasan kosong/pack kosong. |
+
+### Bukti polesan
+
+Branch `adityafba/polish-qa` direbase di atas `main` (`e0985a8`) sebelum commit terakhir.
+Semua perintah paket memakai `npx -y pnpm@10.28.0`; tidak menambah dependensi atau memasukkan perubahan lockfile.
+Workspace sejak awal membawa perubahan `pnpm-lock.yaml`; isinya dipertahankan byte demi byte dan tidak di-commit.
+
+Chrome melalui Playwright, **mode dev** (`CLAUDIA_WEB_DIST=.next-dev`), rumah uji sementara dengan `CLAUDIA_SECRETS=file`,
+fake Claude bawaan, dan PIN uji. Repo aplikasi untuk menguji perubahan sumber adalah clone sementara; origin repo kerja tidak disentuh.
+Tidak memakai launchd, Keychain, akun Claude asli, bot, atau remote git jaringan.
+
+- Persona **Dosen Polesan** (`iv-dosen-polesan-35e4e1`): lima bab selesai, reload saat Bab 5 menampilkan **Benar begini?** sebelum generasi; generate → reload done → Luncurkan → tiga dry-run #1–3 sukses.
+- Sumber: URL HTTP ditolak dengan pesan Indonesia; path repo lokal tersimpan; Periksa sekarang menjadi aktif dan berhasil memeriksa rilis dari repo lokal; UpdateCard menampilkan sumber yang sama. Cek tambahan di standalone juga menyimpan/mengganti sumber dari UpdateCard.
+- Pemicu: **Dosen Polesan · Tugas baru masuk** terlihat pada kedua pemilih dan daftar setelah pemicu dibuat; rahasia ditutup sebelum screenshot.
+- Approval #1 disetujui lewat halaman keputusan; run lanjutan #5 sukses. Judul **Lanjutan setelah izin: Kirim laporan perkuliahan** terlihat di transmisi, HUD setelah reload, /log, dan heading /log/5. Data API menyajikan judul yang sama.
+- Kedua penelusuran dev: 0 `pageerror`.
+
+Screenshot di `/private/tmp/claude-502/s/242483329565/scratchpad/screens/polish-*.png`:
+`01-persona-siap`, `01-planet-diluncurkan`, `07-bab5-setelah-reload`,
+`04-sumber-pengaturan`, `04-sumber-mesin`,
+`06-pilihan-pemicu`, `06-pilihan-mesin`, `06-daftar-pengaturan`, `06-daftar-mesin`,
+`05-transmisi-lanjutan`, `05-hud-lanjutan`, `05-log-lanjutan`, `05-laporan-lanjutan`.
+Tambahan HP 390×844 di standalone: `04-sumber-hp`, `06-daftar-hp` (0 pageerror).
+
+Standalone dijalankan di **127.0.0.1:3737** dengan hasil build yang sama:
+`PORT=3737 HOSTNAME=127.0.0.1 node apps/web/.next/standalone/apps/web/server.js`.
+`curl /login` → **200 text/html**, `curl /_next/static/css/64e870f1fed043b0.css` → **200 text/css**,
+`curl /icon.svg` → **200 image/svg+xml**. Tidak ada peringatan `next start`.
+
+Gate akhir polesan: **build:core lulus; test core 113 + daemon 54 lulus; typecheck kelima paket lulus;
+web 199 tes Vitest + 1 tes skrip Node lulus; build web lulus; swift build dan swift test (10 tes) lulus**.
+`apps/mac/scripts/bundle.sh --with-runtime` juga lulus: 156 paket runtime disalin, plist valid, codesign dan verifikasi bundle sukses.
+Ini memeriksa pembuatan bundle; membuka aplikasi/layanan Mac sungguhan tetap di luar uji ini.
+Daemon dan kedua server web QA sudah dihentikan; port 3737/3738 kembali bebas.
 
 ## Tidak diuji (butuh Mac mini sungguhan / akun)
 

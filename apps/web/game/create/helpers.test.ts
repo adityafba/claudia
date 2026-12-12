@@ -15,8 +15,9 @@ import {
   sliceProgressiveChunks,
   slugFromName,
   validatePersonaInput,
+  restoreInterviewProgress,
 } from "./helpers";
-import type { ProposedMission, RoleStage } from "./types";
+import type { InterviewDetailDto, ProposedMission, RoleStage } from "./types";
 
 const STAGES: RoleStage[] = [
   { n: 1, title: "Identitas", goal: "Kenali peran" },
@@ -25,6 +26,24 @@ const STAGES: RoleStage[] = [
   { n: 4, title: "Knowledge", goal: "Dokumen rujukan" },
   { n: 5, title: "Batas dan izin", goal: "Aturan izin" },
 ];
+
+describe("pulihkan bab terakhir sebelum melahirkan planet", () => {
+  const detail: InterviewDetailDto = {
+    interview: { id: "iv-uji", persona_id: "uji", role_pack: "dosen", stage: 6, session_id: null, status: "active", created_at: "", updated_at: "" },
+    stages: STAGES, messages: [], summaries: { "1": "Identitas", "2": "Rutinitas", "3": "Sistem", "4": "Arsip", "5": "Minta izin sebelum mengirim" },
+  };
+  it("stage melewati Bab 5 tetapi belum digenerasi: tampilkan Benar begini dahulu", () => {
+    expect(restoreInterviewProgress(detail)).toEqual({ step: "dialogue", pendingReviewStage: 5, confirmedStages: new Set([1, 2, 3, 4]) });
+  });
+  it("persona sudah dibuat: pulihkan langkah lahir tanpa generasi ulang", () => {
+    expect(restoreInterviewProgress({ ...detail, interview: { ...detail.interview, status: "done" } })).toEqual({ step: "birth", pendingReviewStage: null, confirmedStages: new Set([1, 2, 3, 4, 5]) });
+  });
+  it("bab belum selesai, ringkasan kosong, atau pack kosong tidak membuat kartu palsu", () => {
+    expect(restoreInterviewProgress({ ...detail, interview: { ...detail.interview, stage: 5 } }).pendingReviewStage).toBeNull();
+    expect(restoreInterviewProgress({ ...detail, summaries: { "5": " " } }).pendingReviewStage).toBeNull();
+    expect(restoreInterviewProgress({ ...detail, stages: [] }).pendingReviewStage).toBeNull();
+  });
+});
 
 describe("slugFromName", () => {
   it("mengubah nama peran menjadi slug huruf kecil, angka, dan tanda hubung", () => {

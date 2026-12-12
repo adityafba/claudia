@@ -13,6 +13,7 @@ import {
   fallbackNameFromId,
   findNewlyCompletedStage,
   resolveClassColorVar,
+  restoreInterviewProgress,
 } from "./helpers";
 import type {
   CreateStep,
@@ -159,19 +160,14 @@ export function PersonaCreateWizard() {
         if (cancelled) return;
         setDetail(d);
         setAnimateLatest(false);
-        setPendingReviewStage(null);
-
-        // Bab yang sudah selesai sebelum muat ulang dianggap sudah dilihat; tetap bisa diklik untuk diedit.
-        const doneBefore = new Set<number>();
-        for (const s of d.stages) {
-          if (s.n < d.interview.stage && d.summaries[String(s.n)]) doneBefore.add(s.n);
-        }
-        confirmedStagesRef.current = doneBefore;
+        const progress = restoreInterviewProgress(d);
+        setPendingReviewStage(progress.pendingReviewStage);
+        confirmedStagesRef.current = progress.confirmedStages;
 
         const stored = loadStoredName(id);
         let displayName = stored ?? fallbackNameFromId(d.interview.persona_id);
 
-        if (d.interview.status === "done") {
+        if (progress.step === "birth") {
           try {
             const pDetail = await api<PersonaDetailDto>("GET", `/personas/${d.interview.persona_id}`);
             if (!cancelled && pDetail.spec) {
