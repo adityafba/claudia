@@ -1,14 +1,57 @@
+# ---------- Dependensi ----------
 node_modules/
+.pnpm-store/
+
+# ---------- Hasil build ----------
 dist/
 .next/
 .next-dev/
-test-results/
+out/
 *.tsbuildinfo
-.claudia-dev/
-coverage/
-.orca-specs/
 apps/mac/.build/
 apps/mac/build/
+*.dmg
+*.app/
 
+# ---------- Tes & laporan ----------
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.vitest-cache/
+
+# ---------- Data & rahasia lokal (jangan pernah di-commit) ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+.claudia-dev/
+.local-session
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# ---------- Log & berkas sementara ----------
+*.log
+logs/
+tmp/
+*.tmp
+*.swp
+
+# ---------- Media hasil render (proyek video ada di luar repo) ----------
+*.mp4
+*.mov
+*.mp3
+*.wav
+*.m4a
+
+# ---------- Alat & editor ----------
 .DS_Store
-.impeccable/hook.cache.json
+.idea/
+.vscode/
+.claude/settings.local.json
+**/.impeccable/hook.cache.json
+.orca-specs/
