@@ -29,7 +29,7 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 | GET | `/api/jobs` | baris tabel `jobs` + `schedule_label` |
 | POST | `/api/jobs/:persona/:job/run` | `{dry?: boolean}` → `{runId}` |
 | POST | `/api/jobs/:persona/:job/toggle` | `{enabled}` (menulis persona.yaml) |
-| GET | `/api/runs?persona&status&limit&offset` | baris `runs` + `status_label` |
+| GET | `/api/runs?persona&status&since&until&limit&offset` | baris `runs` + `status_label`; `since`/`until` = ISO (waktu run dibuat) |
 | GET | `/api/runs/:id` | `{run, steps[{kind: teks|tool|hasil|error|sistem, text}], approvals[]}` |
 | POST | `/api/runs` | `{persona, prompt}` → `{runId}` |
 | POST | `/api/runs/:id/cancel` | batalkan queued/running/deferred/blocked |
@@ -55,6 +55,7 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
 | GET | `/api/knowledge/:persona` | `persona` boleh `shared` |
+| GET | `/api/knowledge/:persona/search?q&limit` | `{results[{title,path,snippet}]}` — teks penuh persona + Bersama |
 | POST | `/api/knowledge/:persona` | `{name, base64, note?}` → `{path, indexed}` (maks 50 MB) |
 | DELETE | `/api/knowledge/:persona/:name` | |
 | GET | `/api/profiles` | baris `browser_profiles` |

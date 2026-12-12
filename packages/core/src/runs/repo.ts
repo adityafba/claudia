@@ -152,7 +152,7 @@ export function claimNextRun(db: DB, concurrency: number, now = new Date()): Run
 
 export function listRuns(
   db: DB,
-  opts: { personaId?: string; status?: string; limit?: number; offset?: number } = {},
+  opts: { personaId?: string; status?: string; since?: string; until?: string; limit?: number; offset?: number } = {},
 ): RunRow[] {
   const where: string[] = [];
   const args: unknown[] = [];
@@ -163,6 +163,15 @@ export function listRuns(
   if (opts.status) {
     where.push("status = ?");
     args.push(opts.status);
+  }
+  // Rentang waktu (untuk penggeser waktu Rasi): berdasarkan waktu run dibuat.
+  if (opts.since) {
+    where.push("created_at >= ?");
+    args.push(opts.since);
+  }
+  if (opts.until) {
+    where.push("created_at <= ?");
+    args.push(opts.until);
   }
   const sql = `SELECT * FROM runs ${where.length ? "WHERE " + where.join(" AND ") : ""}
     ORDER BY id DESC LIMIT ? OFFSET ?`;

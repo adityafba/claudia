@@ -51,6 +51,27 @@ describe("API daemon", () => {
     const dec = await app.inject({ method: "POST", url: `/api/approvals/${id}/decide`, headers: auth, payload: { decision: "approved" } });
     expect(dec.statusCode).toBe(200);
   });
+  it("daftar run bisa difilter rentang waktu; tanggal tidak valid ditolak", async () => {
+    const before = new Date(Date.now() - 1000).toISOString();
+    const run = enqueueRun(db, { personaId: "dosen", source: "manual", prompt: "rentang" });
+    const inRange = (await app.inject({ url: `/api/runs?since=${encodeURIComponent(before)}&limit=200`, headers: auth })).json();
+    expect(inRange.some((r: { id: number }) => r.id === run.id)).toBe(true);
+    const past = (await app.inject({ url: `/api/runs?until=${encodeURIComponent(before)}&limit=200`, headers: auth })).json();
+    expect(past.some((r: { id: number }) => r.id === run.id)).toBe(false);
+    const bad = await app.inject({ url: "/api/runs?since=kemarin", headers: auth });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error).toMatch(/tanggal ISO/);
+  });
+  it("arsip bisa dicari teks penuh", async () => {
+    const add = await app.inject({
+      method: "POST", url: "/api/knowledge/dosen", headers: auth,
+      payload: { name: "silabus.md", base64: Buffer.from("Silabus algoritma pemrograman semester ganjil").toString("base64") },
+    });
+    expect(add.statusCode).toBe(200);
+    const hit = (await app.inject({ url: "/api/knowledge/dosen/search?q=algoritma", headers: auth })).json();
+    expect(hit.results[0].title).toMatch(/silabus/);
+    expect((await app.inject({ url: "/api/knowledge/dosen/search?q=", headers: auth })).json().results).toEqual([]);
+  });
   it("setel PIN sekali; ganti PIN butuh PIN lama", async () => {
     expect((await app.inject({ method: "POST", url: "/api/auth/set-pin", headers: auth, payload: { pin: "2468" } })).statusCode).toBe(200);
     expect((await app.inject({ method: "POST", url: "/api/auth/set-pin", headers: auth, payload: { pin: "1357" } })).statusCode).toBe(403);

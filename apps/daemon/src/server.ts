@@ -226,11 +226,19 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   /* ---------------- run ---------------- */
 
-  app.get<{ Querystring: { persona?: string; status?: string; limit?: string; offset?: string } }>("/api/runs", async (req) => {
+  app.get<{ Querystring: { persona?: string; status?: string; since?: string; until?: string; limit?: string; offset?: string } }>("/api/runs", async (req) => {
     const q = req.query;
+    const iso = (v: string | undefined, name: string) => {
+      if (!v) return undefined;
+      const t = Date.parse(v);
+      if (!Number.isFinite(t)) throw new HttpError(400, `Parameter ${name} harus tanggal ISO.`);
+      return new Date(t).toISOString();
+    };
     return listRuns(db, {
       personaId: q.persona || undefined,
       status: q.status || undefined,
+      since: iso(q.since, "since"),
+      until: iso(q.until, "until"),
       limit: Math.min(Number(q.limit ?? 50) || 50, 200),
       offset: Number(q.offset ?? 0) || 0,
     }).map((r) => ({ ...r, status_label: STATUS_LABEL[r.status] }));
@@ -315,6 +323,13 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   /* ---------------- knowledge ---------------- */
 
   app.get<{ Params: { persona: string } }>("/api/knowledge/:persona", async (req) => listKnowledge(req.params.persona as string));
+
+  // Pencarian teks penuh untuk Arsip (persona + "Bersama").
+  app.get<{ Params: { persona: string }; Querystring: { q?: string; limit?: string } }>("/api/knowledge/:persona/search", async (req) => {
+    const q = (req.query.q ?? "").slice(0, 200);
+    const limit = Math.min(Math.max(Number(req.query.limit ?? 20) || 20, 1), 50);
+    return { results: q.trim() ? searchKnowledge(db, req.params.persona, q, limit) : [] };
+  });
 
   app.post<{ Params: { persona: string } }>("/api/knowledge/:persona", async (req) => {
     const b = parse(z.object({ name: z.string().min(1), base64: z.string(), note: z.string().max(500).optional() }), req.body);
