@@ -28,6 +28,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Fase J | Input suara (whisper lokal, mic di chat interview; voice note WA/Telegram setelah setup) + interview tuntas bergaya chat Claude dengan arah peran (marketplace, CS, …) | Dikerjakan |
 | Fase K | Ingatan & konteks terhubung: ingatan pemilik + persona + jejak misi, claude-mem, kendali lihat/ubah/lupakan | Dikerjakan |
 | Analisa | Analisa kekurangan oleh Claude Fable (`docs/13`) | Dikerjakan |
+| Fase L | Claudia memakai Orca: delegasi tugas ke agent lain (Codex/Gemini/GLM), persona ↔ bot Orca, konektor Gmail/Slack dengan approval | Dikerjakan |
 | Fase D | Claudia.app (SwiftPM): menu bar, notifikasi approval, setup assistant, jendela utama, launch agent | Selesai (Developer ID, notarisasi, Sparkle menunggu akun Apple) |
 
 ## Rilis
