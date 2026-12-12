@@ -21,6 +21,8 @@ interface UpdateStatus {
   previous: { version: string; commit: string } | null;
 }
 
+const chk = { display: "flex", gap: 8, alignItems: "center", fontWeight: 400, margin: 0, width: "auto" } as const;
+const chkIn = { width: "auto", flex: "none", margin: 0 } as const;
 const label = (l: { version: string; commit: string; ref: string }) => (l.ref === "main" ? `main ${l.commit.slice(0, 7)}` : `v${l.version}`);
 
 /**
@@ -107,10 +109,10 @@ export default function UpdateCard() {
             </div>
           </div>
           <div className="row" style={{ marginTop: 8 }}>
-            <label className="small"><input type="checkbox" checked={data.autoCheck} onChange={(e) => saveSettings({ autoCheck: e.target.checked })} /> Periksa pembaruan tiap hari dan beri tahu saya</label>
+            <label className="small" style={chk}><input type="checkbox" style={chkIn} checked={data.autoCheck} onChange={(e) => saveSettings({ autoCheck: e.target.checked })} /> Periksa pembaruan tiap hari dan beri tahu saya</label>
           </div>
           <div className="row" style={{ marginTop: 4 }}>
-            <label className="small"><input type="checkbox" checked={data.autoInstall} onChange={(e) => saveSettings({ autoInstall: e.target.checked })} /> Pasang otomatis dini hari bila tidak ada pekerjaan berjalan</label>
+            <label className="small" style={chk}><input type="checkbox" style={chkIn} checked={data.autoInstall} onChange={(e) => saveSettings({ autoInstall: e.target.checked })} /> Pasang otomatis dini hari bila tidak ada pekerjaan berjalan</label>
           </div>
           {data.checkError && <p className="small" style={{ color: "var(--warn)", marginTop: 8 }}>Pemeriksaan terakhir gagal: {data.checkError}</p>}
 
