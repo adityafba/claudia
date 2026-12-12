@@ -96,7 +96,6 @@ private struct SetupView: View {
     @State private var step = 1
     @State private var greetingDrawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let gold = Color(red: 0.95, green: 0.71, blue: 0.27)
     private let titles = ["Halo, saya Claudia", "Mari berkenalan", "Siapkan mesin", "Hubungkan Claude Code",
                           "Izinkan saya membantu", "Mac yang selalu siap", "Bawa Claudia bersamamu", "Pilih tempat mengobrol",
                           "Lindungi ruang kerjamu", "Ceritakan pekerjaanmu"]
@@ -105,30 +104,66 @@ private struct SetupView: View {
         ZStack {
             Starfield()
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Image(systemName: "sparkle").foregroundStyle(gold)
-                    Text("Claudia").font(.system(size: 17, weight: .semibold))
+                HStack(spacing: 10) {
+                    ClaudiaLogoMark(size: 26)
+                    Text("CLAUDIA")
+                        .font(.system(size: 16, weight: .semibold))
+                        .tracking(2.4)
+                        .foregroundStyle(ClaudiaTokens.star)
                     Spacer()
-                    Text("\(step) dari 10").font(.system(size: 13).monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(step) dari 10")
+                        .font(.system(size: 13).monospacedDigit())
+                        .foregroundStyle(ClaudiaTokens.textSecondary)
                 }.padding(.bottom, 28)
-                Text(titles[step - 1]).font(.system(size: 34, weight: .semibold)).padding(.bottom, 20)
+                Text(titles[step - 1])
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(ClaudiaTokens.textPrimary)
+                    .padding(.bottom, 20)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) { content }
-                        .font(.system(size: 16)).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.system(size: 16))
+                        .foregroundStyle(ClaudiaTokens.textPrimary)
+                        .lineSpacing(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }.scrollIndicators(.hidden)
                 if let message = checks.message ?? app.errorMessage {
-                    Text(message).font(.system(size: 13)).foregroundStyle(gold).padding(.top, 10)
+                    Text(message)
+                        .font(.system(size: 13))
+                        .foregroundStyle(ClaudiaTokens.gold300)
+                        .padding(.top, 10)
                 }
-                Divider().padding(.vertical, 18)
+                Divider()
+                    .overlay(ClaudiaTokens.lineFaint)
+                    .padding(.vertical, 18)
                 HStack {
-                    if step > 1 { Button("Kembali") { step -= 1 }.buttonStyle(.plain).padding(.trailing, 14) }
-                    Button("Lewati untuk sekarang") { advance(skipping: true) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    if step > 1 {
+                        Button("Kembali") { step -= 1 }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(ClaudiaTokens.textPrimary)
+                            .padding(.trailing, 14)
+                    }
+                    Button("Lewati untuk sekarang") { advance(skipping: true) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(ClaudiaTokens.textSecondary)
                     Spacer()
-                    Button("Lanjutkan") { advance(skipping: false) }
-                        .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(gold).foregroundStyle(.black)
-                        .controlSize(.large)
+                    Button {
+                        advance(skipping: false)
+                    } label: {
+                        Text("Lanjutkan")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(ClaudiaTokens.textOnTeal)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 9)
+                            .background(ClaudiaTokens.teal500, in: Capsule())
+                            .overlay(Capsule().stroke(Color.white.opacity(0.24), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.defaultAction)
                 }
-                Text("Claudia by a.f.b.a").font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 12)
+                Text("Claudia by a.f.b.a")
+                    .font(.system(size: 11))
+                    .foregroundStyle(ClaudiaTokens.textMuted)
+                    .padding(.top, 12)
             }.padding(.horizontal, 52).padding(.top, 48).padding(.bottom, 32)
         }.frame(width: 860, height: 600)
             .task(id: step) { await checks.poll(step: step) }
@@ -138,12 +173,12 @@ private struct SetupView: View {
         switch step {
         case 1:
             HaloWord().trim(from: 0, to: greetingDrawn || reduceMotion ? 1 : 0)
-                .stroke(gold, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .stroke(ClaudiaTokens.star, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 .frame(width: 220, height: 86).accessibilityHidden(true)
                 .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 1.4)) { greetingDrawn = true } }
-            Text("halo · hello · sugeng rawuh · wilujeng sumping · مرحبًا").foregroundStyle(.secondary)
+            Text("halo · hello · sugeng rawuh · wilujeng sumping · مرحبًا").foregroundStyle(ClaudiaTokens.textSecondary)
             Text("Saya membantu mengurus pekerjaanmu dari Mac ini. Kita siapkan beberapa hal, satu per satu.")
-            Text("Semua langkah boleh dilewati. Kamu bisa kembali lewat menu Claudia.").foregroundStyle(.secondary)
+            Text("Semua langkah boleh dilewati. Kamu bisa kembali lewat menu Claudia.").foregroundStyle(ClaudiaTokens.textSecondary)
         case 2:
             Text("Kita akan memakai Bahasa Indonesia.")
             Text("Isi nama pemilik di Pengaturan agar semua persona mengenalmu. Data dan pengaturanmu tersimpan di Mac ini.").foregroundStyle(.secondary)
@@ -204,17 +239,23 @@ private struct SetupView: View {
 
     private func status(_ title: String, ready: Bool) -> some View {
         Label(ready ? "\(title) · siap" : "\(title) · belum siap", systemImage: ready ? "checkmark.circle.fill" : "circle")
-            .foregroundStyle(ready ? Color(red: 0.55, green: 0.91, blue: 0.87) : .secondary)
+            .foregroundStyle(ready ? ClaudiaTokens.teal300 : ClaudiaTokens.textSecondary)
     }
     private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) { Label(title, systemImage: symbol) }.controlSize(.large)
     }
     private func command(_ value: String) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Text(value).font(.system(size: 13, design: .monospaced)).textSelection(.enabled)
+            Text(value)
+                .font(.system(size: 13, design: .monospaced))
+                .foregroundStyle(ClaudiaTokens.textPrimary)
+                .textSelection(.enabled)
             Spacer()
             Button("Salin") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(value, forType: .string) }
-        }.padding(14).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .padding(14)
+        .background(ClaudiaTokens.panelBg, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(ClaudiaTokens.panelBorder, lineWidth: 1))
     }
     private func external(_ value: String) { if let url = URL(string: value) { NSWorkspace.shared.open(url) } }
     private func advance(skipping: Bool) {
@@ -231,13 +272,23 @@ private struct SetupView: View {
 private struct Starfield: View {
     var body: some View {
         Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.02, green: 0.03, blue: 0.06)))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(ClaudiaTokens.space0))
+            let horizon = Gradient(colors: [ClaudiaTokens.space2.opacity(0.65), ClaudiaTokens.space0.opacity(0)])
+            context.fill(
+                Path(CGRect(origin: .zero, size: size)),
+                with: .radialGradient(
+                    horizon,
+                    center: CGPoint(x: size.width * 0.5, y: size.height * 1.05),
+                    startRadius: 20,
+                    endRadius: size.width * 0.65
+                )
+            )
             for index in 0..<95 {
                 let x = CGFloat((index * 163 + 41) % 859) / 860 * size.width
                 let y = CGFloat((index * 97 + 23) % 599) / 600 * size.height
                 let radius: CGFloat = index % 9 == 0 ? 1.3 : 0.6
                 context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: radius * 2, height: radius * 2)),
-                             with: .color(.white.opacity(index % 3 == 0 ? 0.5 : 0.18)))
+                             with: .color(ClaudiaTokens.textPrimary.opacity(index % 3 == 0 ? 0.45 : 0.16)))
             }
         }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }

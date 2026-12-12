@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import type { GalaxyPersona, GalaxyStation, StationSession } from "../types";
 import { useGalaxy } from "../store";
-import { Button } from "../ui/Button";
+import { Button, Switch } from "../ui";
 import { relativeTime, STATUS } from "./helpers";
 import type { PersonaDetail } from "./types";
 import styles from "./planet.module.css";
@@ -40,7 +40,13 @@ export function MissionTab({ persona, detail }: { persona: GalaxyPersona; detail
         <p className={styles.schedule}>{event ? <Link href="/mesin/pemicu">Pemicu: webhook →</Link> : job.label || "Jalankan saat diperlukan"}</p>
         {!event && <p className={styles.muted}>Berikutnya: {job.enabled ? relativeTime(job.nextAt, now) : "Misi nonaktif"}</p>}
         <div className={styles.actions}>
-          <Button variant="ghost" role="switch" aria-checked={job.enabled} aria-label={`Aktifkan ${job.title}`} disabled={busy} onClick={() => { setError(null); setConfirm({ id: job.id, action: "toggle" }); }}>{job.enabled ? "Aktif" : "Nonaktif"}</Button>
+          <Switch
+            checked={job.enabled}
+            label={job.enabled ? "Aktif" : "Nonaktif"}
+            aria-label={`Aktifkan ${job.title}`}
+            disabled={busy}
+            onClick={() => { setError(null); setConfirm({ id: job.id, action: "toggle" }); }}
+          />
           <Button disabled={busy} onClick={() => { setError(null); setConfirm({ id: job.id, action: "run" }); }}>Jalankan</Button>
           <Button variant="ghost" disabled={busy} onClick={() => { setError(null); setConfirm({ id: job.id, action: "dry" }); }}>Uji coba</Button>
         </div>

@@ -25,30 +25,40 @@ export default function Nav() {
   const { data } = useApi<{ id: number }[]>("/approvals?status=pending", 15_000);
   const pending = data?.length ?? 0;
   return (
-    <nav className="nav">
+    <nav className="nav" aria-label="Navigasi Ruang mesin">
       <div className="brand">
-        <LogoMark size={24} tile title="" /> Claudia
+        <LogoMark size={28} tile title="" />
+        <span className="brandMeta">
+          <span>Claudia</span>
+          <span className="brandSub">Ruang mesin</span>
+        </span>
       </div>
-      {ITEMS.map(([href, label]) => {
-        const active = href === "/mesin" ? path === "/mesin" : path.startsWith(href);
-        return (
-          <Link key={href} href={href} className={active ? "active" : ""}>
-            {label}
-            {href === "/mesin/approval" && pending > 0 && <span className="count">{pending}</span>}
-          </Link>
-        );
-      })}
-      <a
-        href="#"
-        onClick={async (e) => {
-          e.preventDefault();
-          await fetch("/api/auth/logout", { method: "POST" });
-          window.location.href = "/login";
-        }}
-        className="muted"
-      >
-        Keluar
-      </a>
+      <div className="navLinks">
+        {ITEMS.map(([href, label]) => {
+          const active = href === "/mesin" ? path === "/mesin" : path.startsWith(href);
+          return (
+            <Link key={href} href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
+              <span>{label}</span>
+              {href === "/mesin/approval" && pending > 0 && (
+                <span className="count" aria-label={`${pending} menunggu keputusan`}>
+                  {pending}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+        <a
+          href="#"
+          onClick={async (e) => {
+            e.preventDefault();
+            await fetch("/api/auth/logout", { method: "POST" });
+            window.location.href = "/login";
+          }}
+          className="navExit"
+        >
+          Keluar
+        </a>
+      </div>
     </nav>
   );
 }

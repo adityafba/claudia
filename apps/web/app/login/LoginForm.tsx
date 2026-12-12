@@ -38,8 +38,8 @@ export default function LoginForm({ setup }: { setup: boolean }) {
           <input id="pin2" type="password" inputMode="numeric" value={pin2} onChange={(e) => setPin2(e.target.value)} />
         </div>
       )}
-      <div style={{ marginTop: 16 }}>
-        <button className="primary" disabled={busy || pin.length < 4} type="submit">
+      <div style={{ marginTop: 20 }}>
+        <button className="primary loginSubmit" disabled={busy || pin.length < 4} type="submit">
           {busy ? "Memproses…" : setup ? "Simpan PIN" : "Masuk"}
         </button>
       </div>

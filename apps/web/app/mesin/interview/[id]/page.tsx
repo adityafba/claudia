@@ -93,7 +93,7 @@ export default function InterviewChat({ params }: { params: Promise<{ id: string
         </div>
       )}
 
-      <div className="grid" style={{ gridTemplateColumns: "minmax(0,2fr) minmax(240px,1fr)" }}>
+      <div className="interviewGrid">
         <div className="card">
           <div className="chat">
             {data.messages.map((m, i) => (

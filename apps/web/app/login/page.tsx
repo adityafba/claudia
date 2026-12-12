@@ -18,8 +18,8 @@ export default async function LoginPage() {
   return (
     <div className="center">
       <div className="card login">
-        <div className="brand" style={{ padding: 0, marginBottom: 6 }}>
-          <Logo size={32} tile />
+        <div className="loginBrand">
+          <Logo size={36} />
         </div>
         {configMissing ? (
           <p className="notice err">Claudia belum disiapkan di Mac mini ini. Jalankan installer dulu.</p>
