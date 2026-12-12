@@ -16,6 +16,7 @@ import {
   type Attachment, type InterviewState, type RoleChoice, type StageView, type StatusNotes, type Trailer,
 } from "./interview-state.js";
 import { assessJobs, jobFixPrompt, lacksContract, type JobIssue } from "./job-quality.js";
+import { seedFromInterview } from "../memory.js";
 
 export interface InterviewRow {
   id: string;
@@ -689,6 +690,17 @@ ${EXTRACT_SPEC}`;
             }
           : { ...obj, jobs, id: iv.persona_id, name: obj.name || meta.personaName, role_pack: pack.id };
         spec = mergeWithPack(merged, pack);
+        const spec = mergeWithPack({ ...obj, id: iv.persona_id, name: obj.name || meta.personaName, role_pack: pack.id }, pack);
+        // Interview hanya mengusulkan daftar; opt-in desktop selalu keputusan pemilik sesudahnya.
+        spec.policy.computer_use.enabled = false;
+        if (opts.enableJobs) for (const j of spec.jobs) j.enabled = opts.enableJobs.includes(j.id);
+        writePersona(db, spec, { message: `Persona dibuat dari interview ${id}` });
+        fs.copyFileSync(path.join(interviewDir(id), "meta.json"), path.join(paths().personas, spec.id, "interview-meta.json"));
+        seedInterviewMemory(db, spec.id, summaries);
+        const dryRunIds = opts.dryRun === false ? [] : enqueueDryRuns(db, spec);
+        db.prepare("UPDATE interviews SET status = 'done', updated_at = ? WHERE id = ?").run(nowIso(), id);
+        audit(db, "generator", "persona.generated", spec.id, { interview: id });
+        return { spec, dryRunIds };
       } catch (e) {
         lastErr = (e as Error).message;
         continue;
@@ -763,4 +775,11 @@ async function improveJobs(
   const dropped = remaining.filter((r) => lacksContract(r.issues)).map((r) => r.id);
   if (dropped.length) current = mergeWithPack({ ...current, jobs: current.jobs.filter((j) => !dropped.includes(j.id)) }, pack);
   return { spec: current, report: { weak, fixed, remaining: remaining.filter((r) => !dropped.includes(r.id)), dropped } };
+/** Benih ingatan dari ringkasan babak (Fase K). Gagal di sini tidak membatalkan persona yang sudah dibuat. */
+function seedInterviewMemory(db: DB, personaId: string, summaries: Record<string, string>): void {
+  try {
+    seedFromInterview(db, personaId, summaries);
+  } catch {
+    /* ingatan bisa ditambah pemilik nanti */
+  }
 }

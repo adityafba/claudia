@@ -26,6 +26,7 @@ export * from "./computer-use.js";
 export * from "./interactive.js";
 export * from "./remote.js";
 export * from "./knowledge.js";
+export * from "./memory.js";
 export * from "./gen/rolepacks.js";
 export * from "./gen/generate.js";
 export * from "./gen/interview.js";

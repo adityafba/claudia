@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { addManifestEntry } from "./install-manifest.js";
@@ -105,4 +106,34 @@ export function installClaudePlugins(opts: {
     out.push({ key: p.key, ok, recorded });
   }
   return out;
+}
+
+/** Folder konfigurasi Claude Code akun sistem (tempat plugin dipasang installer). Bisa diganti untuk pengujian. */
+export function systemClaudeDir(): string {
+  const env = process.env.CLAUDIA_SYSTEM_CLAUDE_DIR;
+  return env && env.trim() ? path.resolve(env) : path.join(os.homedir(), ".claude");
+}
+
+export type AccountPluginState = "linked" | "own" | "none";
+
+/** Status folder plugin di akun Claude terkelola: symlink ke ~/.claude/plugins, folder sendiri, atau belum ada. */
+export function accountPluginState(accountHome: string): AccountPluginState {
+  try {
+    return fs.lstatSync(path.join(accountHome, "plugins")).isSymbolicLink() ? "linked" : "own";
+  } catch {
+    return "none";
+  }
+}
+
+/**
+ * Akun terkelola (CLAUDE_CONFIG_DIR sendiri) tidak melihat plugin yang dipasang di ~/.claude. Tautkan folder `plugins`
+ * akun sistem ke akun itu (pola provisioning Orca, docs/10 §6.3) supaya claude-mem dkk. ikut jalan. Tidak menyalin
+ * file rahasia apa pun dan tidak menimpa folder plugin yang sudah ada.
+ */
+export function linkSystemPlugins(accountHome: string, systemDir = systemClaudeDir()): "linked" | "exists" | "missing" {
+  const src = path.join(systemDir, "plugins");
+  if (!fs.existsSync(src)) return "missing";
+  if (accountPluginState(accountHome) !== "none") return "exists";
+  fs.symlinkSync(src, path.join(accountHome, "plugins"), "dir");
+  return "linked";
 }

@@ -93,6 +93,19 @@ export const ConfigSchema = z.object({
       keepDays: z.number().int().min(1).default(7),
     })
     .default({}),
+  /** Ingatan (docs/14-konteks-ingatan.md, ADR-13). */
+  memory: z
+    .object({
+      /** ringkasan ingatan yang ditambahkan ke prompt sistem run headless (karakter, ≈ token × 4) */
+      digestChars: z.number().int().min(0).max(20_000).default(2000),
+      /** batas isi ingatan.md (ingatan disematkan) yang dimuat lewat CLAUDE.md */
+      fileChars: z.number().int().min(500).max(40_000).default(4000),
+      /** obrolan chat melanjutkan sesi Claude yang sama selama jeda di bawah batas ini; lewat dari itu mulai sesi baru */
+      chatResumeHours: z.number().min(0).max(168).default(6),
+      /** jejak misi yang disimpan per job (yang lebih lama dihapus; yang disematkan tetap) */
+      jejakKeep: z.number().int().min(1).max(500).default(20),
+    })
+    .default({}),
   /** Pembaruan Claudia (docs/02-api.md "Pembaruan"). Tanpa rahasia; sumbernya remote `origin` repo aplikasi. */
   update: z
     .object({

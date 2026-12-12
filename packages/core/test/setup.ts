@@ -9,5 +9,8 @@ process.env.CLAUDIA_HOME = home;
 process.env.CLAUDIA_APP_ROOT = path.resolve(here, "..", "..", "..");
 process.env.CLAUDIA_LOG_SILENT = "1";
 process.env.CLAUDIA_SECRETS = "file";
+// Jangan pernah menyentuh ~/.claude milik pemilik dari tes.
+process.env.CLAUDIA_SYSTEM_CLAUDE_DIR = path.join(home, "system-claude");
+process.env.CLAUDE_MEM_DATA_DIR = path.join(home, "claude-mem");
 process.env.FAKE_CLAUDE = path.join(here, "fake-claude.mjs");
 fs.chmodSync(process.env.FAKE_CLAUDE, 0o755);

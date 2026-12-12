@@ -15,6 +15,7 @@ import { type DB, audit } from "../db.js";
 import { enqueueRun } from "../runs/repo.js";
 import { getAddonManifest } from "../addons.js";
 import { COMPUTER_USE_TOOLS } from "../computer-use.js";
+import { ensureMemoryGitignored, renderPersonaMemoryFile } from "../memory.js";
 
 Handlebars.registerHelper("eq", (a: unknown, b: unknown) => a === b);
 Handlebars.registerHelper("join", (arr: unknown, sep: unknown) =>
@@ -160,7 +161,10 @@ export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string
   fs.mkdirSync(path.join(dir, "knowledge"), { recursive: true });
   const idx = path.join(dir, "knowledge", "INDEX.md");
   if (!fs.existsSync(idx)) put("knowledge/INDEX.md", "# Knowledge\n\nDaftar dokumen rujukan persona ini. Diperbarui otomatis saat unggah.\n");
-  if (!fs.existsSync(path.join(dir, ".gitignore"))) put(".gitignore", "*.tmp\n.DS_Store\n");
+  if (!fs.existsSync(path.join(dir, ".gitignore"))) put(".gitignore", "*.tmp\n.DS_Store\ningatan.md\n");
+  // Ingatan disematkan (dimuat CLAUDE.md lewat @ingatan.md). Hasil generator dari database, tidak masuk git.
+  ensureMemoryGitignored(dir);
+  writeFileAtomic(path.join(dir, "ingatan.md"), renderPersonaMemoryFile(db, spec.id));
 
   syncPersonaToDb(db, spec, toCron);
   audit(db, "generator", "persona.write", spec.id, { files: files.length });

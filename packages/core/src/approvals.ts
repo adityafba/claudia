@@ -3,6 +3,7 @@ import { type DB, nowIso, tx, audit, afterCommit } from "./db.js";
 import { enqueueRun, getRun, transition } from "./runs/repo.js";
 import { notifier } from "./notify.js";
 import { events } from "./events.js";
+import { recordRunJejak } from "./memory.js";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired" | "executed" | "uncertain";
 
@@ -123,7 +124,13 @@ function settleRunIfDecided(db: DB, runId: number): number | undefined {
   const approved = all.filter((x) => x.status === "approved");
   if (approved.length === 0) {
     const anyRejected = all.some((x) => x.status === "rejected");
-    transition(db, runId, anyRejected ? "rejected" : "expired", { finished_at: nowIso() });
+    const closed = transition(db, runId, anyRejected ? "rejected" : "expired", { finished_at: nowIso() });
+    // Penolakan + catatan pemilik adalah koreksi yang berharga untuk run berikutnya (jejak misi).
+    try {
+      recordRunJejak(db, closed);
+    } catch {
+      /* ingatan tidak boleh menggagalkan keputusan approval */
+    }
     return undefined;
   }
   transition(db, runId, "succeeded", { finished_at: nowIso() });

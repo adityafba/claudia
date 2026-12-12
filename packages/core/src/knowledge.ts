@@ -80,14 +80,19 @@ export function removeKnowledge(db: DB, personaId: string | "shared", name: stri
   audit(db, "owner", "knowledge.remove", `${personaId}/${name}`);
 }
 
-/** Cari knowledge persona + shared. Kueri dibersihkan agar aman untuk sintaks FTS5. */
-export function searchKnowledge(db: DB, personaId: string, query: string, limit = 8): { title: string; path: string; snippet: string }[] {
-  const terms = query
+/** Pecah kueri bebas menjadi term FTS5 berkutip (aman dari sintaks FTS), maksimal 12 term. */
+export function ftsTerms(query: string): string[] {
+  return query
     .normalize("NFKC")
     .split(/[^\p{L}\p{N}]+/u)
     .filter((t) => t.length > 1)
     .slice(0, 12)
     .map((t) => `"${t.replace(/"/g, "")}"*`);
+}
+
+/** Cari knowledge persona + shared. Kueri dibersihkan agar aman untuk sintaks FTS5. */
+export function searchKnowledge(db: DB, personaId: string, query: string, limit = 8): { title: string; path: string; snippet: string }[] {
+  const terms = ftsTerms(query);
   if (terms.length === 0) return [];
   return db
     .prepare(
