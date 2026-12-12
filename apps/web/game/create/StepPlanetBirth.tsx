@@ -18,6 +18,8 @@ export interface StepPlanetBirthProps {
   completedChapters: number;
   /** Bila wawancara sudah berstatus `done` (saat muat ulang), isi daftar misi yang sudah ada. */
   initialJobs?: ProposedMission[] | null;
+  /** "Cukup dulu, mulai dari satu misi". */
+  singleMission?: boolean;
   onBackToDialogue: () => void;
 }
 
@@ -33,6 +35,7 @@ export function StepPlanetBirth({
   rolePackName,
   completedChapters,
   initialJobs = null,
+  singleMission = false,
   onBackToDialogue,
 }: StepPlanetBirthProps) {
   const router = useRouter();
@@ -56,6 +59,7 @@ export function StepPlanetBirth({
       // Bentuk persona dulu tanpa dry-run agar pemilik bisa meninjau & mengatur sakelar misi sebelum meluncurkan.
       const res = await api<GenerateResult>("POST", `/interviews/${interviewId}/generate`, {
         dryRun: false,
+        ...(singleMission ? { singleMission: true } : {}),
       });
       setGeneratedPersonaId(res.personaId);
       setJobs(res.jobs);

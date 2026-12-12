@@ -2,10 +2,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { api } from "@/lib/client";
+import { api, fileToBase64 } from "@/lib/client";
+import { streamInterviewTurn } from "@/lib/interview-stream";
 import { ConnectionIndicator, Logo, Panel, ReducedMotionToggle, Transmissions } from "../ui";
 import { StepClassSelect } from "./StepClassSelect";
-import { StepDialogue } from "./StepDialogue";
+import { StepChat, type SendOptions } from "./StepChat";
+import { GUIDED_PACK_ID, OPENING_TEXT, guidedPack, rolesChoiceMessage } from "./chat";
 import { StepNameRole } from "./StepNameRole";
 import { StepPlanetBirth } from "./StepPlanetBirth";
 import {
@@ -23,6 +25,7 @@ import type {
   PersonaDetailDto,
   PersonaSummaryDto,
   ProposedMission,
+  RoleChoice,
   RolePackInfo,
 } from "./types";
 import styles from "./create.module.css";
@@ -79,7 +82,9 @@ export function PersonaCreateWizard() {
   const [sending, setSending] = useState(false);
   const [dialogueError, setDialogueError] = useState<string | null>(null);
   const [pendingReviewStage, setPendingReviewStage] = useState<number | null>(null);
-  const [animateLatest, setAnimateLatest] = useState(false);
+  const [streamingText, setStreamingText] = useState<string | null>(null);
+  const [pendingUserText, setPendingUserText] = useState<string | null>(null);
+  const [singleMission, setSingleMission] = useState(false);
   const [resumedJobs, setResumedJobs] = useState<ProposedMission[] | null>(null);
 
   const sendingRef = useRef(false);
@@ -114,17 +119,25 @@ export function PersonaCreateWizard() {
   }, [loadBootstrap]);
 
   const sendMessageInternal = useCallback(
-    async (interviewId: string, text: string, currentStageBefore: number) => {
+    async (interviewId: string, text: string, currentStageBefore: number, opts: SendOptions = {}) => {
       if (sendingRef.current) return;
       sendingRef.current = true;
       setSending(true);
       setDialogueError(null);
+      const shown = opts.skip ? "Lewati pertanyaan ini." : text;
+      setPendingUserText(text === OPENING_TEXT ? null : shown);
+      setStreamingText("");
+      if (opts.editLast) {
+        // Sembunyikan giliran lama selama jawaban baru mengalir.
+        setDetail((prev) => (prev ? { ...prev, messages: prev.messages.slice(0, Math.max(0, prev.messages.length - 2)) } : prev));
+      }
       try {
-        await api<InterviewTurnResult>("POST", `/interviews/${interviewId}/message`, { text });
+        await streamInterviewTurn<InterviewTurnResult>(interviewId, { text, skip: opts.skip, editLast: opts.editLast }, {
+          onText: (t) => setStreamingText(t),
+          onDone: () => undefined,
+        });
         const fresh = await api<InterviewDetailDto>("GET", `/interviews/${interviewId}`);
         setDetail(fresh);
-        setAnimateLatest(true);
-
         const newlyDone = findNewlyCompletedStage(
           currentStageBefore,
           fresh.interview.stage,
@@ -137,10 +150,14 @@ export function PersonaCreateWizard() {
       } catch (e) {
         const msg = (e as Error).message || "Claudia belum sempat menjawab. Coba kirim ulang.";
         setDialogueError(msg);
+        const fresh = await api<InterviewDetailDto>("GET", `/interviews/${interviewId}`).catch(() => null);
+        if (fresh) setDetail(fresh);
         throw e;
       } finally {
         sendingRef.current = false;
         setSending(false);
+        setStreamingText(null);
+        setPendingUserText(null);
       }
     },
     [],
@@ -159,7 +176,6 @@ export function PersonaCreateWizard() {
         const d = await api<InterviewDetailDto>("GET", `/interviews/${id}`);
         if (cancelled) return;
         setDetail(d);
-        setAnimateLatest(false);
         const progress = restoreInterviewProgress(d);
         setPendingReviewStage(progress.pendingReviewStage);
         confirmedStagesRef.current = progress.confirmedStages;
@@ -197,7 +213,7 @@ export function PersonaCreateWizard() {
 
         if (d.messages.length === 0 && !openingSentRef.current.has(id)) {
           openingSentRef.current.add(id);
-          void sendMessageInternal(id, "Halo, mari mulai.", d.interview.stage).catch(() => {
+          void sendMessageInternal(id, OPENING_TEXT, d.interview.stage).catch(() => {
             // Galat sudah ditampilkan melalui state `dialogueError`.
           });
         }
@@ -240,7 +256,9 @@ export function PersonaCreateWizard() {
     setCreating(true);
     setCreateError(null);
     try {
-      const iv = await api<InterviewRowDto>("POST", "/interviews", input);
+      // "Biarkan Claudia mengarahkan": tanpa role pack — peran menjadi hasil babak pembuka.
+      const body = input.rolePack === GUIDED_PACK_ID ? { personaId: input.personaId, personaName: input.personaName } : input;
+      const iv = await api<InterviewRowDto>("POST", "/interviews", body);
       saveStoredName(iv.id, input.personaName);
       setPersonaName(input.personaName);
       confirmedStagesRef.current = new Set();
@@ -256,7 +274,7 @@ export function PersonaCreateWizard() {
 
       if (initialDetail.messages.length === 0 && !openingSentRef.current.has(iv.id)) {
         openingSentRef.current.add(iv.id);
-        void sendMessageInternal(iv.id, "Halo, mari mulai.", initialDetail.interview.stage).catch(
+        void sendMessageInternal(iv.id, OPENING_TEXT, initialDetail.interview.stage).catch(
           () => {
             // Galat sudah tampil di layar dialog.
           },
@@ -269,9 +287,27 @@ export function PersonaCreateWizard() {
     }
   }
 
-  async function handleSendMessage(text: string) {
+  async function handleSendMessage(text: string, opts: SendOptions = {}) {
     if (!detail) return;
-    await sendMessageInternal(detail.interview.id, text, detail.interview.stage);
+    await sendMessageInternal(detail.interview.id, text, detail.interview.stage, opts);
+  }
+
+  async function handleChooseRoles(roles: RoleChoice[]) {
+    if (!detail) return;
+    await api("POST", `/interviews/${detail.interview.id}/roles`, { roles });
+    const fresh = await api<InterviewDetailDto>("GET", `/interviews/${detail.interview.id}`);
+    setDetail(fresh);
+    await sendMessageInternal(fresh.interview.id, rolesChoiceMessage(roles), fresh.interview.stage).catch(() => {
+      // Galat tampil di layar chat.
+    });
+  }
+
+  async function handleAttach(file: File) {
+    if (!detail) return;
+    const dataBase64 = await fileToBase64(file);
+    await api("POST", `/interviews/${detail.interview.id}/attachments`, { name: file.name, dataBase64 });
+    const fresh = await api<InterviewDetailDto>("GET", `/interviews/${detail.interview.id}`);
+    setDetail(fresh);
   }
 
   async function handleSaveSummary(stage: number, text: string, confirmAndContinue: boolean) {
@@ -343,6 +379,7 @@ export function PersonaCreateWizard() {
         ) : step === "class" ? (
           <StepClassSelect
             packs={packs}
+            guidedPack={guidedPack(packs)}
             loading={packsLoading}
             error={packsError}
             selectedPackId={selectedPack?.id ?? null}
@@ -364,16 +401,22 @@ export function PersonaCreateWizard() {
             onStart={(input) => void handleCreateInterview(input)}
           />
         ) : step === "dialogue" && detail ? (
-          <StepDialogue
+          <StepChat
             detail={detail}
             personaName={personaName || fallbackNameFromId(detail.interview.persona_id)}
             sending={sending}
+            streamingText={streamingText}
+            pendingUserText={pendingUserText}
             error={dialogueError}
             pendingReviewStage={pendingReviewStage}
-            animateLatest={animateLatest}
-            onSendMessage={handleSendMessage}
+            onSend={handleSendMessage}
             onSaveSummary={handleSaveSummary}
-            onProceedToBirth={() => setStep("birth")}
+            onChooseRoles={handleChooseRoles}
+            onAttach={handleAttach}
+            onProceedToBirth={(opts) => {
+              setSingleMission(!!opts?.singleMission);
+              setStep("birth");
+            }}
           />
         ) : step === "birth" && detail ? (
           <StepPlanetBirth
@@ -384,11 +427,13 @@ export function PersonaCreateWizard() {
             rolePackName={activeRolePack?.name ?? detail.interview.role_pack}
             completedChapters={Math.max(1, completedChapters)}
             initialJobs={resumedJobs}
+            singleMission={singleMission}
             onBackToDialogue={() => setStep("dialogue")}
           />
         ) : (
           <StepClassSelect
             packs={packs}
+            guidedPack={guidedPack(packs)}
             loading={packsLoading}
             error={packsError}
             selectedPackId={selectedPack?.id ?? null}

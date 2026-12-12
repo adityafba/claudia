@@ -10,6 +10,41 @@ export interface RoleStage {
   questions?: string[];
 }
 
+export type SlotStatus = "terisi" | "kurang" | "lewati";
+
+export interface StageSlot {
+  id: string;
+  question_hint: string;
+  required: boolean;
+  status: SlotStatus;
+}
+
+/** Babak efektif dari daemon: slot (pack + peran terpilih) dan kelengkapan 0–100. */
+export interface StageView extends RoleStage {
+  slots: StageSlot[];
+  coverage: number;
+}
+
+export interface RoleChoice {
+  id: string;
+  title: string;
+  summary: string;
+  missions: string[];
+  approvals: string[];
+  pack?: string | null;
+  limits?: string[];
+}
+
+export interface InterviewStateView {
+  deep: boolean;
+  update: boolean;
+  stages: StageView[];
+  roles: { status: "belum" | "menunggu" | "dipilih"; proposed: RoleChoice[]; chosen: RoleChoice[] };
+  asking: string | null;
+  canEditLast: boolean;
+  attachments: { name: string; bytes: number; at: string }[];
+}
+
 export interface RolePackInfo {
   id: string;
   name: string;
@@ -17,6 +52,8 @@ export interface RolePackInfo {
   stages: RoleStage[];
   /** Gagasan otomasi dari `GET /api/rolepacks` untuk ditampilkan sebagai "Keahlian awal". */
   automationIdeas?: string[];
+  /** Templat peran Claudia dari pack (J2). */
+  roles?: { id: string; title: string; summary: string; missions: string[] }[];
 }
 
 export interface PersonaSummaryDto {
@@ -49,13 +86,16 @@ export interface InterviewDetailDto {
   interview: InterviewRowDto;
   summaries: Record<string, string>;
   messages: InterviewMessageDto[];
-  stages: RoleStage[];
+  stages: RoleStage[] | StageView[];
+  /** Ada untuk daemon J2; wawancara lama tetap tampil tanpa slot. */
+  state?: InterviewStateView;
 }
 
 export interface InterviewTurnResult {
   reply: string;
   stage: number;
   finished: boolean;
+  state?: InterviewStateView;
 }
 
 export interface ProposedMission {
@@ -69,6 +109,7 @@ export interface GenerateResult {
   personaId: string;
   jobs: ProposedMission[];
   dryRunIds: number[];
+  quality?: { weak: { id: string; issues: string[] }[]; fixed: string[]; remaining: { id: string; issues: string[] }[]; dropped: string[] };
 }
 
 export interface PersonaDetailDto {
@@ -88,3 +129,12 @@ export interface PersonaDetailDto {
 }
 
 export type CreateStep = "class" | "name" | "dialogue" | "birth";
+
+/** Pesan di layar chat; `pending` = jawaban Claudia yang sedang mengalir. */
+export interface ChatMessage {
+  key: string;
+  role: "user" | "assistant";
+  content: string;
+  stage: number;
+  pending?: boolean;
+}
