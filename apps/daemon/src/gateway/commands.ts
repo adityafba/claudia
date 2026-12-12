@@ -1,6 +1,6 @@
 import {
   type DB, type Config, enqueueRun, listRuns, listApprovals, decideApproval, listPersonaIds, loadPersona,
-  STATUS_LABEL, kvGet, PAUSE_KEY, nowIso, audit, describeCron, jobRunPrompt, addMemory, forgetMatching, guessMemoryKind,
+  STATUS_LABEL, kvGet, PAUSE_KEY, nowIso, audit, describeCron, jobRunPrompt, addMemory, forgetMatching, guessMemoryKind, editCustomerDraft,
 } from "@claudia/core";
 import type { Worker } from "@claudia/core";
 
@@ -41,6 +41,7 @@ export const HELP = [
   "/jobs — daftar misi persona aktif",
   "/run <misi> — jalankan misi sekarang",
   "/approve <id> [catatan] — setujui; /reject <id> [catatan] — tolak",
+  "/ubah <id> <balasan baru> — ubah draf pelanggan sebelum disetujui",
   "/stop <nomor> — hentikan misi berjalan",
   "/baru — mulai percakapan baru (lupakan konteks obrolan)",
   "ingat: <hal> — ingat untuk persona aktif; ingat semua: <hal> — untuk semua persona",
@@ -60,6 +61,16 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
   const arg = rest.join(" ").trim();
 
   switch (cmd) {
+    case "/ubah": {
+      const match = arg.match(/^#?(\d+)\s+([\s\S]+)$/);
+      if (!match) return "Format: /ubah <nomor keputusan> <balasan baru>";
+      try {
+        editCustomerDraft(db, Number(match[1]), match[2]!);
+        return `Draf #${match[1]} diperbarui: ${match[2]}\nPeriksa lalu balas /approve ${match[1]} atau /reject ${match[1]}.`;
+      } catch (e) {
+        return `Gagal: ${(e as Error).message}`;
+      }
+    }
     case "/start":
     case "/help":
     case "/bantuan":

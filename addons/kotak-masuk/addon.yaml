@@ -1,0 +1,13 @@
+id: kotak-masuk
+name: Kotak masuk pelanggan
+version: 0.1.0
+category: komunikasi
+description: Terima pertanyaan melalui WhatsApp Business resmi, siapkan draf, lalu kirim hanya setelah izin pemilik. Impor pesanan dari ekspor toko.
+cost_note: WhatsApp Business mengikuti biaya dan ketentuan Meta. Isi pesan yang dipakai AI dikirim ke Anthropic.
+permissions: [network:meta]
+requires: []
+installs:
+  mcp:
+    command: "{{node}}"
+    args: ["{{app_root}}/packages/mcp/dist/addons/inbox.js"]
+    env: {}

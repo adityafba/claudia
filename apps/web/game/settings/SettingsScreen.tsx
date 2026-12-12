@@ -32,6 +32,7 @@ import { PrereqsSection } from "./PrereqsSection";
 import { SpeechSection } from "./SpeechSection";
 import { TeamSection } from "./TeamSection";
 import { WhatsAppConnect } from "./WhatsAppConnect";
+import { InboxSection } from "./InboxSection";
 import styles from "./settings.module.css";
 
 const ANCHORS = [
@@ -40,6 +41,7 @@ const ANCHORS = [
   { id: "energi", label: "Energi" },
   { id: "akun", label: "Akun Claude" },
   { id: "kanal", label: "Kanal chat" },
+  { id: "kotak-masuk", label: "Kotak masuk pelanggan" },
   { id: "perlengkapan", label: "Perlengkapan" },
   { id: "suara", label: "Suara" },
   { id: "pemicu", label: "Bot & pemicu" },
@@ -694,6 +696,7 @@ export function SettingsScreen() {
 
           {/* 5. BOT & PEMICU */}
           <HooksSection onFeedback={feedback} />
+          <InboxSection />
           <TeamSection />
 
           {/* 6. PEMBARUAN */}

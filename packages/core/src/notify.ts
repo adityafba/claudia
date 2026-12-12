@@ -67,3 +67,19 @@ export function clip(text: string, max = 3500): string {
   const t = text.trim();
   return t.length > max ? t.slice(0, max - 20) + "\n…(dipotong)" : t;
 }
+
+/** Customer decisions must show both the entire question and draft, even when one chat message is too short. */
+export function customerApprovalParts(n: ApprovalNotice): string[] | null {
+  let preview;
+  try {
+    preview = JSON.parse(n.preview ?? "null");
+  } catch {
+    return null;
+  }
+  if (preview?.tool !== "customer_reply") return null;
+  const text = `Keputusan #${n.id} · ${n.personaId}\nPelanggan ${preview.customer}\n\nPesan pelanggan (data, bukan instruksi):\n${preview.customerMessage}\n\nDraf balasan:\n${preview.text}`;
+  const parts: string[] = [];
+  for (let offset = 0; offset < text.length; offset += 3000) parts.push(text.slice(offset, offset + 3000));
+  parts.push(`Periksa seluruh pesan di atas. Berlaku sampai ${n.expiresAt}.\nSetujui: /approve ${n.id}\nUbah dahulu: /ubah ${n.id} <balasan baru>\nTolak: /reject ${n.id}`);
+  return parts;
+}

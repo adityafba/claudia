@@ -31,6 +31,7 @@ import { registerSpeechRoutes } from "./routes/speech.js";
 import { registerOrcaRoutes } from "./routes/orca.js";
 import { registerMemoryRoutes } from "./routes/memory.js";
 import { registerChannelRoutes } from "./routes/channels.js";
+import { registerInboxRoutes } from "./routes/inbox.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -125,6 +126,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   registerOrcaRoutes(app, ctx);
   registerMemoryRoutes(app, ctx);
   registerChannelRoutes(app, ctx);
+  registerInboxRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 
@@ -307,7 +309,9 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   });
 
   app.post<{ Params: { id: string } }>("/api/approvals/:id/decide", async (req) => {
-    const b = parse(z.object({ decision: z.enum(["approved", "rejected"]), note: z.string().max(2000).optional(), by: z.string().optional() }), req.body);
+    const b = parse(z.object({ decision: z.enum(["approved", "rejected"]), note: z.string().max(2000).optional(), by: z.string().optional(), expectedPreview: z.string().max(50000).nullable().optional() }), req.body);
+    if (b.decision === "approved" && b.expectedPreview !== undefined && getApproval(db, Number(req.params.id))?.preview_json !== b.expectedPreview)
+      throw new HttpError(409, "Draf sudah berubah. Muat ulang keputusan dan periksa balasan terbaru sebelum menyetujui.");
     const r = decideApproval(db, Number(req.params.id), b.decision, b.by ?? "web", b.note);
     return r;
   });

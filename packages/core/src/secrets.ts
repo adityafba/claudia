@@ -38,8 +38,8 @@ class KeychainStore implements SecretStore {
   delete(key: string): void {
     try {
       execFileSync("security", ["delete-generic-password", "-s", SERVICE, "-a", key], { stdio: "ignore" });
-    } catch {
-      /* tidak ada */
+    } catch (error) {
+      if ((error as { status?: number }).status !== 44) throw new Error("Rahasia belum dapat dihapus dari Keychain Mac.");
     }
   }
 }

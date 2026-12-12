@@ -84,6 +84,8 @@ export const DRY_DENY = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "
 
 /** Jalan keluar data yang dimatikan pada misi bertanda data pribadi (ADR-15). */
 export const EGRESS_TOOLS = ["WebFetch", "WebSearch"];
+export const CUSTOMER_REPLY_TOOL = "mcp__addon-kotak-masuk__customer_reply";
+export const CUSTOMER_DRAFT_TOOL = "mcp__addon-kotak-masuk__customer_draft";
 
 /**
  * Aturan tolak tulis untuk berkas aturan persona (I1). `Edit(path)` berlaku untuk semua tool tulis bawaan
@@ -217,6 +219,8 @@ export interface PolicyInput {
   addonIds?: string[];
   /** misi menyentuh data pribadi: WebFetch dan WebSearch dimatikan */
   privateData?: boolean;
+  /** Teks dari pelanggan tidak pernah membawa hak akses pemilik. Berlaku juga pada kelanjutan approved. */
+  customerRun?: boolean;
   /**
    * Obrolan tanpa misi pada persona yang punya stasiun sensitif (keputusan pemilik S4): WebFetch/WebSearch
    * hanya terbuka setelah pemilik menyetujui lewat Keputusan (fase approved), seperti aksi tulis.
@@ -261,7 +265,7 @@ export function computeToolPolicy(input: PolicyInput): ToolPolicy {
   }
 
   if (phase === "dry") for (const d of DRY_DENY) disallowed.add(d);
-  if (input.privateData) for (const d of EGRESS_TOOLS) disallowed.add(d);
+  if (input.privateData || input.customerRun) for (const d of EGRESS_TOOLS) disallowed.add(d);
   if (input.chatWebGated && phase !== "approved") for (const d of EGRESS_TOOLS) disallowed.add(d);
   // Bash tidak bisa dipagari per path (subproses bisa membaca/menulis apa saja), jadi ditolak tegas kecuali
   // pemilik memberi pola Bash di policy. Tanpa ini, aturan izin dari pengaturan pengguna bisa membukanya.
@@ -273,6 +277,26 @@ export function computeToolPolicy(input: PolicyInput): ToolPolicy {
     if (phase !== "approved") disallowed.add(name);
   }
   if (phase === "dry") disallowed.add("mcp__claudia__orca_delegate");
+
+  // Customer replies always need approval, including approval:none jobs and permissive persona rules.
+  if (phase !== "approved") disallowed.add(CUSTOMER_REPLY_TOOL);
+  if (phase !== "normal") disallowed.add(CUSTOMER_DRAFT_TOOL);
+  if (input.customerRun) {
+    // No inherited Bash/Task/Skill, plugins, browser sessions or owner-write MCP capabilities.
+    allowed.clear();
+    for (const tool of ["Read", "Glob", "Grep", "LS", "mcp__claudia__search_knowledge", "mcp__claudia__approval_status",
+      phase === "approved" ? CUSTOMER_REPLY_TOOL : CUSTOMER_DRAFT_TOOL]) allowed.add(tool);
+    for (const tool of ["Bash", "Task", "Agent", "Skill", "Write", "Edit", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch",
+      "mcp__claudia__memory_add", "mcp__claudia__memory_search", "mcp__claudia__notify_owner", "mcp__claudia__request_approval",
+      "mcp__claudia__mark_executing", "mcp__claudia__mark_executed", "mcp__claudia__orca_delegate", "mcp__addon-kotak-masuk__orders_query"])
+      disallowed.add(tool);
+    for (const profile of persona.browser_profiles) {
+      for (const tool of [...BROWSER_READ_TOOLS, ...BROWSER_WRITE_TOOLS, ...BROWSER_BLOCKED_TOOLS])
+        disallowed.add(`mcp__${browserServerName(profile.id)}__${tool}`);
+    }
+    for (const addon of input.addonIds ?? []) if (addon !== "kotak-masuk") disallowed.add(`mcp__${addonServerName(addon)}`);
+    if (phase === "dry") disallowed.add(CUSTOMER_DRAFT_TOOL);
+  }
 
   // deny selalu menang
   for (const d of disallowed) allowed.delete(d);
@@ -292,6 +316,7 @@ export function approvalInstructions(persona: PersonaSpec, phase: RunPhase, opts
     "- Jangan pernah mencoba melewati CAPTCHA, OTP, atau halaman login. Jika muncul, laporkan lewat mcp__claudia__notify_owner dan berhenti.",
     "- Jangan mengirim data pribadi pihak ketiga ke siapa pun selain pemilik.",
     "- Tool mcp__addon-orca-konektor__slack_post menangani mark_executing/mark_executed sendiri. Jangan menandainya manual. Pratinjau approval harus JSON {tool: 'slack_post', ref, text} dengan tujuan dan isi persis.",
+    "- Tool mcp__addon-kotak-masuk__customer_draft membuat draf dan meminta izin pemilik. Tool customer_reply hanya untuk fase approved dan harus memakai draftId, approvalId, dan teks persis dari pratinjau terakhir; tool ini menandai eksekusinya sendiri, jangan tandai manual.",
     "- Berkas aturan (persona.yaml, policy.yaml, rules/, .claude/, .mcp.json, CLAUDE.md) hanya diubah pemilik lewat Claudia. Jangan mencoba menulisnya; perubahan akan ditolak dan dilaporkan.",
   ];
   if (persona.policy.private_data.length) {
@@ -305,7 +330,7 @@ export function approvalInstructions(persona: PersonaSpec, phase: RunPhase, opts
   if (phase === "approved") {
     lines.push(
       "- Fase ini SETELAH approval. Kerjakan HANYA aksi yang disetujui, tepat satu kali.",
-      "- Untuk aksi selain mcp__addon-orca-konektor__slack_post, sebelum mengeksekusi panggil mcp__claudia__mark_executing dengan id approval; setelah selesai panggil mcp__claudia__mark_executed. Slack post menandainya sendiri.",
+      "- Untuk aksi selain mcp__addon-orca-konektor__slack_post dan mcp__addon-kotak-masuk__customer_reply, sebelum mengeksekusi panggil mcp__claudia__mark_executing dengan id approval; setelah selesai panggil mcp__claudia__mark_executed. Kedua tool kirim tersebut menandainya sendiri.",
     );
   }
   if (phase === "dry") {

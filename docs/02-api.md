@@ -1,7 +1,27 @@
 # 02 — Kontrak API daemon
 
-Basis: `http://127.0.0.1:3738`. Semua rute kecuali `/api/health` dan webhook `/hooks/:persona/:job` wajib `Authorization: Bearer <apiToken>` (dari `config.json`).
+Basis: `http://127.0.0.1:3738`. Semua rute kecuali `/api/health` dan webhook `/hooks/*` yang terdaftar wajib `Authorization: Bearer <apiToken>` (dari `config.json`).
 Browser memanggil lewat proxy web `/api/d/<path>` (tanpa awalan `/api`), yang menambahkan token. Error: `{ "error": "pesan" }`
+
+## Kotak masuk pelanggan dan pesanan (Fase T)
+
+| Metode | Path | Isi/hasil |
+| --- | --- | --- |
+| GET | `/api/inbox/:persona` | `connections` tanpa rahasia, `conversations` dengan tujuan hash/masker |
+| PUT | `/api/inbox/:persona/connection` | `{enabled,phoneNumberId?,token?,appSecret?,verifyToken?}`; rahasia simpan-saja, hasil `{id,enabled,channel,ready,webhookPath}` |
+| GET | `/api/inbox/:persona/conversations/:id` | Pesan masuk/keluar, draf, status izin; menolak persona yang tidak cocok |
+| PATCH | `/api/inbox/drafts/:approvalId` | `{text}`; hanya pending dan belum kedaluwarsa, memperbarui preview persis |
+| GET | `/hooks/customer/:connectionId/messages` | Handshake `hub.mode=subscribe`, `hub.verify_token`, `hub.challenge`; tidak perlu token API lokal |
+| POST | `/hooks/customer/:connectionId/messages` | Body mentah Meta, HMAC `X-Hub-Signature-256` wajib, batas 1 MB; `{accepted,duplicates}` |
+| POST | `/internal/inbox/draft` | `{runId,text}`; hanya run pelanggan running/normal, membuat draf dan Keputusan |
+| POST | `/internal/inbox/reply` | `{runId,approvalId,draftId,text}`; only approved, induk/persona/preview/masa berlaku cocok, kirim sekali |
+| POST | `/api/orders/:persona/import` | `{name,base64,marketplace?}`; CSV/XLSX ≤10 MB, `{imported,marketplace}`; aktifkan alat baca pesanan untuk persona |
+| GET | `/api/orders/:persona` | `{summary}` menurut hari, tanpa data identitas pelanggan |
+| POST | `/internal/orders/query` | `{runId,groupBy:'day'|'product'|'status',from?,to?}`; persona dari run pemilik, menolak run pelanggan |
+
+`POST /api/approvals/:id/decide` menerima tambahan `expectedPreview?: string|null`; persetujuan ditolak 409 jika preview
+telah berubah sejak kartu dibuka. Jalur internal tetap tertutup dari proxy browser. Menonaktifkan sambungan tidak
+mengubah allowlist kanal pemilik. Model trust dan batas WhatsApp 24 jam: ADR-17; panduan Funnel: dokumen 08.
 dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilkan apa adanya.
 
 ## Endpoint yang sudah ada
