@@ -24,7 +24,7 @@ export default function InterviewList() {
     setBusy(true);
     try {
       const iv = await api<Iv>("POST", "/interviews", { personaId: slug(name) || "persona", personaName: name, rolePack: pack });
-      router.push(`/interview/${iv.id}`);
+      router.push(`/mesin/interview/${iv.id}`);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -66,7 +66,7 @@ export default function InterviewList() {
             <tbody>
               {ivs.data.map((iv) => (
                 <tr key={iv.id}>
-                  <td><Link href={`/interview/${iv.id}`}>{iv.persona_id}</Link></td>
+                  <td><Link href={`/mesin/interview/${iv.id}`}>{iv.persona_id}</Link></td>
                   <td>{iv.role_pack}</td>
                   <td>{iv.stage}</td>
                   <td><Badge status={iv.status === "done" ? "succeeded" : iv.status === "failed" ? "failed" : "running"} label={iv.status} /></td>

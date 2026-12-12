@@ -4,17 +4,17 @@ import { usePathname } from "next/navigation";
 import { useApi } from "@/lib/client";
 
 const ITEMS: [string, string][] = [
-  ["/", "Beranda"],
-  ["/interview", "Interview"],
-  ["/persona", "Persona"],
-  ["/knowledge", "Knowledge"],
-  ["/akses", "Login & Akses"],
-  ["/otomasi", "Otomasi"],
-  ["/approval", "Approval"],
-  ["/aktivitas", "Aktivitas"],
-  ["/addon", "Add-on"],
-  ["/pengaturan", "Pengaturan"],
-  ["/setup", "Setup & Doctor"],
+  ["/mesin", "Beranda"],
+  ["/mesin/interview", "Interview"],
+  ["/mesin/persona", "Persona"],
+  ["/mesin/knowledge", "Knowledge"],
+  ["/mesin/akses", "Login & Akses"],
+  ["/mesin/otomasi", "Otomasi"],
+  ["/mesin/approval", "Approval"],
+  ["/mesin/aktivitas", "Aktivitas"],
+  ["/mesin/addon", "Add-on"],
+  ["/mesin/pengaturan", "Pengaturan"],
+  ["/mesin/setup", "Setup & Doctor"],
 ];
 
 export default function Nav() {
@@ -27,11 +27,11 @@ export default function Nav() {
         <span>●</span> Claudia
       </div>
       {ITEMS.map(([href, label]) => {
-        const active = href === "/" ? path === "/" : path.startsWith(href);
+        const active = href === "/mesin" ? path === "/mesin" : path.startsWith(href);
         return (
           <Link key={href} href={href} className={active ? "active" : ""}>
             {label}
-            {href === "/approval" && pending > 0 && <span className="count">{pending}</span>}
+            {href === "/mesin/approval" && pending > 0 && <span className="count">{pending}</span>}
           </Link>
         );
       })}

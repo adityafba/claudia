@@ -69,7 +69,7 @@ export default function Otomasi() {
             setAdhoc({ ...adhoc, prompt: "" });
           }}>Kirim</ActionButton>
         </div>
-        {msg?.includes("run #") && <p className="small" style={{ marginTop: 8 }}><Link href="/aktivitas">Pantau di Aktivitas →</Link></p>}
+        {msg?.includes("run #") && <p className="small" style={{ marginTop: 8 }}><Link href="/mesin/aktivitas">Pantau di Aktivitas →</Link></p>}
       </div>
     </div>
   );
