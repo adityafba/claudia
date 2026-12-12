@@ -40,12 +40,9 @@ struct ClaudiaApp: App {
 
 private struct MenuStar: View {
     let pending: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        Image(systemName: "sparkle")
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(pending ? Color(red: 0.95, green: 0.71, blue: 0.27) : .primary)
-            .symbolEffect(.pulse, options: .repeating, isActive: pending && !reduceMotion)
+        Image(nsImage: pending ? ClaudiaMenuBarIcon.pendingGold : ClaudiaMenuBarIcon.template)
+            .renderingMode(pending ? .original : .template)
             .accessibilityLabel(pending ? "Claudia, keputusan menunggu" : "Claudia")
     }
 }
