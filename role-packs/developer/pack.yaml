@@ -23,7 +23,7 @@ stages:
     questions:
       - Repo di mana (GitHub/GitLab), CI apa, issue tracker apa?
   - n: 4
-    title: Knowledge
+    title: Arsip dan dokumen
     goal: Dokumen rujukan.
     questions:
       - PRD, panduan gaya kode, atau ADR yang wajib diikuti?

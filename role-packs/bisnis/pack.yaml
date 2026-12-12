@@ -29,7 +29,7 @@ stages:
       - Pesanan dan keuangan dicatat di mana?
       - Sistem mana yang perlu login dan apa alamat halaman login-nya?
   - n: 4
-    title: Knowledge
+    title: Arsip dan dokumen
     goal: Kumpulkan dokumen produk.
     questions:
       - Ada daftar produk dan harga, FAQ, atau kebijakan retur?

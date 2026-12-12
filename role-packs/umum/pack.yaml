@@ -23,7 +23,7 @@ stages:
     questions:
       - Aplikasi atau situs apa yang dipakai? Mana yang perlu login dan apa alamat login-nya?
   - n: 4
-    title: Knowledge
+    title: Arsip dan dokumen
     goal: Dokumen rujukan.
     questions:
       - Dokumen, templat, atau contoh apa yang sering dipakai?

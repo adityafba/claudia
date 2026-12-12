@@ -30,7 +30,7 @@ stages:
       - Nilai diinput ke sistem apa? Apa alamat halaman login-nya?
       - Apakah ada spreadsheet atau folder yang selalu dipakai?
   - n: 4
-    title: Knowledge
+    title: Arsip dan dokumen
     goal: Kumpulkan dokumen rujukan.
     questions:
       - Dokumen apa yang sering dibuka (RPS, rubrik, panduan akademik, templat laporan)?
