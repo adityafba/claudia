@@ -193,21 +193,9 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   const impl = deps.runClaudeImpl ?? runClaude;
   log.info({ phase: run.phase, attempt: run.attempt }, "run mulai");
   const steps = stepThrottle(run.id);
-  // Pengawas jelajah: catat setiap klik, dan hentikan run bila tombol di luar daftar berpindah ditekan.
-  const stop = new AbortController();
-  let violation: string | null = null;
-  const watch = browseIds.length
-    ? createBrowseWatch(browseIds, {
-        click: (c) => audit(db, `run:${run.id}`, "browse.click", c.station, c),
-        violation: (reason) => {
-          if (violation) return;
-          violation = reason;
-          audit(db, `run:${run.id}`, "browse.violation", run.persona_id, { reason });
-          stop.abort();
-        },
-      })
-    : null;
-  let res = await impl({
+  // Jejak jelajah: setiap klik/pilihan di stasiun yang disetujui masuk audit_log, dengan alamat sebelum dan sesudahnya.
+  const watch = browseIds.length ? createBrowseWatch(browseIds, (c) => audit(db, `run:${run.id}`, "browse.click", c.station, c)) : null;
+  const res = await impl({
     bin: config.claudeBin,
     cwd: personaDir(persona.id),
     prompt: memory.promptPrefix + run.prompt,
@@ -225,20 +213,13 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
     env: { CLAUDIA_RUN_ID: String(run.id) },
     configDir,
     allowEnvAuth: config.claude.allowEnvAuth,
-    signal: watch ? AbortSignal.any([stop.signal, ...(deps.signal ? [deps.signal] : [])]) : deps.signal,
+    signal: deps.signal,
     onSpawn: (pid) => db.prepare("UPDATE runs SET pid = ? WHERE id = ?").run(pid, run.id),
     onEvent: (ev) => {
       watch?.(ev);
       for (const s of stepsFromStreamEvent(ev)) steps.push(s);
     },
   }).finally(() => steps.stop());
-  if (violation) {
-    res = {
-      ...res,
-      outcome: "error",
-      error: `Dihentikan: Claudia ${violation as string} di stasiun, padahal izin jelajah hanya untuk klik menu dan tombol berpindah.`,
-    };
-  }
   try {
     fs.unlinkSync(mcpPath);
   } catch {
@@ -333,14 +314,14 @@ export function browseApprovalText(persona: PersonaSpec, job: JobSpec, stations:
     summary: [
       `Misi "${job.title}" perlu membuka menu di ${names} untuk sampai ke datanya.`,
       "Kalau disetujui, Claudia boleh mengklik menu, tautan, dan tab di situs itu selama satu kali jalan misi ini.",
-      "Mengetik, mengisi form, mengunggah berkas, dan menjawab kotak konfirmasi tetap terkunci.",
+      "Mengetik, menekan tombol keyboard, mengisi form, mengunggah berkas, dan menjawab kotak konfirmasi tetap terkunci.",
       'Perlu kamu tahu: satu klik tetap bisa memicu aksi di situs, misalnya tautan "Hapus" atau tombol "Simpan" pada form yang sudah terisi. Claudia diperintahkan tidak menyentuhnya, tetapi itu bukan jaminan.',
     ].join(" "),
     preview: [
       `Misi: ${job.title} (${persona.name})`,
       ...stations.map((s) => `Stasiun: ${s.label} (${host(s.login_url)})`),
-      "Dibuka: klik, memilih dari daftar, tombol berpindah (Enter, Tab, panah, Esc)",
-      "Tetap terkunci: mengetik, mengisi form, mengunggah berkas, seret-lepas, menjawab kotak konfirmasi, menjalankan skrip",
+      "Dibuka: klik dan memilih dari daftar",
+      "Tetap terkunci: mengetik, tombol keyboard, mengisi form, mengunggah berkas, seret-lepas, menjawab kotak konfirmasi, menjalankan skrip",
       "Pencarian web: dimatikan selama jelajah; browser hanya boleh membuka situs stasiunnya",
       `Berlaku: satu kali jalan misi ini, paling lama ${ttlHours} jam sejak disetujui, tidak diulang otomatis`,
       "Catatan: setiap klik dan alamat halamannya dicatat",

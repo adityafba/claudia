@@ -210,9 +210,9 @@ keduanya melepas pagar sepenuhnya: tool ketik, isi form, unggah, dan skrip ikut 
    form)"). Setiap run misi itu berhenti **sebelum Claude dipanggil** dan membuat satu Keputusan "Izinkan Claudia mengklik
    menu di <stasiun> untuk misi ini". Run asal pindah ke `waiting_approval` lewat `transition()`. Bila disetujui, run asal
    ditutup dan dibuat **satu** run lanjutan: fase tetap `normal`, kolom `runs.browse_profiles` berisi stasiun yang
-   disetujui. `computeToolPolicy` membuka `BROWSER_BROWSE_TOOLS` (`browser_click`, `browser_select_option`,
-   `browser_press_key`) untuk stasiun itu saja. `browser_hover`, `browser_navigate_back`, dan `browser_tabs` sudah tool
-   baca. Tetap di `--disallowedTools`: `browser_type`, `browser_fill_form`, `browser_file_upload`, `browser_drag`,
+   disetujui. `computeToolPolicy` membuka `BROWSER_BROWSE_TOOLS` (`browser_click`, `browser_select_option`) untuk
+   stasiun itu saja. `browser_hover`, `browser_navigate_back`, dan `browser_tabs` sudah tool baca. Tetap di
+   `--disallowedTools`: `browser_type`, `browser_press_key`, `browser_fill_form`, `browser_file_upload`, `browser_drag`,
    `browser_drop`, `browser_handle_dialog`, `browser_evaluate`, `browser_network_request`, dan `browser_run_code_unsafe`.
    Aksi yang mengirim data tetap lewat approval biasa: run jelajah memanggil `request_approval`, dan hanya run fase
    `approved` berikutnya yang membuka tool tulis penuh. Jalur itu tidak berubah.
@@ -221,7 +221,15 @@ keduanya melepas pagar sepenuhnya: tool ketik, isi form, unggah, dan skrip ikut 
 nilai dan migrasi hanya boleh ditambah (invarian 9); menambah nilai berarti membangun ulang tabel. Lebih penting: semua
 gerbang lain (pola `policy.approval`, konektor mesin bantuan, web di obrolan S4, `mark_executing`) dibuka oleh
 `phase === "approved"`. Dengan fase `normal` + bendera, semuanya tertutup dengan sendirinya dan yang perlu ditambahkan
-hanya tiga tool klik. Tes membandingkan kebijakan `normal` dan jelajah: bedanya persis tiga tool itu, tidak lebih.
+hanya dua tool (klik dan pilih). Tes membandingkan kebijakan `normal` dan jelajah: bedanya persis dua tool itu, tidak lebih.
+
+**Kenapa tombol keyboard tidak ikut dibuka.** `browser_press_key` menerima nama tombol *atau satu huruf*, jadi bisa
+mengetik huruf demi huruf, dan Enter di kolom yang sedang fokus mengirim form. Daftar tool Claude Code hanya menyaring
+nama tool, tidak argumennya. Rancangan awal membuka tool itu dan memasang pengawas yang menghentikan run bila tombolnya
+bukan tombol berpindah; pengawas itu baru bertindak **sesudah** tombol pertama terkirim, jadi satu huruf atau satu Enter
+tetap masuk. Itu penegakan lewat pengamatan, bukan lewat daftar tool, dan bertentangan dengan ADR-03. Keputusan tinjauan:
+`browser_press_key` tetap tool tulis biasa (hanya fase `approved`), pengawasnya dihapus, dan yang tersisa di sisi Claudia
+hanya jejak klik.
 
 **Pengurang risiko yang dipasang.**
 
@@ -234,20 +242,21 @@ hanya tiga tool klik. Tes membandingkan kebijakan `normal` dan jelajah: bedanya 
 | Kartu izin menyebut misi, stasiun, yang terbuka, yang terkunci, dan batasnya | `browseApprovalText`; dikunci tes |
 | Jalan keluar data tertutup selama jelajah | run jelajah selalu diperlakukan data pribadi: `WebFetch`/`WebSearch` di `--disallowedTools`, semua browser memakai `--allowed-origins` |
 | Kotak konfirmasi tidak bisa dijawab | `browser_handle_dialog` tetap terkunci; tombol yang memunculkan `confirm()` membuat agent tertahan, bukan lanjut |
-| Jejak setiap klik | `runner/browse-watch.ts` membaca stream run dan menulis `audit_log` `browse.click`: stasiun, tool, argumen, alamat sebelum, alamat sesudah, galat |
-| Mengetik lewat keyboard dihentikan | `browser_press_key` menerima huruf, dan daftar tool tidak bisa menyaring argumen. Pengawas yang sama menghentikan run bila tombolnya di luar `BROWSE_NAV_KEYS` (Enter, Tab, panah, Esc, PageUp/Down, Home, End), mencatat `browse.violation`, dan run gagal tanpa diulang |
+| Jejak setiap klik dan pilihan | `runner/browse-watch.ts` membaca stream run dan menulis `audit_log` `browse.click`: stasiun, tool, argumen, alamat sebelum, alamat sesudah, galat. Ini catatan, bukan pagar |
+| Tombol keyboard tidak dibuka | `browser_press_key` tidak ada di `BROWSER_BROWSE_TOOLS`, jadi tetap di `--disallowedTools` selama jelajah: tidak ada huruf yang bisa diketik dan tidak ada Enter yang bisa mengirim form. Dikunci tes di `browse.test.ts` dan `security.test.ts` |
 | Uji coba tidak ikut terbuka | fase `dry` mengabaikan izin jelajah |
 
 **Yang sengaja tidak diklaim (sisa risiko).**
 
 1. *Satu klik bisa memicu aksi di server.* Tautan "Hapus" tanpa konfirmasi, tombol "Simpan" pada form yang sudah terisi,
-   `select` yang mengirim form saat berubah, atau Enter di kolom yang sedang fokus. Daftar tool tidak membedakan klik
+   atau `select` yang mengirim form saat berubah. Daftar tool tidak membedakan klik
    menu dari klik tombol kirim. Yang menahan hanya instruksi agent (bukan penegakan), `--allowed-origins`, dialog yang
    tidak bisa dijawab, dan jejak audit. "Tanpa mengisi form" berarti tool isi form terkunci; itu **bukan** jaminan tidak
    ada data yang berubah. Kartu izin dan Pengaturan → Keamanan menyatakannya terus terang.
-2. *Penghentian ketikan terjadi sesudah kejadian.* Pengawas membaca stream; tombol pertama yang melanggar sudah terkirim
-   saat run dihentikan. Yang dijamin: run berhenti, tidak diulang, dan kejadiannya tercatat. Penegakan sebelum kejadian
-   (hook `PreToolUse` Claude Code yang memeriksa argumen) belum dipasang karena belum bisa diuji tanpa Claude asli.
+2. *Menu yang hanya bisa dipakai dengan keyboard tidak terjangkau.* Karena `browser_press_key` tidak dibuka, menu
+   yang butuh panah, Tab, atau Esc tidak bisa dioperasikan selama jelajah. Jalan keluarnya peta halaman, atau approval
+   aksi biasa. Membuka tombol berpindah saja baru aman bila argumennya bisa disaring **sebelum** tool dijalankan (hook
+   `PreToolUse` Claude Code); itu belum dipasang karena belum bisa diuji tanpa Claude asli.
 3. *Alamat di jejak klik berasal dari laporan Playwright MCP* (baris `Page URL:` di hasil tool). Bila hasil tool tidak
    menyebut alamat, kolomnya kosong. Jejak ini catatan, bukan bukti forensik: aksi yang dipicu skrip halaman tanpa
    berpindah alamat tidak terlihat di sini.
@@ -263,7 +272,7 @@ hanya tiga tool klik. Tes membandingkan kebijakan `normal` dan jelajah: bedanya 
    Playwright MCP 0.0.87. Apakah SIAKAD atau Seller Center pemilik bisa dibaca dengan alamat langsung, atau butuh
    jelajah, hanya bisa dijawab daftar uji di [dokumen 08](08-pengujian.md), bagian "Membaca di stasiun sensitif (Fase R)".
 
-**Konsekuensi.** Migrasi 6 menambah `approvals.browse_profiles` dan `runs.browse_profiles`. Menaikkan versi Playwright
+**Konsekuensi.** Migrasi 7 menambah `approvals.browse_profiles` dan `runs.browse_profiles`. Menaikkan versi Playwright
 MCP tetap wajib lolos tes golongan tool; tool baru yang "seperti klik" tidak otomatis masuk `BROWSER_BROWSE_TOOLS`.
 Doctor (`stasiun-baca`) memperingatkan stasiun sensitif yang dipakai misi tetapi belum punya halaman langsung maupun
 misi berizin klik, dan menyebut kedua pilihan supaya pemilik tidak mematikan tanda sensitif hanya untuk membaca.

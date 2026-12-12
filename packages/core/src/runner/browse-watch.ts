@@ -1,10 +1,10 @@
-import { BROWSER_BROWSE_TOOLS, BROWSE_NAV_KEYS, browserServerName } from "../policy.js";
+import { BROWSER_BROWSE_TOOLS, browserServerName } from "../policy.js";
 
-/** Satu klik (atau pilih/tekan tombol) selama jelajah, untuk jejak audit. */
+/** Satu klik (atau pilihan dari daftar) selama jelajah, untuk jejak audit. */
 export interface BrowseClick {
   station: string;
   tool: string;
-  /** argumen tool apa adanya (dipotong): unsur yang diklik, pilihan, atau tombol */
+  /** argumen tool apa adanya (dipotong): unsur yang diklik atau pilihan */
   input: string;
   /** alamat halaman sebelum klik, sejauh yang dilaporkan Playwright; null bila belum diketahui */
   from: string | null;
@@ -14,21 +14,17 @@ export interface BrowseClick {
 }
 
 /**
- * Pengawas jelajah sekali izin (ADR-16), lapis di sisi Claudia. Membaca stream-json run dan:
- * 1. mencatat setiap klik/pilih/tekan tombol di stasiun yang disetujui, beserta alamat halaman sebelum dan sesudahnya;
- * 2. melaporkan pelanggaran bila `browser_press_key` dipakai untuk tombol di luar BROWSE_NAV_KEYS. Daftar tool tidak
- *    bisa menyaring argumen, jadi mengetik huruf satu per satu hanya bisa dihentikan dari sini.
- * Ini pemeriksaan SESUDAH kejadian: tombol pertama sudah terkirim saat pelanggaran terlihat. Yang dijamin hanya run
- * berhenti dan kejadiannya tercatat.
+ * Jejak jelajah sekali izin (ADR-16). Membaca stream-json run dan melaporkan setiap klik/pilihan di stasiun yang
+ * disetujui, beserta alamat halaman sebelum dan sesudahnya. Ini catatan saja: yang boleh dan tidak boleh dipakai
+ * ditentukan daftar tool di policy.ts, bukan di sini.
  */
 export function createBrowseWatch(
   stations: string[],
-  on: { click(c: BrowseClick): void; violation(reason: string): void },
+  onClick: (c: BrowseClick) => void,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): (ev: any) => void {
   const byServer = new Map(stations.map((id) => [browserServerName(id), id]));
   const clickTools = new Set<string>(BROWSER_BROWSE_TOOLS);
-  const navKeys = new Set<string>(BROWSE_NAV_KEYS);
   const lastUrl = new Map<string, string>();
   const calls = new Map<string, { station: string; tool: string; input: string; from: string | null }>();
 
@@ -43,9 +39,6 @@ export function createBrowseWatch(
         if (!m || !station) continue;
         const tool = m[2]!;
         const input = (c.input ?? {}) as Record<string, unknown>;
-        if (tool === "browser_press_key" && !navKeys.has(String(input.key ?? ""))) {
-          on.violation(`menekan tombol "${String(input.key ?? "").slice(0, 40)}"`);
-        }
         if (typeof c.id === "string") {
           calls.set(c.id, { station, tool, input: JSON.stringify(input).slice(0, 300), from: lastUrl.get(station) ?? null });
         }
@@ -61,7 +54,7 @@ export function createBrowseWatch(
         // Playwright MCP menulis "Page URL: <alamat>" di hasil tool yang mengubah halaman.
         const to = /Page URL:\s*([^\s"\\]+)/.exec(text)?.[1] ?? null;
         if (to) lastUrl.set(call.station, to);
-        if (clickTools.has(call.tool)) on.click({ ...call, to, error: !!c.is_error });
+        if (clickTools.has(call.tool)) onClick({ ...call, to, error: !!c.is_error });
       }
     }
   };

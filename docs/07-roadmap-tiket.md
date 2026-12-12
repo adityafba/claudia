@@ -271,13 +271,14 @@ Daftar uji situs nyata: [08-pengujian.md](08-pengujian.md), bagian "Membaca di s
 | Tiket | Hasil | Status |
 | --- | --- | --- |
 | R1 | Peta halaman: `pages: [{name, url}]` per stasiun, host wajib di dalam stasiun (Zod + `validateReferences`), tool MCP `station_pages`, daftar di `CLAUDE.md` persona, wawancara mencatat alamat yang disebut pemilik, Planet → Stasiun "Halaman yang sering dibuka" (tempel alamat, hapus) | Selesai dengan claude palsu |
-| R2 | Jelajah sekali izin: `browse_clicks` per misi, satu Keputusan di awal run sebelum Claude dipanggil, run lanjutan fase `normal` dengan `BROWSER_BROWSE_TOOLS` saja di stasiun yang disetujui, tidak diulang otomatis, batas waktu 2 jam, web dimatikan, jejak `browse.click`, penghenti ketikan `browse.violation`; Planet → Misi "Izinkan klik untuk membuka menu (tanpa mengisi form)" | Selesai dengan claude palsu |
+| R2 | Jelajah sekali izin: `browse_clicks` per misi, satu Keputusan di awal run sebelum Claude dipanggil, run lanjutan fase `normal` dengan `BROWSER_BROWSE_TOOLS` saja di stasiun yang disetujui, tidak diulang otomatis, batas waktu 2 jam, web dimatikan, jejak `browse.click`; Planet → Misi "Izinkan klik untuk membuka menu (tanpa mengisi form)" | Selesai dengan claude palsu |
 | R3 | Penjelasan untuk pemilik: Pengaturan → Keamanan "Membaca di stasiun sensitif" dan doctor `stasiun-baca` (satu sumber `STATION_READING`), ADR-16, daftar uji situs nyata | Selesai; uji situs nyata wajib pemilik |
-| R4 | Uji di SIAKAD/Seller Center pemilik dengan Claude asli; hook `PreToolUse` untuk menyaring argumen `browser_press_key` sebelum dijalankan; tampilkan jejak klik di laporan misi | Belum |
+| R4 | Tinjauan koordinator: `browser_press_key` dikeluarkan dari `BROWSER_BROWSE_TOOLS` (tool itu bisa mengetik huruf dan mengirim form dengan Enter, dan argumennya tidak bisa disaring daftar tool); pengawas penghenti ketikan dan `BROWSE_NAV_KEYS` dihapus, jejak `browse.click` dipertahankan | Selesai dengan claude palsu |
+| R5 | Uji di SIAKAD/Seller Center pemilik dengan Claude asli; hook `PreToolUse` yang menyaring argumen sebelum tool dijalankan, sebagai syarat bila tombol berpindah mau dibuka lagi; tampilkan jejak klik di laporan misi | Belum |
 
 **Terima bila:** tes core/daemon/web dan build/typecheck hijau dengan claude palsu; pagar Fase S (aturan tolak berkas,
 `--allowed-origins`, data pribadi, web obrolan S4) sama di setiap mode; kebijakan jelajah berbeda dari fase `normal` persis
-tiga tool klik; dan dokumen menyebut terus terang bahwa satu klik tetap bisa memicu aksi di situs.
+dua tool (klik dan pilih); dan dokumen menyebut terus terang bahwa satu klik tetap bisa memicu aksi di situs.
 
 ## Templat tiket baru
 

@@ -9,7 +9,7 @@ import {
   initHome, updateConfig, getRolePack, mergeWithPack, writePersona, loadPersona, personaDir, PersonaSpecSchema,
   enqueueRun, claimNextRun, executeRun, getRun, requestApproval, decideApproval, listApprovals, getApproval, expireApprovals,
   computeToolPolicy, fenceRules, allowedHosts, stationPageProblem, validateReferences, sanitizeStationHints,
-  BROWSER_READ_TOOLS, BROWSER_WRITE_TOOLS, BROWSER_BROWSE_TOOLS, BROWSER_BLOCKED_TOOLS, BROWSE_NAV_KEYS, EGRESS_TOOLS, ORCA_WRITE_TOOLS,
+  BROWSER_READ_TOOLS, BROWSER_WRITE_TOOLS, BROWSER_BROWSE_TOOLS, BROWSER_BLOCKED_TOOLS, EGRESS_TOOLS, ORCA_WRITE_TOOLS,
   browseStationsFor, browseApprovalText, createBrowseWatch, isOneShot, browseGrant,
   addStationPage, removeStationPage, setMissionBrowse, stationPagesFor, stationReadingRows, securityChecks, STATION_READING,
   type BrowseClick, type ClaudeInvocation, type ClaudeResult, type DB, type Config, type PersonaSpec, type RunPhase,
@@ -30,7 +30,7 @@ let spec: PersonaSpec;
 const SIAKAD = "mcp__playwright-siakad__";
 const BERITA = "mcp__playwright-berita__";
 /** Tool tulis yang TIDAK boleh terbuka oleh izin jelajah. */
-const LOCKED = ["browser_type", "browser_fill_form", "browser_file_upload", "browser_drag", "browser_drop", "browser_handle_dialog", "browser_evaluate", "browser_network_request"];
+const LOCKED = ["browser_type", "browser_press_key", "browser_fill_form", "browser_file_upload", "browser_drag", "browser_drop", "browser_handle_dialog", "browser_evaluate", "browser_network_request"];
 
 const ok = (over: Partial<ClaudeResult> = {}): ClaudeResult => ({
   outcome: "success", sessionId: "sess-jelajah", resultText: "rekap selesai", tokensIn: 1, tokensOut: 1, costUsd: 0, exitCode: 0, durationMs: 1, ...over,
@@ -103,9 +103,21 @@ describe("kebijakan tool per mode: normal / jelajah disetujui / approved", () =>
     // Tidak ada nama di luar daftar tool versi yang dipin.
     const names = fixture.tools.map((t) => t.name);
     for (const t of [...BROWSER_BROWSE_TOOLS, ...LOCKED]) expect(names).toContain(t);
-    // Tombol berpindah: tidak ada huruf, angka, atau tombol yang mengisi.
-    for (const k of BROWSE_NAV_KEYS) expect(k.length).toBeGreaterThan(1);
-    expect(BROWSE_NAV_KEYS as readonly string[]).not.toContain("Backspace");
+    // Tombol keyboard tidak ikut dibuka: press_key bisa mengetik huruf dan mengirim form dengan Enter, dan daftar tool
+    // tidak bisa menyaring argumennya. Yang dibuka persis dua tool.
+    expect([...BROWSER_BROWSE_TOOLS]).toEqual(["browser_click", "browser_select_option"]);
+    expect(BROWSER_BROWSE_TOOLS as readonly string[]).not.toContain("browser_press_key");
+    expect(BROWSER_WRITE_TOOLS).toContain("browser_press_key");
+  });
+
+  it("tombol keyboard: tertutup di normal, dry, dan jelajah; hanya fase approved yang membukanya", () => {
+    const key = `${SIAKAD}browser_press_key`;
+    for (const p of [policy("normal"), policy("dry"), policy("normal", ["siakad"]), policy("dry", ["siakad"])]) {
+      expect(p.disallowed).toContain(key);
+      expect(p.allowed).not.toContain(key);
+    }
+    expect(policy("approved").allowed).toContain(key);
+    expect(policy("approved").disallowed).not.toContain(key);
   });
 
   it("stasiun sensitif: normal menutup semua tulis, jelajah membuka klik saja, approved membuka semua", () => {
@@ -144,7 +156,7 @@ describe("kebijakan tool per mode: normal / jelajah disetujui / approved", () =>
     const normal = policy("normal", undefined, { privateData: true });
     const browse = policy("normal", ["siakad"], { privateData: true });
     const added = BROWSER_BROWSE_TOOLS.map((t) => SIAKAD + t);
-    // Satu-satunya beda dengan fase normal: tiga tool klik di stasiun yang disetujui.
+    // Satu-satunya beda dengan fase normal: dua tool (klik dan pilih) di stasiun yang disetujui.
     expect(browse.allowed.filter((t) => !normal.allowed.includes(t)).sort()).toEqual([...added].sort());
     expect(normal.disallowed.filter((t) => !browse.disallowed.includes(t)).sort()).toEqual([...added].sort());
     expect(browse.disallowed.filter((t) => !normal.disallowed.includes(t))).toEqual([]);
@@ -286,7 +298,7 @@ describe("jelajah sekali izin: alur run", () => {
     expect(approval.action).toBe("Izinkan Claudia mengklik menu di SIAKAD untuk misi ini");
     expect(JSON.parse(approval.browse_profiles!)).toEqual(["siakad"]);
     // Pratinjau menyebut misi, stasiun, apa yang terbuka dan terkunci, serta batasnya.
-    for (const part of ["Misi: Rekap nilai kelas (Dosen)", "Stasiun: SIAKAD (siakad.example.ac.id)", "Tetap terkunci: mengetik, mengisi form", "tidak diulang otomatis", "setiap klik"]) {
+    for (const part of ["Misi: Rekap nilai kelas (Dosen)", "Stasiun: SIAKAD (siakad.example.ac.id)", "Dibuka: klik dan memilih dari daftar", "Tetap terkunci: mengetik, tombol keyboard, mengisi form", "tidak diulang otomatis", "setiap klik"]) {
       expect(approval.preview_json).toContain(part);
     }
     expect(approval.summary).toMatch(/satu klik tetap bisa memicu aksi.*bukan jaminan/);
@@ -329,18 +341,19 @@ describe("jelajah sekali izin: alur run", () => {
       expect(i.appendSystemPrompt).toContain("mengizinkan KLIK di SIAKAD untuk run ini saja");
       expect(i.appendSystemPrompt).toContain("JANGAN mengklik apa pun yang menyimpan");
       expect(i.resumeSessionId ?? null).toBeNull();
-      expect(i.signal?.aborted).toBe(false);
 
       i.onEvent!(toolUse("t1", `${SIAKAD}browser_navigate`, { url: "https://siakad.example.ac.id/beranda" }) as never);
       i.onEvent!(toolResult("t1", "### Page\n- Page URL: https://siakad.example.ac.id/beranda\n- Page Title: Beranda") as never);
       i.onEvent!(toolUse("t2", `${SIAKAD}browser_click`, { element: "Menu Nilai", ref: "e12" }) as never);
       i.onEvent!(toolResult("t2", "### Page\n- Page URL: https://siakad.example.ac.id/nilai\n- Page Title: Nilai") as never);
-      i.onEvent!(toolUse("t3", `${SIAKAD}browser_press_key`, { key: "ArrowDown" }) as never);
+      i.onEvent!(toolUse("t3", `${SIAKAD}browser_select_option`, { element: "Kelas", values: ["A"] }) as never);
       i.onEvent!(toolResult("t3", "ok") as never);
+      // Percobaan menekan tombol ditolak Claude Code (tool tidak diizinkan); itu bukan klik dan tidak masuk jejak klik.
+      i.onEvent!(toolUse("t5", `${SIAKAD}browser_press_key`, { key: "Enter" }) as never);
+      i.onEvent!(toolResult("t5", "Tool tidak diizinkan", true) as never);
       // Klik di stasiun biasa bukan bagian dari izin ini dan tidak dicatat sebagai klik jelajah.
       i.onEvent!(toolUse("t4", `${BERITA}browser_click`, { element: "Berita" }) as never);
       i.onEvent!(toolResult("t4", "- Page URL: https://portal.example.id/berita") as never);
-      expect(i.signal?.aborted).toBe(false);
       return ok();
     });
     expect(claimed.id).toBe(child.id);
@@ -350,8 +363,7 @@ describe("jelajah sekali izin: alur run", () => {
     expect(clicks).toHaveLength(2);
     expect(clicks[0]).toMatchObject({ object: "siakad", tool: "browser_click", from: "https://siakad.example.ac.id/beranda", to: "https://siakad.example.ac.id/nilai", error: false });
     expect(clicks[0]!.input).toContain("Menu Nilai");
-    expect(clicks[1]).toMatchObject({ tool: "browser_press_key", from: "https://siakad.example.ac.id/nilai", to: null });
-    expect(audits("browse.violation")).toEqual([]);
+    expect(clicks[1]).toMatchObject({ tool: "browser_select_option", from: "https://siakad.example.ac.id/nilai", to: null });
     // Izin terpakai: tidak ada run lain yang ikut terbuka.
     expect(db.prepare("SELECT COUNT(*) AS n FROM runs WHERE parent_run_id = ?").get(parent.id)).toEqual({ n: 1 });
   });
@@ -395,23 +407,6 @@ describe("jelajah sekali izin: alur run", () => {
       expect(done.error).toMatch(/tidak diulang otomatis/);
       expect(claimNextRun(db, 9), outcome).toBeUndefined();
     }
-  });
-
-  it("mengetik lewat tombol keyboard menghentikan run dan dicatat", async () => {
-    const { approval } = await askBrowse();
-    const { resumeRunId } = decideApproval(db, approval.id, "approved", "uji");
-    const { done } = await step(async (i) => {
-      i.onEvent!(toolUse("k1", `${SIAKAD}browser_press_key`, { key: "Tab" }) as never);
-      expect(i.signal!.aborted).toBe(false);
-      i.onEvent!(toolUse("k2", `${SIAKAD}browser_press_key`, { key: "a" }) as never);
-      expect(i.signal!.aborted).toBe(true);
-      return ok({ outcome: "aborted", error: "dibatalkan" });
-    });
-    expect(done.id).toBe(resumeRunId);
-    expect(done.status).toBe("failed");
-    expect(done.error).toMatch(/Dihentikan: Claudia menekan tombol "a"/);
-    expect(audits("browse.violation").at(-1)).toMatchObject({ actor: `run:${resumeRunId}`, reason: 'menekan tombol "a"' });
-    expect(claimNextRun(db, 9)).toBeUndefined();
   });
 
   it("pemilik mencabut opsi sebelum run lanjutan jalan → klik tetap terkunci", async () => {
@@ -498,11 +493,10 @@ describe("jelajah sekali izin: alur run", () => {
   });
 });
 
-describe("pengawas jelajah", () => {
-  it("mencatat klik dengan alamat sebelum dan sesudah, dan hanya melapor tombol di luar daftar berpindah", () => {
+describe("jejak jelajah", () => {
+  it("mencatat klik dan pilihan dengan alamat sebelum dan sesudah; tool lain dan stasiun lain tidak dicatat", () => {
     const clicks: BrowseClick[] = [];
-    const violations: string[] = [];
-    const watch = createBrowseWatch(["siakad"], { click: (c) => clicks.push(c), violation: (r) => violations.push(r) });
+    const watch = createBrowseWatch(["siakad"], (c) => clicks.push(c));
     watch(null);
     watch({ type: "system" });
     watch(toolUse("a", `${SIAKAD}browser_select_option`, { element: "Kelas", values: ["A"] }));
@@ -511,14 +505,12 @@ describe("pengawas jelajah", () => {
     watch(toolResult("b", "- Page URL: https://siakad.example.ac.id/kelas"));
     watch(toolUse("c", `${SIAKAD}browser_click`, { element: "Hapus" }));
     watch({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "c", content: "- Page URL: https://siakad.example.ac.id/kelas/hapus?id=3" }] } });
-    for (const key of BROWSE_NAV_KEYS) watch(toolUse(`n-${key}`, `${SIAKAD}browser_press_key`, { key }));
-    expect(violations).toEqual([]);
-    for (const key of ["a", "7", "Backspace", "Control+v", "Space", ""]) watch(toolUse(`x-${key}`, `${SIAKAD}browser_press_key`, { key }));
-    expect(violations).toHaveLength(6);
-    // Stasiun lain dan tool bukan browser diabaikan.
-    watch(toolUse("z", `${BERITA}browser_press_key`, { key: "a" }));
+    // Bukan bagian dari izin jelajah: tombol keyboard, stasiun lain, tool bukan browser.
+    watch(toolUse("k", `${SIAKAD}browser_press_key`, { key: "a" }));
+    watch(toolResult("k", "Tool tidak diizinkan", true));
+    watch(toolUse("z", `${BERITA}browser_click`, { element: "Berita" }));
+    watch(toolResult("z", "- Page URL: https://portal.example.id/berita"));
     watch(toolUse("y", "Read", { file_path: "x" }));
-    expect(violations).toHaveLength(6);
     expect(clicks).toEqual([
       { station: "siakad", tool: "browser_select_option", input: '{"element":"Kelas","values":["A"]}', from: null, to: null, error: true },
       { station: "siakad", tool: "browser_click", input: '{"element":"Hapus"}', from: "https://siakad.example.ac.id/kelas", to: "https://siakad.example.ac.id/kelas/hapus?id=3", error: false },

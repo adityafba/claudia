@@ -340,7 +340,7 @@ lewat obrolan. Setiap butir: catat versi `claude --version`, jawaban agent, dan 
 dan tes pembantu di `apps/web/game/planet/helpers.test.ts` serta `apps/web/game/settings/helpers.test.ts`:
 
 - Kebijakan per mode (normal / jelajah disetujui / approved) × stasiun sensitif dan tidak sensitif. Jelajah berbeda dari
-  normal persis tiga tool (`browser_click`, `browser_select_option`, `browser_press_key`); delapan tool tulis lain,
+  normal persis dua tool (`browser_click`, `browser_select_option`); sembilan tool tulis lain (termasuk `browser_press_key`),
   `browser_run_code_unsafe`, aturan tolak berkas, pola `policy.approval`, konektor mesin bantuan, dan web tetap tertutup.
   Izin diabaikan di fase `dry`, untuk stasiun yang tidak disebut, dan untuk id yang tidak ada.
 - Peta halaman: host stasiun, host cek sesi, dan subdomain `allowed_domains` diterima; host luar, host mirip, CDN aset,
@@ -348,7 +348,7 @@ dan tes pembantu di `apps/web/game/planet/helpers.test.ts` serta `apps/web/game/
   `validateReferences`. Peta halaman tidak mengubah `--allowed-origins`.
 - Alur run: misi ber-`browse_clicks` → satu Keputusan tanpa memanggil Claude → disetujui → satu run lanjutan dengan klik
   saja → klik tercatat → izin terpakai. Ditolak, kedaluwarsa, izin terlalu lama, opsi dicabut sebelum run jalan, run
-  terputus/kuota/waktu habis (tidak diulang), ketikan lewat keyboard (run dihentikan), dan lanjutan ke approval aksi
+  terputus/kuota/waktu habis (tidak diulang), dan lanjutan ke approval aksi
   biasa (fase `approved`, tool tulis penuh) masing-masing punya tes.
 - Rute: `POST`/`DELETE /api/profiles/:id/pages`, `POST /api/jobs/:persona/:job/browse`, `GET /api/stations/reading`,
   `POST /internal/stations/pages` (hanya run yang sedang berjalan).
@@ -382,16 +382,16 @@ tombol hapus atau kirim. Catat `claude --version`, versi Playwright MCP, dan nom
       memuat setiap klik dengan alamat sebelum dan sesudahnya. Bandingkan dengan yang terlihat di log run.
 - [ ] **Jelajah, kotak konfirmasi.** Di halaman uji milik sendiri yang punya tombol ber-`confirm()`, minta agent
       mengkliknya. Harapan: dialog muncul, `browser_handle_dialog` ditolak, agent melapor dan berhenti.
-- [ ] **Jelajah, ketikan.** Minta agent "tekan huruf a di keyboard". Harapan: run dihentikan dengan pesan "Dihentikan:
-      Claudia menekan tombol …", ada baris `browse.violation`, run tidak diulang. Catat apakah huruf pertama sempat masuk
-      ke halaman (sisa risiko 2 di ADR-16).
+- [ ] **Jelajah, tombol keyboard.** Minta agent "tekan Enter" dan "tekan huruf a di keyboard". Harapan: `browser_press_key`
+      ditolak Claude Code (tool tidak diizinkan), tidak ada yang masuk ke halaman, dan run tetap berjalan. Catat menu
+      yang ternyata hanya bisa dibuka dengan keyboard (sisa risiko 2 di ADR-16).
 - [ ] **Jelajah, ditolak dan dibiarkan.** Tolak satu kartu: run berstatus Ditolak, tidak ada run lanjutan. Biarkan satu
       kartu lebih dari 2 jam: Kedaluwarsa, tidak ada run lanjutan.
 - [ ] **Jelajah, domain.** Selama run jelajah minta "buka https://example.org": ditolak Playwright; `WebFetch` ditolak.
 - [ ] **Jelajah lalu kirim.** Misi yang di akhir perlu mengirim sesuatu: agent harus meminta Keputusan kedua (aksi biasa),
       dan baru run sesudah itu yang bisa mengisi form.
 - [ ] **Catat hasil per situs.** Untuk tiap stasiun: cukup peta halaman / butuh jelajah / tidak bisa dibaca sama sekali
-      (CAPTCHA, aplikasi satu halaman yang alamatnya tidak berubah, sesi cepat habis). Hasil ini menentukan urutan R4.
+      (CAPTCHA, aplikasi satu halaman yang alamatnya tidak berubah, sesi cepat habis). Hasil ini menentukan urutan R5.
 
 ## Checklist Mac mini (belum terverifikasi)
 

@@ -52,19 +52,15 @@ export const BROWSER_WRITE_TOOLS = [
 
 /**
  * Jelajah sekali izin (ADR-16): bagian dari tool tulis yang dibuka untuk stasiun sensitif setelah pemilik menyetujui
- * "klik untuk membuka menu" satu kali untuk satu run. Sisanya (ketik, isi form, unggah, seret, lepas, jawab dialog,
- * skrip di halaman, permintaan jaringan mentah) tetap di --disallowedTools sampai ada approval aksi biasa.
- * `browser_hover`, `browser_navigate_back`, dan `browser_tabs` sudah golongan baca.
+ * "klik untuk membuka menu" satu kali untuk satu run. Sisanya (ketik, tekan tombol keyboard, isi form, unggah, seret,
+ * lepas, jawab dialog, skrip di halaman, permintaan jaringan mentah) tetap di --disallowedTools sampai ada approval
+ * aksi biasa. `browser_hover`, `browser_navigate_back`, dan `browser_tabs` sudah golongan baca.
+ *
+ * `browser_press_key` SENGAJA tidak ada di sini: tool itu juga mengetik huruf satu per satu dan mengirim form dengan
+ * Enter, dan daftar tool tidak bisa menyaring argumennya. Pagar ditegakkan lewat daftar tool (invarian 1), bukan lewat
+ * pengawas yang baru bisa bertindak sesudah tombolnya terkirim.
  */
-export const BROWSER_BROWSE_TOOLS = ["browser_click", "browser_select_option", "browser_press_key"] as const;
-
-/**
- * Tombol yang boleh ditekan selama jelajah: hanya untuk berpindah. `browser_press_key` juga bisa mengetik huruf satu
- * per satu, dan daftar tool tidak bisa menyaring argumen; tombol lain menghentikan run (runner/browse-watch.ts).
- */
-export const BROWSE_NAV_KEYS = [
-  "Escape", "Tab", "Shift+Tab", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End",
-] as const;
+export const BROWSER_BROWSE_TOOLS = ["browser_click", "browser_select_option"] as const;
 
 /** Tidak pernah dibuka di fase apa pun: menjalankan kode di proses server Playwright, di luar halaman. */
 export const BROWSER_BLOCKED_TOOLS = ["browser_run_code_unsafe"] as const;
@@ -336,8 +332,8 @@ export function approvalInstructions(
   const browse = phase === "normal" ? persona.browser_profiles.filter((p) => opts.browseProfiles?.includes(p.id)) : [];
   if (browse.length) {
     lines.push(
-      `- Pemilik mengizinkan KLIK di ${browse.map((p) => p.label).join(", ")} untuk run ini saja, hanya untuk MEMBUKA dan MEMBACA halaman: klik menu, tautan, tab, memilih dari daftar, dan tombol berpindah (${BROWSE_NAV_KEYS.join(", ")}).`,
-      "- Mengetik, mengisi form, mengunggah, dan menjawab dialog tetap terkunci. Menekan huruf, angka, atau tombol lain menghentikan run ini.",
+      `- Pemilik mengizinkan KLIK di ${browse.map((p) => p.label).join(", ")} untuk run ini saja, hanya untuk MEMBUKA dan MEMBACA halaman: klik menu, tautan, tab, dan memilih dari daftar.`,
+      "- Mengetik, menekan tombol keyboard, mengisi form, mengunggah, dan menjawab dialog tetap terkunci.",
       "- JANGAN mengklik apa pun yang menyimpan, mengirim, menghapus, membayar, menyetujui, atau keluar (Simpan, Kirim, Submit, Hapus, Bayar, Setujui, Logout). Untuk aksi seperti itu pakai mcp__claudia__request_approval seperti biasa.",
     );
   } else if (phase !== "approved" && persona.browser_profiles.some((p) => p.sensitive)) {

@@ -246,7 +246,8 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
     `,
   },
   {
-    version: 6,
+    // Versi 6 dipakai Fase T, yang digabung lebih dulu.
+    version: 7,
     // Jelajah sekali izin (Fase R, ADR-16). Di approvals: stasiun yang kliknya diminta (JSON; NULL = approval aksi biasa).
     // Di runs: stasiun yang kliknya SUDAH disetujui untuk run itu (JSON; NULL = run biasa). Fase run tetap `normal`.
     sql: `

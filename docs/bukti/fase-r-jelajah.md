@@ -10,13 +10,13 @@ pernah dibuka. Keputusan dan sisa risiko: ADR-16. Daftar uji situs nyata untuk p
 | Hal | Tes |
 | --- | --- |
 | Kebijakan tool per mode (normal / jelajah disetujui / approved) × stasiun sensitif dan tidak | `packages/core/test/browse.test.ts`, "kebijakan tool per mode" |
-| Jelajah berbeda dari fase normal persis tiga tool klik; pagar berkas, pola approval, konektor, web tetap tertutup | sama, "izin jelajah tidak membuka gerbang lain" |
+| Jelajah berbeda dari fase normal persis dua tool (klik dan pilih); tombol keyboard tetap tertutup; pagar berkas, pola approval, konektor, web tetap tertutup | sama, "izin jelajah tidak membuka gerbang lain" |
 | Golongan tool tetap lengkap terhadap fixture; izin jelajah bukan golongan keempat | `packages/core/test/security.test.ts` (I4), `browse.test.ts` |
 | Alamat peta halaman di luar stasiun ditolak (Zod dan `validateReferences`); peta tidak melebarkan `--allowed-origins` | `browse.test.ts`, "peta halaman: validasi alamat" |
 | Misi ber-`browse_clicks` → satu Keputusan sebelum Claude dipanggil → run lanjutan dengan klik saja | `browse.test.ts`, "jelajah sekali izin: alur run" |
-| Ditolak, kedaluwarsa (2 jam), izin terlalu lama, opsi dicabut, tidak diulang otomatis, ketikan dihentikan | sama |
+| Ditolak, kedaluwarsa (2 jam), izin terlalu lama, opsi dicabut, tidak diulang otomatis | sama |
 | Aksi kirim data tetap lewat approval biasa dan fase `approved` | sama, "aksi yang mengirim data…" |
-| Jejak `browse.click` berisi alamat sebelum dan sesudah | sama, dan "pengawas jelajah" |
+| Jejak `browse.click` berisi alamat sebelum dan sesudah | sama, dan "jejak jelajah" |
 | Rute API, tool `station_pages`, penjelasan satu sumber | `apps/daemon/test/stations.test.ts` |
 | Pembantu layar | `apps/web/game/planet/helpers.test.ts`, `apps/web/game/settings/helpers.test.ts` |
 
@@ -63,3 +63,23 @@ Dijalankan berurutan lewat `rtk proxy npx -y pnpm@10.28.0 …`, tanpa proses lai
 Putaran pertama `test` gagal di tiga tes lama (`hooks.test.ts` satu tes, `install-uninstall.test.ts` dua tes) karena
 batas waktu: saat itu server dev dan Chrome untuk cek layar berjalan bersamaan. Ketiganya lulus saat diulang sendiri
 (18/18) dan pada putaran penuh di atas. Tidak ada tes lama yang diubah selain tambahan pemeriksaan di `security.test.ts`.
+
+## R4 — tombol keyboard ditutup di mode jelajah (tinjauan koordinator)
+
+`browser_press_key` dikeluarkan dari `BROWSER_BROWSE_TOOLS`; mode jelajah hanya membuka `browser_click` dan
+`browser_select_option`. Pengawas penghenti ketikan dan `BROWSE_NAV_KEYS` dihapus; jejak `browse.click` tetap. Migrasi
+Fase R dinomori 7 (versi 6 dipakai Fase T). Tangkapan layar di atas diambil ulang dengan teks kartu yang baru.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `build:core`, `typecheck`, `--filter @claudia/web run test` (245 tes), `--filter @claudia/web run build` | keluar 0 |
+| `packages/core`: `browse.test.ts` + `security.test.ts` | 63 dari 63 lulus |
+| `test` penuh, dua putaran | **keluar 1 di keduanya** |
+
+`test` penuh tidak pernah hijau pada putaran R4. Putaran pertama gagal di tiga tes (`memory.test.ts`, `hooks.test.ts`,
+`install-uninstall.test.ts`), putaran kedua di satu tes (`install-uninstall.test.ts`, 270 dari 271 lulus). Semuanya batas
+waktu: 30 detik per tes, atau 120 detik untuk `install.sh`. Saat itu beban mesin 13 sampai 25 karena pekerjaan lain
+berjalan bersamaan. Ketiga berkas itu lulus saat dijalankan sendiri (33 dari 33). Karena core gagal lebih dulu, tes daemon
+tidak ikut jalan di putaran itu; dijalankan terpisah hasilnya 121 dari 122, satu-satunya yang gagal adalah tes performa
+`/api/galaxy` yang juga kena batas 30 detik. Tidak ada tes yang gagal karena isi perubahan ini, tetapi gerbang `test`
+perlu diulang saat mesin sepi sebelum digabung.

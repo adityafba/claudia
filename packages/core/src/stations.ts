@@ -28,7 +28,7 @@ export const STATION_READING = {
       title: "Izinkan klik untuk membuka menu (tanpa mengisi form)",
       text:
         "Nyalakan di misinya. Setiap kali misi itu jalan, Claudia bertanya satu kali. Kalau kamu setujui, ia boleh mengklik menu, " +
-        "tautan, dan tab di stasiun itu untuk satu kali jalan. Mengetik, mengisi form, mengunggah berkas, dan menjawab kotak " +
+        "tautan, dan tab di stasiun itu untuk satu kali jalan. Mengetik, menekan tombol keyboard, mengisi form, mengunggah berkas, dan menjawab kotak " +
         "konfirmasi tetap terkunci, pencarian web dimatikan, dan setiap klik dicatat.",
     },
   ],

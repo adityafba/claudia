@@ -367,7 +367,8 @@ describe("I4: tool browser lewat daftar putih", () => {
       expect(BROWSER_WRITE_TOOLS).toContain(t);
       expect(BROWSER_BLOCKED_TOOLS as readonly string[]).not.toContain(t);
     }
-    expect([...BROWSER_BROWSE_TOOLS].sort()).toEqual(["browser_click", "browser_press_key", "browser_select_option"]);
+    // Tombol keyboard sengaja tidak ikut: press_key bisa mengetik dan mengirim form, dan argumennya tidak bisa disaring.
+    expect([...BROWSER_BROWSE_TOOLS].sort()).toEqual(["browser_click", "browser_select_option"]);
   });
 
   it("tool yang menurut Playwright mengubah halaman hanya masuk golongan baca bila disebut di sini", () => {
