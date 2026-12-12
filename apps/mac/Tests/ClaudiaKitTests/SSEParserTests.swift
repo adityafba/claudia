@@ -1,49 +1,50 @@
-import XCTest
+import Testing
+import Foundation
 @testable import ClaudiaKit
 
-final class SSEParserTests: XCTestCase {
-    func testDaemonFrameAndHeartbeat() {
+struct SSEParserTests {
+    @Test func testDaemonFrameAndHeartbeat() {
         var parser = SSEParser()
-        XCTAssertNil(parser.consume("event: approval.created"))
-        XCTAssertNil(parser.consume("data: {\"id\":7}"))
-        XCTAssertEqual(parser.consume(""), SSEEvent(name: "approval.created", data: "{\"id\":7}", id: nil))
-        XCTAssertNil(parser.consume("event: heartbeat"))
-        XCTAssertNil(parser.consume("data: {\"now\":\"2026\"}"))
-        XCTAssertEqual(parser.consume("")?.name, "heartbeat")
+        #expect(parser.consume("event: approval.created") == nil)
+        #expect(parser.consume("data: {\"id\":7}") == nil)
+        #expect(parser.consume("") == SSEEvent(name: "approval.created", data: "{\"id\":7}", id: nil))
+        #expect(parser.consume("event: heartbeat") == nil)
+        #expect(parser.consume("data: {\"now\":\"2026\"}") == nil)
+        #expect(parser.consume("")?.name == "heartbeat")
     }
 
-    func testCommentsMultilineBOMAndCRLF() {
+    @Test func testCommentsMultilineBOMAndCRLF() {
         var parser = SSEParser()
         for line in ["\u{feff}: connected\r", "id: 12\r", "data: pertama\r", "data:  kedua\r", "unknown: ignored\r"] {
-            XCTAssertNil(parser.consume(line))
+            #expect(parser.consume(line) == nil)
         }
-        XCTAssertEqual(parser.consume("\r"), SSEEvent(name: "message", data: "pertama\n kedua", id: "12"))
-        XCTAssertNil(parser.consume("data:"))
-        XCTAssertEqual(parser.consume(""), SSEEvent(name: "message", data: "", id: "12"))
+        #expect(parser.consume("\r") == SSEEvent(name: "message", data: "pertama\n kedua", id: "12"))
+        #expect(parser.consume("data:") == nil)
+        #expect(parser.consume("") == SSEEvent(name: "message", data: "", id: "12"))
     }
 
-    func testEmptyFramesResetNameAndIgnoreInvalidID() {
+    @Test func testEmptyFramesResetNameAndIgnoreInvalidID() {
         var parser = SSEParser()
         for line in ["event: forgotten", "id: good", "id: bad\0id", "", ": keepalive", ""] {
-            XCTAssertNil(parser.consume(line))
+            #expect(parser.consume(line) == nil)
         }
-        XCTAssertNil(parser.consume("data: next"))
-        XCTAssertEqual(parser.consume(""), SSEEvent(name: "message", data: "next", id: "good"))
+        #expect(parser.consume("data: next") == nil)
+        #expect(parser.consume("") == SSEEvent(name: "message", data: "next", id: "good"))
     }
 
-    func testOversizedFrameIsDiscardedAndNextFrameRecovers() {
+    @Test func testOversizedFrameIsDiscardedAndNextFrameRecovers() {
         var parser = SSEParser()
-        XCTAssertNil(parser.consume("data: " + String(repeating: "x", count: SSEParser.maximumFrameBytes)))
-        XCTAssertNil(parser.consume("data: tail"))
-        XCTAssertNil(parser.consume(""))
-        XCTAssertNil(parser.consume("data: pulih"))
-        XCTAssertEqual(parser.consume("")?.data, "pulih")
+        #expect(parser.consume("data: " + String(repeating: "x", count: SSEParser.maximumFrameBytes)) == nil)
+        #expect(parser.consume("data: tail") == nil)
+        #expect(parser.consume("") == nil)
+        #expect(parser.consume("data: pulih") == nil)
+        #expect(parser.consume("")?.data == "pulih")
     }
 
-    func testFrameNeedsBlankLineAndColonlessDataIsValid() {
+    @Test func testFrameNeedsBlankLineAndColonlessDataIsValid() {
         var parser = SSEParser()
-        XCTAssertNil(parser.consume("event: pending"))
-        XCTAssertNil(parser.consume("data"))
-        XCTAssertEqual(parser.consume("")?.data, "")
+        #expect(parser.consume("event: pending") == nil)
+        #expect(parser.consume("data") == nil)
+        #expect(parser.consume("")?.data == "")
     }
 }
