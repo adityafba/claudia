@@ -263,6 +263,22 @@ Temuan: [13-analisa-kekurangan.md](13-analisa-kekurangan.md) bagian I. Keputusan
 **Terima bila:** tes core/daemon/web dan build/typecheck hijau dengan claude palsu, tidak ada klaim "semua data tetap di Mac"
 di layar maupun dokumen, dan setiap pagar menyebut lapis mana yang menegakkannya serta apa yang belum terbukti.
 
+## Fase R — Membaca di stasiun sensitif tanpa melepas pagar
+
+Temuan: [13-analisa-kekurangan.md](13-analisa-kekurangan.md) baris C3. Keputusan, pengurang risiko, dan sisa risiko: ADR-16.
+Daftar uji situs nyata: [08-pengujian.md](08-pengujian.md), bagian "Membaca di stasiun sensitif (Fase R)".
+
+| Tiket | Hasil | Status |
+| --- | --- | --- |
+| R1 | Peta halaman: `pages: [{name, url}]` per stasiun, host wajib di dalam stasiun (Zod + `validateReferences`), tool MCP `station_pages`, daftar di `CLAUDE.md` persona, wawancara mencatat alamat yang disebut pemilik, Planet → Stasiun "Halaman yang sering dibuka" (tempel alamat, hapus) | Selesai dengan claude palsu |
+| R2 | Jelajah sekali izin: `browse_clicks` per misi, satu Keputusan di awal run sebelum Claude dipanggil, run lanjutan fase `normal` dengan `BROWSER_BROWSE_TOOLS` saja di stasiun yang disetujui, tidak diulang otomatis, batas waktu 2 jam, web dimatikan, jejak `browse.click`, penghenti ketikan `browse.violation`; Planet → Misi "Izinkan klik untuk membuka menu (tanpa mengisi form)" | Selesai dengan claude palsu |
+| R3 | Penjelasan untuk pemilik: Pengaturan → Keamanan "Membaca di stasiun sensitif" dan doctor `stasiun-baca` (satu sumber `STATION_READING`), ADR-16, daftar uji situs nyata | Selesai; uji situs nyata wajib pemilik |
+| R4 | Uji di SIAKAD/Seller Center pemilik dengan Claude asli; hook `PreToolUse` untuk menyaring argumen `browser_press_key` sebelum dijalankan; tampilkan jejak klik di laporan misi | Belum |
+
+**Terima bila:** tes core/daemon/web dan build/typecheck hijau dengan claude palsu; pagar Fase S (aturan tolak berkas,
+`--allowed-origins`, data pribadi, web obrolan S4) sama di setiap mode; kebijakan jelajah berbeda dari fase `normal` persis
+tiga tool klik; dan dokumen menyebut terus terang bahwa satu klik tetap bisa memicu aksi di situs.
+
 ## Templat tiket baru
 
 ```

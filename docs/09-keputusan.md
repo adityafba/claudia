@@ -15,7 +15,8 @@ migrasi bernomor yang hanya ditambah. **Konsekuensi:** peringatan experimental d
 Instruksi di prompt bisa diabaikan model. **Keputusan:** dua fase. Fase `normal` memblokir tool tulis lewat
 `--disallowedTools`; fase `approved` (run lanjutan, `--resume` sesi yang sama) membukanya.
 **Konsekuensi:** navigasi yang butuh klik di situs sensitif juga terblokir pada fase normal. Pemilik bisa menandai profil
-`sensitive: false` atau job `approval: none` secara sadar.
+`sensitive: false` atau job `approval: none` secara sadar. Sejak Fase R ada dua jalan tengah yang tidak melepas pagar
+(peta halaman dan jelajah sekali izin); lihat ADR-16.
 
 ### ADR-04 — Gateway chat sendiri, bukan OpenClaw
 OpenClaw versi terbaru hanya menjalankan agent Pi, bukan Claude Code. **Keputusan:** gateway tipis (grammY / Baileys)
@@ -160,7 +161,8 @@ pemeriksaan di sisi Claudia yang tetap berlaku walau lapis pertama jebol.
 2. *`--allowed-origins` bukan batas keamanan penuh.* Menurut Playwright MCP sendiri, pengalihan (redirect) dari server
    tidak ikut diperiksa. Ini pengurang risiko: halaman stasiun yang sah tetap bisa mengalihkan ke luar.
 3. *Navigasi GET di dalam domain stasiun tetap terbuka.* `browser_navigate` termasuk tool baca; portal lama yang
-   mengubah data lewat tautan GET masih bisa terpicu tanpa approval. Yang dibatasi hanya domainnya.
+   mengubah data lewat tautan GET masih bisa terpicu tanpa approval. Yang dibatasi hanya domainnya. Peta halaman
+   (ADR-16) memakai jalur yang sama dan tidak menambah maupun mengurangi risiko ini.
 4. *Percakapan (run tanpa misi) tidak dianggap data pribadi.* Ditutup lewat keputusan pemilik S4 ("izinkan, tapi tanya
    dulu"): bila persona punya stasiun sensitif, `WebFetch`/`WebSearch` masuk `--disallowedTools` di fase `normal`/`dry`
    obrolan. Agent meminta Keputusan "Cari di web" berisi kata kunci atau alamat; hanya run fase `approved` yang membukanya.
@@ -186,3 +188,82 @@ butuh git; tanpa git run ditolak dengan pesan yang menyebut cara memperbaikinya.
 melewati tes golongan tool. Cadangan bisa dikunci sandi (`claudia backup --sandi`, AES-256-GCM, kunci dari scrypt, sandi
 tidak disimpan) dan hanya arsip terkunci yang boleh disalin ke lokasi kedua. Kalimat untuk pemilik: pagar Claudia
 **mengurangi** risiko instruksi titipan dan membuat pelanggaran terlihat; pagar itu bukan jaminan.
+
+### ADR-16 — Membaca di stasiun sensitif: peta halaman dan jelajah sekali izin
+
+Menutup C3 di [dokumen 13](13-analisa-kekurangan.md) dan melengkapi konsekuensi ADR-03. Di stasiun sensitif (bawaan
+`sensitive: true`) klik, pilih, dan tekan tombol terkunci pada fase `normal`, jadi rekap baca-saja di SIAKAD atau Seller
+Center pun gagal bila datanya ada di balik menu. Jalan keluar lama hanya `sensitive: false` atau `approval: none`, dan
+keduanya melepas pagar sepenuhnya: tool ketik, isi form, unggah, dan skrip ikut terbuka tanpa izin.
+
+**Keputusan.** Dua jalan tengah, keduanya ditegakkan lewat daftar tool (ADR-03), tidak lewat prompt.
+
+1. **Peta halaman** ("Halaman yang sering dibuka"). Tiap stasiun boleh punya `pages: [{name, url}]` di `persona.yaml`.
+   Agent membukanya dengan `browser_navigate`, yang memang tool baca di semua fase. Tidak ada tool yang ikut terbuka dan
+   tidak ada izin tambahan. Alamat wajib `http(s)`, tanpa nama pengguna atau kata sandi, dan host-nya di dalam stasiun:
+   host `login_url`/`check_url`, atau `allowed_domains` beserta subdomainnya (`stationPageProblem` di `persona/schema.ts`,
+   diperiksa Zod dan diulang `validateReferences`). CDN aset statis tidak dihitung sebagai situs stasiun. Peta halaman
+   tidak melebarkan `--allowed-origins`. Sumbernya: wawancara (hanya alamat yang disebut pemilik; alamat keliru dibuang,
+   tidak menggagalkan persona), atau pemilik menempel alamat di Planet → Stasiun. Agent membacanya lewat tool MCP
+   `station_pages` dan dari `CLAUDE.md` persona.
+2. **Jelajah sekali izin.** Misi bisa diberi `browse_clicks: true` (layar: "Izinkan klik untuk membuka menu (tanpa mengisi
+   form)"). Setiap run misi itu berhenti **sebelum Claude dipanggil** dan membuat satu Keputusan "Izinkan Claudia mengklik
+   menu di <stasiun> untuk misi ini". Run asal pindah ke `waiting_approval` lewat `transition()`. Bila disetujui, run asal
+   ditutup dan dibuat **satu** run lanjutan: fase tetap `normal`, kolom `runs.browse_profiles` berisi stasiun yang
+   disetujui. `computeToolPolicy` membuka `BROWSER_BROWSE_TOOLS` (`browser_click`, `browser_select_option`,
+   `browser_press_key`) untuk stasiun itu saja. `browser_hover`, `browser_navigate_back`, dan `browser_tabs` sudah tool
+   baca. Tetap di `--disallowedTools`: `browser_type`, `browser_fill_form`, `browser_file_upload`, `browser_drag`,
+   `browser_drop`, `browser_handle_dialog`, `browser_evaluate`, `browser_network_request`, dan `browser_run_code_unsafe`.
+   Aksi yang mengirim data tetap lewat approval biasa: run jelajah memanggil `request_approval`, dan hanya run fase
+   `approved` berikutnya yang membuka tool tulis penuh. Jalur itu tidak berubah.
+
+**Kenapa fase tetap `normal`, bukan fase baru atau fase `approved` berbendera.** Kolom `runs.phase` punya `CHECK` tiga
+nilai dan migrasi hanya boleh ditambah (invarian 9); menambah nilai berarti membangun ulang tabel. Lebih penting: semua
+gerbang lain (pola `policy.approval`, konektor mesin bantuan, web di obrolan S4, `mark_executing`) dibuka oleh
+`phase === "approved"`. Dengan fase `normal` + bendera, semuanya tertutup dengan sendirinya dan yang perlu ditambahkan
+hanya tiga tool klik. Tes membandingkan kebijakan `normal` dan jelajah: bedanya persis tiga tool itu, tidak lebih.
+
+**Pengurang risiko yang dipasang.**
+
+| Pengurang risiko | Ditegakkan oleh |
+| --- | --- |
+| Izin per run, per misi, per stasiun yang disebut di kartu | `approvals.browse_profiles` → `runs.browse_profiles`; diisi hanya dari keputusan approval |
+| Yang dipakai hanya stasiun yang masih diminta misinya menurut persona tepercaya | `executeRun` memotong izin dengan `browseStationsFor(persona, job)`; mencabut opsi sebelum run jalan mengunci klik lagi |
+| Tidak diulang otomatis (invarian 2 diperluas) | `isOneShot(run)`: terputus, waktu habis, kuota habis, atau login Claude habis membuat run gagal dan pemilik diberi tahu; `max_retries` 0 |
+| Batas waktu pendek | `runs.browseApprovalTtlHours` (bawaan 2 jam, maksimal 24): batas menjawab kartu, dan umur izin sejak disetujui. Run lanjutan yang lebih tua dari itu gagal tanpa memanggil Claude |
+| Kartu izin menyebut misi, stasiun, yang terbuka, yang terkunci, dan batasnya | `browseApprovalText`; dikunci tes |
+| Jalan keluar data tertutup selama jelajah | run jelajah selalu diperlakukan data pribadi: `WebFetch`/`WebSearch` di `--disallowedTools`, semua browser memakai `--allowed-origins` |
+| Kotak konfirmasi tidak bisa dijawab | `browser_handle_dialog` tetap terkunci; tombol yang memunculkan `confirm()` membuat agent tertahan, bukan lanjut |
+| Jejak setiap klik | `runner/browse-watch.ts` membaca stream run dan menulis `audit_log` `browse.click`: stasiun, tool, argumen, alamat sebelum, alamat sesudah, galat |
+| Mengetik lewat keyboard dihentikan | `browser_press_key` menerima huruf, dan daftar tool tidak bisa menyaring argumen. Pengawas yang sama menghentikan run bila tombolnya di luar `BROWSE_NAV_KEYS` (Enter, Tab, panah, Esc, PageUp/Down, Home, End), mencatat `browse.violation`, dan run gagal tanpa diulang |
+| Uji coba tidak ikut terbuka | fase `dry` mengabaikan izin jelajah |
+
+**Yang sengaja tidak diklaim (sisa risiko).**
+
+1. *Satu klik bisa memicu aksi di server.* Tautan "Hapus" tanpa konfirmasi, tombol "Simpan" pada form yang sudah terisi,
+   `select` yang mengirim form saat berubah, atau Enter di kolom yang sedang fokus. Daftar tool tidak membedakan klik
+   menu dari klik tombol kirim. Yang menahan hanya instruksi agent (bukan penegakan), `--allowed-origins`, dialog yang
+   tidak bisa dijawab, dan jejak audit. "Tanpa mengisi form" berarti tool isi form terkunci; itu **bukan** jaminan tidak
+   ada data yang berubah. Kartu izin dan Pengaturan → Keamanan menyatakannya terus terang.
+2. *Penghentian ketikan terjadi sesudah kejadian.* Pengawas membaca stream; tombol pertama yang melanggar sudah terkirim
+   saat run dihentikan. Yang dijamin: run berhenti, tidak diulang, dan kejadiannya tercatat. Penegakan sebelum kejadian
+   (hook `PreToolUse` Claude Code yang memeriksa argumen) belum dipasang karena belum bisa diuji tanpa Claude asli.
+3. *Alamat di jejak klik berasal dari laporan Playwright MCP* (baris `Page URL:` di hasil tool). Bila hasil tool tidak
+   menyebut alamat, kolomnya kosong. Jejak ini catatan, bukan bukti forensik: aksi yang dipicu skrip halaman tanpa
+   berpindah alamat tidak terlihat di sini.
+4. *Instruksi titipan di halaman.* Halaman stasiun bisa memuat teks yang menyuruh agent mengklik sesuatu. Selama jelajah
+   agent memang boleh mengklik, jadi serangan ini lebih mudah berhasil daripada di fase normal. Itu alasan izin diminta
+   per run, batas waktunya pendek, dan web dimatikan.
+5. *Peta halaman tetap navigasi GET* (sisa risiko 3 di ADR-15): alamat yang mengubah data lewat GET akan terpicu saat
+   dibuka. Pemilik yang menempel alamatnya; wawancara hanya mencatat alamat yang disebut pemilik.
+6. *Izin setiap run bisa melelahkan* untuk misi terjadwal harian, dan pemilik yang lelah cenderung menyetujui tanpa
+   membaca. Kartunya dibuat pendek dan selalu sama bentuknya; izin tetap ("selalu izinkan untuk misi ini") sengaja tidak
+   disediakan.
+7. *Belum diuji di situs nyata dan dengan Claude Code asli.* Semua tes memakai claude palsu dan fixture daftar tool
+   Playwright MCP 0.0.87. Apakah SIAKAD atau Seller Center pemilik bisa dibaca dengan alamat langsung, atau butuh
+   jelajah, hanya bisa dijawab daftar uji di [dokumen 08](08-pengujian.md), bagian "Membaca di stasiun sensitif (Fase R)".
+
+**Konsekuensi.** Migrasi 6 menambah `approvals.browse_profiles` dan `runs.browse_profiles`. Menaikkan versi Playwright
+MCP tetap wajib lolos tes golongan tool; tool baru yang "seperti klik" tidak otomatis masuk `BROWSER_BROWSE_TOOLS`.
+Doctor (`stasiun-baca`) memperingatkan stasiun sensitif yang dipakai misi tetapi belum punya halaman langsung maupun
+misi berizin klik, dan menyebut kedua pilihan supaya pemilik tidak mematikan tanda sensitif hanya untuk membaca.

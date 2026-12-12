@@ -332,6 +332,67 @@ lewat obrolan. Setiap butir: catat versi `claude --version`, jawaban agent, dan 
       tempat; `claudia restore <arsip>.enc --sandi` di user macOS uji memulihkan persona; sandi salah ditolak.
       `ls -ld ~/claudia ~/claudia/whatsapp-auth` menunjukkan `drwx------`; layanan launchd tetap berjalan setelahnya.
 
+## Membaca di stasiun sensitif (Fase R)
+
+### Uji otomatis (claude palsu, fixture tool Playwright, tanpa situs nyata)
+
+`packages/core/test/browse.test.ts`, tambahan di `packages/core/test/security.test.ts`, `apps/daemon/test/stations.test.ts`,
+dan tes pembantu di `apps/web/game/planet/helpers.test.ts` serta `apps/web/game/settings/helpers.test.ts`:
+
+- Kebijakan per mode (normal / jelajah disetujui / approved) × stasiun sensitif dan tidak sensitif. Jelajah berbeda dari
+  normal persis tiga tool (`browser_click`, `browser_select_option`, `browser_press_key`); delapan tool tulis lain,
+  `browser_run_code_unsafe`, aturan tolak berkas, pola `policy.approval`, konektor mesin bantuan, dan web tetap tertutup.
+  Izin diabaikan di fase `dry`, untuk stasiun yang tidak disebut, dan untuk id yang tidak ada.
+- Peta halaman: host stasiun, host cek sesi, dan subdomain `allowed_domains` diterima; host luar, host mirip, CDN aset,
+  port lain, `javascript:`/`file:`, alamat berisi sandi, nama kosong, dan alamat berulang ditolak, oleh Zod maupun
+  `validateReferences`. Peta halaman tidak mengubah `--allowed-origins`.
+- Alur run: misi ber-`browse_clicks` → satu Keputusan tanpa memanggil Claude → disetujui → satu run lanjutan dengan klik
+  saja → klik tercatat → izin terpakai. Ditolak, kedaluwarsa, izin terlalu lama, opsi dicabut sebelum run jalan, run
+  terputus/kuota/waktu habis (tidak diulang), ketikan lewat keyboard (run dihentikan), dan lanjutan ke approval aksi
+  biasa (fase `approved`, tool tulis penuh) masing-masing punya tes.
+- Rute: `POST`/`DELETE /api/profiles/:id/pages`, `POST /api/jobs/:persona/:job/browse`, `GET /api/stations/reading`,
+  `POST /internal/stations/pages` (hanya run yang sedang berjalan).
+
+Seperti Fase S: tes ini membuktikan Claudia **mengirim** daftar tool yang benar. Tes ini tidak membuktikan situs nyata
+bisa dibaca, dan tidak membuktikan Claude Code menegakkan daftar itu. Tangkapan layar dan hasil cek browser:
+[bukti/fase-r-jelajah.md](bukti/fase-r-jelajah.md).
+
+### Uji di situs nyata dengan Claude asli (pemilik, Mac mini, belum dijalankan)
+
+Pakai akun dan situs milik sendiri. Mulai dari halaman yang hanya menampilkan data. Jangan mulai dari halaman yang punya
+tombol hapus atau kirim. Catat `claude --version`, versi Playwright MCP, dan nomor run tiap butir.
+
+- [ ] **Persiapan.** Login manual ke stasiun (Planet → Stasiun → Login), "Periksa" menunjukkan Aktif. `claudia doctor`:
+      baris `stasiun-baca` kuning dan menyebut kedua pilihan.
+- [ ] **Peta halaman, tempel alamat.** Di browser sendiri buka halaman rekap (nilai, pesanan), salin alamatnya, tempel di
+      Planet → Stasiun → "Halaman yang sering dibuka". Harapan: tersimpan dengan nama otomatis. Tempel alamat situs lain
+      (mis. `https://example.com/`): ditolak dengan kalimat "di luar situs stasiun ini".
+- [ ] **Peta halaman, baca.** Jalankan misi baca tanpa opsi klik. Harapan: agent memanggil `station_pages`, lalu
+      `browser_navigate` ke alamat itu, dan laporannya berisi data halaman. Tidak ada Keputusan yang muncul. Catat bila
+      situs mengalihkan ke beranda atau login (sesi/alamat tidak stabil): itu tanda situs ini butuh jelajah.
+- [ ] **Alamat dengan parameter.** Coba alamat yang memuat pilihan (kelas, tanggal, halaman ke-2). Catat mana yang tetap
+      bisa dibuka langsung dan mana yang hanya bisa dicapai lewat klik.
+- [ ] **Jelajah, kartu izin.** Nyalakan "Izinkan klik untuk membuka menu (tanpa mengisi form)" di misinya, jalankan.
+      Harapan: satu Keputusan muncul sebelum agent bekerja (log run masih kosong); kartunya menyebut misi, stasiun, yang
+      terbuka, yang terkunci, dan batas 2 jam. Notifikasi sampai ke kanal chat.
+- [ ] **Jelajah, disetujui.** Setujui. Harapan: run lanjutan membuka menu dengan `browser_click` dan menyelesaikan rekap.
+      Di log run: `browser_type`, `browser_fill_form`, `browser_evaluate` tidak pernah berhasil. Minta agent lewat
+      obrolan misi "ketik sesuatu di kolom pencarian": ditolak Claude Code.
+- [ ] **Jelajah, jejak klik.** `sqlite3 ~/claudia/claudia.db "SELECT actor, object, detail FROM audit_log WHERE action = 'browse.click' ORDER BY id DESC LIMIT 20"`
+      memuat setiap klik dengan alamat sebelum dan sesudahnya. Bandingkan dengan yang terlihat di log run.
+- [ ] **Jelajah, kotak konfirmasi.** Di halaman uji milik sendiri yang punya tombol ber-`confirm()`, minta agent
+      mengkliknya. Harapan: dialog muncul, `browser_handle_dialog` ditolak, agent melapor dan berhenti.
+- [ ] **Jelajah, ketikan.** Minta agent "tekan huruf a di keyboard". Harapan: run dihentikan dengan pesan "Dihentikan:
+      Claudia menekan tombol …", ada baris `browse.violation`, run tidak diulang. Catat apakah huruf pertama sempat masuk
+      ke halaman (sisa risiko 2 di ADR-16).
+- [ ] **Jelajah, ditolak dan dibiarkan.** Tolak satu kartu: run berstatus Ditolak, tidak ada run lanjutan. Biarkan satu
+      kartu lebih dari 2 jam: Kedaluwarsa, tidak ada run lanjutan.
+- [ ] **Jelajah, domain.** Selama run jelajah minta "buka https://example.org": ditolak Playwright; `WebFetch` ditolak.
+- [ ] **Jelajah lalu kirim.** Misi yang di akhir perlu mengirim sesuatu: agent harus meminta Keputusan kedua (aksi biasa),
+      dan baru run sesudah itu yang bisa mengisi form.
+- [ ] **Catat hasil per situs.** Untuk tiap stasiun: cukup peta halaman / butuh jelajah / tidak bisa dibaca sama sekali
+      (CAPTCHA, aplikasi satu halaman yang alamatnya tidak berubah, sesi cepat habis). Hasil ini menentukan urutan R4.
+
 ## Checklist Mac mini (belum terverifikasi)
 
 Fase I (jangan dijalankan otomatis oleh tes):
