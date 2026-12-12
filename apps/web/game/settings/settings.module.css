@@ -824,3 +824,10 @@
 .remoteList li { padding-block: var(--space-4); border-bottom: 1px solid var(--color-line-soft); }
 .remoteList li:last-child { border-bottom: 0; }
 .remoteList a { color: var(--color-teal-300); text-underline-offset: 4px; }
+
+.readingOptions { margin: var(--space-3) 0; padding-left: 1.4em; display: grid; gap: var(--space-3); }
+.readingOptions li > b { display: block; }
+.readingOptions li > span { display: block; color: var(--color-text-secondary); }
+.readingStations { list-style: none; margin: var(--space-4) 0 0; padding: var(--space-3) 0 0; border-top: 1px solid var(--color-line-hairline); display: grid; gap: var(--space-3); }
+.readingStations li { display: grid; gap: 2px; }
+.readingStations li > span { color: var(--color-text-secondary); font-size: var(--font-size-sm); }

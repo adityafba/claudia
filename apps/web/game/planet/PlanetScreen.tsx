@@ -84,7 +84,7 @@ export function PlanetScreen({ id }: { id: string }) {
           {(error || galaxyError) && <div role="alert" className={styles.error}><p>{error ?? galaxyError}</p><Button variant="ghost" onClick={() => { void reload(); void useGalaxy.getState().refreshGalaxy(); }}>Coba lagi</Button></div>}
           {loading && !detail && <p role="status">Memuat planet…</p>}
           {!loading && galaxy && !persona && <p>Planet ini tidak ditemukan. <Link href="/peta">Kembali ke peta</Link></p>}
-          {persona && tab === "Misi" && <MissionTab persona={persona} detail={detail} />}
+          {persona && tab === "Misi" && <MissionTab persona={persona} detail={detail} onChanged={reload} />}
           {persona && tab === "Kru" && <><h2>Kru planet</h2><p className={styles.muted}>Rekan yang menjalankan misimu.</p>
             <AlwaysReadyCrew scheduled={detail?.spec?.jobs.filter((job) => job.trigger === "schedule").length ?? 0}
               events={detail?.spec?.jobs.filter((job) => job.trigger === "event").length ?? 0} />
@@ -98,7 +98,7 @@ export function PlanetScreen({ id }: { id: string }) {
             <MemoryPanel key={id} scope="persona" personaId={id} scopeTitle={persona.name} />
             <p className={styles.memoryFootnote}>Ingatan umum yang berlaku untuk semua planet dapat diatur di <Link href="/pengaturan#ingatan-pemilik">Pengaturan → Ingatan pemilik</Link>.</p></>}
           {persona && tab === "Arsip" && <ArchiveTab id={id} />}
-          {persona && tab === "Stasiun" && <StationTab stations={persona.stations} />}
+          {persona && tab === "Stasiun" && <StationTab stations={persona.stations} profiles={detail?.spec?.browser_profiles ?? []} onChanged={reload} />}
           {persona && tab === "Aturan" && <><h2>Aturan planet</h2><div className={styles.rules}>
             {detail?.spec && <ComputerUseEditor key={id} id={id} spec={detail.spec} onSaved={reload} />}
             {detail && !detail.files["rules/aturan.md"] && <p>Belum ada aturan tertulis.</p>}

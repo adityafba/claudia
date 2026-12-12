@@ -306,3 +306,28 @@ export function remoteSettingsLink(fix?: string): string | null {
     "x-apple.systempreferences:com.apple.Sharing-Settings.extension",
   ].includes(fix) ? fix : null;
 }
+
+export interface StationReadingRowDto {
+  personaId: string;
+  personaName: string;
+  stationId: string;
+  label: string;
+  pages: number;
+  missions: number;
+  browseMissions: string[];
+}
+export interface StationReadingDto {
+  help: { title: string; intro: string; options: { id: string; title: string; text: string }[]; limit: string };
+  stations: StationReadingRowDto[];
+}
+
+/** Satu kalimat keadaan stasiun sensitif: jalan baca apa yang sudah ada, atau apa yang perlu dilakukan. */
+export function stationReadingLine(s: Pick<StationReadingRowDto, "pages" | "missions" | "browseMissions">): string {
+  const parts: string[] = [];
+  if (s.pages) parts.push(`${s.pages} halaman langsung`);
+  if (s.browseMissions.length) parts.push(`${s.browseMissions.length} misi boleh klik menu (tetap bertanya dulu)`);
+  if (parts.length) return parts.join(" · ");
+  return s.missions
+    ? "Belum ada halaman langsung maupun misi yang boleh klik. Misi baca di sini bisa gagal bila datanya ada di balik menu."
+    : "Belum dipakai misi mana pun.";
+}
