@@ -170,17 +170,17 @@ dengan sistem luar mengandalkan Playwright umum, yang terhalang C3. Tidak ada sa
 
 ### N. Dijanjikan di dokumen, belum ada di kode
 
-| Janji (sumber) | Kenyataan (bukti) |
-| --- | --- |
-| "Semua fitur selesai" (`docs/11-rencana-produk.md:3`); Fase G termasuk "layar Rasi" selesai (`:24`) | Roadmap masih menulis "G3 — Layar Pembaruan di Rasi (belum)" (`docs/07-roadmap-tiket.md:201`). Salah satu dokumen usang. |
-| Fase I "Selesai (uji computer use nyata di Mac mini)" (`docs/11-rencana-produk.md:26`) | I5 "Belum; wajib pemilik" (`docs/07-roadmap-tiket.md:216`); checklist belum dicentang (`docs/08-pengujian.md:238-246`); dokumen 12 menyatakan tidak membuka sesi Claude sungguhan. |
-| Asisten penyiapan langkah 4: "pasang bila belum (`curl … install.sh`)" (`docs/06-mac-app.md:86`) | Hanya tombol login dan tautan panduan (`SetupAssistant.swift:196-203`). |
-| QR WhatsApp di web (`docs/07-roadmap-tiket.md:38-40`; `docs/06-mac-app.md:90`) | Tidak ada endpoint maupun tampilan (E6). |
-| "interview --update dari halaman Persona" (`daemon/server.ts:314`) | Tidak ada (B5). |
-| "Add-on Transkripsi" (`telegram.ts:50`) | Tidak ada (E1; Fase J). |
-| `knowledge/sites/` (`role-packs/_templates/CLAUDE.md.hbs:40`) | Tidak ada yang membuatnya (C7). |
-| "42 tes" (`CLAUDE.md`, `docs/00-index.md:22`) | Angka usang; laporan terbaru menyebut 129 core + 60 daemon (`docs/12-sesi-interaktif.md:34-36`). |
-| Teks antarmuka mengikuti glosarium (`docs/03-desain-rasi.md:113-129`, invarian 10) | Chat dan notifikasi memakai "run", "job", "approval" (E5). |
+| Janji (sumber) | Kenyataan saat analisa (bukti) | Status 2026-12-12 |
+| --- | --- | --- |
+| "Semua fitur selesai" (`docs/11-rencana-produk.md:3`); Fase G termasuk "layar Rasi" selesai (`:24`) | Roadmap masih menulis "G3 — Layar Pembaruan di Rasi (belum)" (`docs/07-roadmap-tiket.md:201`). Salah satu dokumen usang. | **Beres** (`9cd2e89`, `1076ee1`): layar G3 memang ada, roadmap diperbaiki; "semua fitur selesai" dicabut. |
+| Fase I "Selesai (uji computer use nyata di Mac mini)" (`docs/11-rencana-produk.md:26`) | I5 "Belum; wajib pemilik" (`docs/07-roadmap-tiket.md:216`); checklist belum dicentang (`docs/08-pengujian.md:238-246`); dokumen 12 menyatakan tidak membuka sesi Claude sungguhan. | **Beres** (`1076ee1`): status Fase I jadi "Belum diuji nyata". |
+| Asisten penyiapan langkah 4: "pasang bila belum (`curl … install.sh`)" (`docs/06-mac-app.md:86`) | Hanya tombol login dan tautan panduan (`SetupAssistant.swift:196-203`). | **Beres, dokumen** (`9cd2e89`): langkah 4 di dokumen 06 sekarang sesuai aplikasi. Pemasangan otomatis tetap belum ada (A2). |
+| QR WhatsApp di web (`docs/07-roadmap-tiket.md:38-40`; `docs/06-mac-app.md:90`) | Tidak ada endpoint maupun tampilan (E6). | **Beres, dokumen dan teks** (`9cd2e89`, `3fc33bf`): tidak lagi dijanjikan. Fitur QR masih **belum ada**, WhatsApp belum bisa disambungkan. |
+| "interview --update dari halaman Persona" (`daemon/server.ts:314`) | Tidak ada (B5). | **Beres** (`66ee93a`, `3e76448`, J2): "Ajari lagi" ada di halaman persona Ruang mesin dan di CLI (`--ajari`); belum ada di planet Rasi. |
+| "Add-on Transkripsi" (`telegram.ts:50`) | Tidak ada (E1; Fase J). | **Beres** (`ddcd556`, J1): pesan suara ditranskripsi lokal; teks lama sudah tidak ada. |
+| `knowledge/sites/` (`role-packs/_templates/CLAUDE.md.hbs:40`) | Tidak ada yang membuatnya (C7). | **Beres** (`c577649`): kalimatnya dihapus dari templat (ada tes). |
+| "42 tes" (`CLAUDE.md`, `docs/00-index.md:22`) | Angka usang; laporan terbaru menyebut 129 core + 60 daemon (`docs/12-sesi-interaktif.md:34-36`). | **Beres** (`9cd2e89`): angka tetap diganti "semua tes harus lulus". |
+| Teks antarmuka mengikuti glosarium (`docs/03-desain-rasi.md:113-129`, invarian 10) | Chat dan notifikasi memakai "run", "job", "approval" (E5). | **Beres untuk chat dan notifikasi** (`3fc33bf`, ada tes). Perintah `/run` dan `/approve` tetap; bagian E5 lain (tombol menu, judul misi) belum. |
 
 ## 3. Tiga hal yang paling meningkatkan nilai dalam 1 minggu
 
