@@ -15,6 +15,15 @@ export interface SettingsDto {
   secretStore: string;
   personas: string[];
   accounts: { autoSwitch: boolean };
+  /** Fase U: putaran harian di HP (bisa tidak ada pada daemon lama) */
+  daily?: DailyDto;
+}
+
+export interface DailyDto {
+  reminderHours: number;
+  morningBrief: { enabled: boolean; time: string };
+  photos: "tanya" | "arsip" | "mati";
+  webUrl: string;
 }
 
 export interface WhatsAppDto {

@@ -32,6 +32,7 @@ import { PrereqsSection } from "./PrereqsSection";
 import { SpeechSection } from "./SpeechSection";
 import { TeamSection } from "./TeamSection";
 import { WhatsAppConnect } from "./WhatsAppConnect";
+import { HarianCard } from "./HarianCard";
 import { InboxSection } from "./InboxSection";
 import styles from "./settings.module.css";
 
@@ -692,6 +693,8 @@ export function SettingsScreen() {
                 </p>
               )}
             </div>
+
+            <HarianCard value={settings?.daily} disabled={loading} onSaved={loadSettings} onFeedback={(t) => feedback(t)} />
           </Panel>
 
           {/* 5. BOT & PEMICU */}
