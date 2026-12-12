@@ -186,3 +186,54 @@ butuh git; tanpa git run ditolak dengan pesan yang menyebut cara memperbaikinya.
 melewati tes golongan tool. Cadangan bisa dikunci sandi (`claudia backup --sandi`, AES-256-GCM, kunci dari scrypt, sandi
 tidak disimpan) dan hanya arsip terkunci yang boleh disalin ke lokasi kedua. Kalimat untuk pemilik: pagar Claudia
 **mengurangi** risiko instruksi titipan dan membuat pelanggaran terlihat; pagar itu bukan jaminan.
+
+### ADR-17 — Kotak masuk pelanggan: teks luar hanya boleh menghasilkan draf
+
+**Konteks.** Kanal Telegram/WhatsApp pemilik memakai allowlist dan hak pemilik. Menambahkan pelanggan ke allowlist
+akan mencampur pihak luar dengan pengendali Claudia. Peran Layanan pelanggan membutuhkan jalur masuk tersendiri;
+rekap usaha juga membutuhkan pesanan nyata, bukan angka tebakan dari prompt.
+
+**Keputusan.** Add-on `kotak-masuk` nonaktif secara bawaan dan aktif hanya pada persona pilihan pemilik.
+WhatsApp Business Cloud API adalah konektor nyata pertama. Baileys tetap kanal pemilik. Interface `CustomerConnector`
+memisahkan kirim dari model inbox; adapter `testCustomerConnector` seluruhnya lokal. Bot Telegram pelanggan dengan token
+terpisah ditunda; tidak ada perubahan allowlist untuk menerima pelanggan.
+
+1. Webhook menggunakan permukaan `/hooks/` Fase F dengan parser byte mentah dan batas 1 MB. Jalur
+   `/hooks/customer/:connectionId/messages` memiliki handshake verify token serta HMAC-SHA256 `X-Hub-Signature-256`
+   wajib (Bearer bukan pengganti). Nomor bisnis harus cocok. Timestamp pesan bertanda tangan dibatasi 24 jam lampau/
+   5 menit ke depan; ID pesan disimpan untuk deduplikasi, termasuk sesudah restart. Maksimal 60 pesan per koneksi/jam.
+   Meta tidak menandatangani header timestamp; mengarang persyaratan header itu akan merusak kompatibilitas webhook.
+2. Sambungan, percakapan, arah pesan, draf/status, dan kaitan run berada di tabel baru, lewat migrasi tambahan saja.
+   Hash identitas pelanggan memakai HMAC dengan salt per koneksi di `secrets()`; tampilan/audit hanya empat digit akhir.
+   Tujuan asli dan token/app secret/verify token berada di `secrets()` (Keychain macOS), tidak di berkas persona atau
+   respons API. Teks percakapan tetap tersimpan lokal di database; isinya yang digunakan AI dikirim ke Anthropic.
+3. Prompt memasukkan teks pelanggan sebagai JSON dengan kurung sudut di-escape di dalam batas acak. Isinya data, bukan
+   instruksi. Pagar prompt membantu model; hak akses ditegakkan terpisah oleh `computeToolPolicy`. Run pelanggan dan
+   kelanjutan approved memakai kaitan database, tidak flag yang diberikan pelanggan. WebFetch/WebSearch, Bash,
+   Task/Skill, tulis berkas, ingatan, delegasi, alat baca pesanan, serta seluruh tool browser ditutup; konfigurasi run
+   tidak membawa sesi browser atau add-on lain. Run tidak menerima ringkasan ingatan pemilik dan tidak menulis jejak
+   ingatan. Rujukan persona/shared tetap dapat dibaca lewat `search_knowledge`; pemilik wajib menaruh rujukan produk
+   yang boleh dipakai AI di sana dan memakai tanda Arsip pribadi untuk dokumen yang tidak boleh dibaca agent.
+4. `customer_draft` membuat tepat satu draf/run dan Keputusan berisi pesan pelanggan, tujuan tersamar, dan balasan.
+   Hasil teks biasa Claude juga menjadi draf; hasil itu tidak dikirim langsung. Pemilik menyunting sebelum memutuskan
+   melalui kartu Rasi atau `/ubah <id> <teks>` dari kanal pemilik. Notifikasi chat dibagi beberapa pesan agar pesan
+   pelanggan dan balasan lengkap terlihat. Suntingan sesudah keputusan atau kedaluwarsa ditolak.
+5. `customer_reply` dibuka hanya di fase approved, termasuk jika job memilih approval:none. Daemon memverifikasi run
+   running, induk approval, persona, status approved, masa berlaku, draft ID, conversation ID, dan teks persis sama
+   dengan preview terakhir dan draf tersimpan. Tujuan diambil dari kaitan percakapan, bukan masukan model. Sebelum
+   fetch, approval/draf menjadi uncertain; hanya sukses terkonfirmasi menandainya executed/sent. Error jaringan atau
+   proses mati tidak memicu retry. Sukses keluaran model bukan bukti kirim: finalizer run tidak menandai draf executed.
+   Balasan teks WhatsApp ditolak setelah 24 jam tanpa pesan masuk baru; template di luar jendela belum didukung.
+6. Pesanan masuk melalui impor CSV/XLSX dari seller center, tidak memakai kredensial marketplace. Parser terpisah
+   `orders/import.ts` memakai ExcelJS 4.4.0; hanya kolom tanggal, order ID, produk/variasi, qty, harga satuan, status,
+   marketplace dipetakan. Kolom pelanggan diabaikan. Impor memperbarui kunci baris pesanan yang sama secara atomik.
+   `orders_query` mengambil persona dari run dan mengelompokkan hari/produk/status. Omzet adalah bruto harga×qty,
+   seluruh status disertakan; bukan pembayaran bersih. Data produk tetap data tidak tepercaya.
+
+**Konsekuensi dan batas bukti.** Semua test memakai fetch/konektor/Claude tiruan dan fixture sintetis; tidak ada kirim
+ke Meta/Telegram/marketplace nyata. Chrome memeriksa UI memakai data sintetis di home sementara. Pemilik masih wajib
+menguji nomor Meta uji, konfigurasi Funnel, jendela 24 jam, dan hak Claude Code nyata sesuai checklist dokumen 08.
+Koneksi tidak pernah memulai listener publik; daemon dan web tetap 127.0.0.1. Pemilik mengekspos hanya path webhook
+yang diperlukan melalui Tailscale Funnel. Teks produk/percakapan dapat mengandung instruksi titipan; pagar tool
+mengurangi jangkauannya, bukan membuktikan model bebas dari injeksi. Add-on tidak memberikan balasan otomatis;
+**balasan otomatis untuk pertanyaan yang sudah disetujui** adalah pekerjaan masa depan dengan desain izin terpisah.

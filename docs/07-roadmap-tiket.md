@@ -263,6 +263,21 @@ Temuan: [13-analisa-kekurangan.md](13-analisa-kekurangan.md) bagian I. Keputusan
 **Terima bila:** tes core/daemon/web dan build/typecheck hijau dengan claude palsu, tidak ada klaim "semua data tetap di Mac"
 di layar maupun dokumen, dan setiap pagar menyebut lapis mana yang menegakkannya serta apa yang belum terbukti.
 
+## Fase T — Kotak masuk pelanggan dan data marketplace
+
+Menutup jalur masuk E7/M1/M2 di [analisis kekurangan](13-analisa-kekurangan.md); batas kepercayaan di ADR-17.
+
+| Tiket | Hasil | Status |
+| --- | --- | --- |
+| T1 | Add-on `kotak-masuk`, nonaktif bawaan, dipilih per persona; migrasi tambahan untuk sambungan, percakapan, pesan, draf, kaitan run, dan pesanan; tujuan asli di `secrets()` | Selesai dengan data sintetis |
+| T2 | Run pelanggan dibatasi ke rujukan dan draf; pagar JSON teks tidak tepercaya; draf → Keputusan → `customer_reply` approved-only, induk/tujuan/teks/masa berlaku cocok, sekali pakai, uncertain tanpa retry | Selesai dengan Claude palsu dan kirim tiruan |
+| T3 | WhatsApp Business Cloud API resmi: handshake, HMAC byte asli, timestamp, deduplikasi ID, batas pesan, kirim Graph API dengan fetch suntikan; adapter uji lokal | Selesai di kode; nomor uji Meta menunggu pemilik |
+| T4 | Impor CSV/XLSX dari empat marketplace di Arsip, pemetaan kolom terpisah, tabel orders, `orders_query` menurut hari/produk/status; ExcelJS 4.4.0 | Selesai dengan empat fixture sintetis dan XLSX buatan |
+| T5 | Kotak masuk per persona, pesan/draf, edit di Keputusan, wizard Pengaturan; tes core/daemon/web, bukti Chrome desktop/HP di `docs/bukti/T-*`, checklist nyata | Selesai dengan data sintetis; checklist Meta belum dijalankan |
+
+**Di luar fase ini:** balasan otomatis untuk pertanyaan yang sudah disetujui, API marketplace langsung, konektor Telegram
+pelanggan (bot terpisah), lampiran/media pelanggan, dan template WhatsApp di luar jendela layanan 24 jam.
+
 ## Templat tiket baru
 
 ```

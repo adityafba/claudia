@@ -3,7 +3,7 @@ import { beforeAll,afterAll,describe,it,expect,vi } from "vitest";
 import { initHome,mergeWithPack,writePersona,configureCustomerConnection,getCustomerConnection,receiveCustomerMessage,customerPrompt,
   verifyCustomerSignature,inboxSecretKey,secrets,createCustomerDraft,editCustomerDraft,decideApproval,sendCustomerReply,
   getApproval,getRun,transition,computeToolPolicy,BROWSER_WRITE_TOOLS,CUSTOMER_REPLY_TOOL,customerContext,
-  testCustomerConnector,whatsappCloudConnector,MIGRATIONS,openDb,migrate,executeRun,loadPersona,customerApprovalParts,
+  testCustomerConnector,whatsappCloudConnector,MIGRATIONS,openDb,migrate,executeRun,loadPersona,customerApprovalParts,inboxEnabled,
   type DB,type Config,type CustomerConnection,type CustomerDraft,type ClaudeInvocation } from "../src/index.js";
 let db:DB,config:Config,connection:CustomerConnection;
 beforeAll(()=>{({db,config}=initHome());writePersona(db,mergeWithPack({id:"toko",name:"Toko"}));
@@ -89,5 +89,11 @@ describe("kotak masuk: batas kepercayaan dan izin",()=>{
     expect(MIGRATIONS.slice(0,5).map((m)=>createHash("sha256").update(m.sql).digest("hex"))).toEqual([
       "716eaa05bd9004cd5c779e3f346392197c59e4af74e127f9c74e0fe86349d5f8","2db22d6a791db935368b948570666cf5be08e5f9b3181e8bf24f921141aec546","8be25e31bda3e86eeb9ad9c2017b7cbbe8206cc989cd85e805fd9f962b4f34a1","6638215aeaba4d9f5626e50b50760c7be2c712b7c2ac41a351d2c2e96f3d7584","e1be3ed7dfcac8aa4c65757b88266c185904e5436f2c552139788dd5615714a5"]);
     const fresh=openDb(":memory:");expect(migrate(fresh)).toBe(0);expect(fresh.prepare("SELECT name FROM sqlite_master WHERE name='orders'").get()).toBeTruthy();fresh.close();
+  });
+  it("menonaktifkan sambungan tetap menyediakan data pesanan persona",()=>{
+    configureCustomerConnection(db,"toko",{enabled:false});
+    expect(getCustomerConnection(db,connection.id)?.enabled).toBe(0);
+    expect(inboxEnabled(db,"toko")).toBe(true);
+    expect(()=>inbound("Harga?",getCustomerConnection(db,connection.id)!)).toThrow("belum aktif");
   });
 });

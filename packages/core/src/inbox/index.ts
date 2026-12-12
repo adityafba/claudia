@@ -50,7 +50,8 @@ export function configureCustomerConnection(db: DB, personaId: string, input: z.
   }
   const addon = db.prepare("SELECT persona_ids FROM addons WHERE id='kotak-masuk'").get() as { persona_ids: string } | undefined;
   const ids = new Set<string>(JSON.parse(addon?.persona_ids ?? "[]"));
-  if (input.enabled) ids.add(personaId); else ids.delete(personaId);
+  // Disabling the channel must preserve the persona's independently imported order tools.
+  if (input.enabled) ids.add(personaId);
   configureAddon(db, "kotak-masuk", {}, [...ids]);
   db.prepare(`INSERT INTO customer_connections(id,persona_id,channel,enabled,phone_number_id,created_at) VALUES (?,?,'whatsapp-cloud',?,?,?)
     ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled`).run(id, personaId, input.enabled ? 1 : 0, phone ?? null, nowIso());

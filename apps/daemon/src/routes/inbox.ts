@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { CustomerSetupSchema, configureCustomerConnection, customerStatus, listCustomerConversations, customerConversation,
-  getCustomerConnection, inboxSecretKey, secrets, tokenEquals, verifyCustomerSignature, receiveCustomerMessage,
+  getCustomerConnection, inboxSecretKey, readInboxSecret, tokenEquals, verifyCustomerSignature, receiveCustomerMessage,
   createCustomerDraft, editCustomerDraft, sendCustomerReply, whatsappCloudConnector, getRun, inboxEnabled, customerContext,
   parseOrderExport, importOrders, queryOrders, enableInboxForPersona, type CustomerConnector } from "@claudia/core";
 import type { Ctx } from "../context.js";
@@ -67,7 +67,7 @@ export function registerInboxRoutes(app:FastifyInstance,ctx:Ctx):void {
       const {connectionId}=parse(z.object({connectionId:z.string().uuid()}),req.params);
       const connection=getCustomerConnection(ctx.db,connectionId);
       const query=parse(z.object({"hub.mode":z.string(),"hub.verify_token":z.string().max(200),"hub.challenge":z.string().regex(/^\d{1,100}$/)}),req.query);
-      if(!connection?.enabled || !inboxEnabled(ctx.db,connection.persona_id) || query["hub.mode"]!=="subscribe" || !tokenEquals(query["hub.verify_token"],secrets().get(inboxSecretKey(connectionId,"verifyToken"))??""))
+      if(!connection?.enabled || !inboxEnabled(ctx.db,connection.persona_id) || query["hub.mode"]!=="subscribe" || !tokenEquals(query["hub.verify_token"],readInboxSecret(inboxSecretKey(connectionId,"verifyToken"))??""))
         return reply.code(403).send({error:"Verifikasi sambungan gagal."});
       return reply.type("text/plain").send(query["hub.challenge"]);
     });
@@ -75,7 +75,7 @@ export function registerInboxRoutes(app:FastifyInstance,ctx:Ctx):void {
       const {connectionId}=parse(z.object({connectionId:z.string().uuid()}),req.params);
       const connection=getCustomerConnection(ctx.db,connectionId);
       const raw=Buffer.isBuffer(req.body)?req.body:Buffer.alloc(0);
-      const secret=secrets().get(inboxSecretKey(connectionId,"appSecret"));
+      const secret=readInboxSecret(inboxSecretKey(connectionId,"appSecret"));
       const signature=req.headers["x-hub-signature-256"];
       if(!connection?.enabled || connection.channel!=="whatsapp-cloud" || !secret || typeof signature!=="string" || !verifyCustomerSignature(secret,raw,signature))
         return reply.code(401).send({error:"Verifikasi sambungan gagal."});
