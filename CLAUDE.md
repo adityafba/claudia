@@ -24,6 +24,9 @@ CLAUDIA_LOG_STDOUT=1 node apps/daemon/dist/main.js      # API 127.0.0.1:3738
 (cd apps/web && CLAUDIA_HOME=/tmp/claudia-dev pnpm dev) # UI 127.0.0.1:3737
 ```
 
+Claude palsu otomatis mengenali wawancara: satu pertanyaan lalu satu jawaban pemilik per babak,
+hingga ekstraksi persona valid dan uji coba. Tidak perlu flag tambahan; ini data latihan, bukan hasil Claude asli.
+
 ## Peta kode
 
 | Lokasi | Isi |

@@ -40,11 +40,11 @@ if (args[0] === "auth" && args[1] === "login") {
 
 out({ type: "system", subtype: "init", session_id: session, tools: [] });
 
-const okResult = () => {
+const okResult = (text = `OK: ${prompt.slice(0, 40)}${process.env.FAKE_ECHO_ARGS ? " ARGS=" + JSON.stringify(args) : ""}`) => {
   out({ type: "assistant", session_id: session, message: { content: [{ type: "text", text: "mengerjakan" }] } });
   out({
     type: "result", subtype: "success", is_error: false, session_id: session,
-    result: `OK: ${prompt.slice(0, 40)}${process.env.FAKE_ECHO_ARGS ? " ARGS=" + JSON.stringify(args) : ""}`,
+    result: text,
     usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5 }, total_cost_usd: 0.01,
   });
   process.exit(0);
@@ -54,6 +54,36 @@ const errResult = (extra = {}, text = "API Error") => {
   process.exit(1);
 };
 const resetsAt = Number(process.env.FAKE_RESETS_AT ?? Math.floor(Date.now() / 1000) + 3600);
+
+// Folder wawancara dibuat oleh startInterview. Simpan giliran per folder agar --resume
+// lintas proses tetap bekerja tanpa akun Claude atau pembungkus khusus pengembangan.
+const metaFile = path.join(process.cwd(), "meta.json");
+const guideFile = path.join(process.cwd(), "CLAUDE.md");
+if ((mode === "success" || mode === "interview") && fs.existsSync(metaFile) && fs.existsSync(guideFile)) {
+  const guide = fs.readFileSync(guideFile, "utf8");
+  if (guide.startsWith("# Peran kamu: pewawancara Claudia")) {
+    const meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
+    if (prompt.startsWith("Buat spesifikasi persona dari wawancara berikut.")) {
+      okResult(JSON.stringify({
+        name: meta.personaName, summary: "Persona latihan dari wawancara pengembangan.",
+        browser_profiles: [], agents: [], skills: [],
+        jobs: [{ id: "ringkasan-latihan", title: "Ringkasan latihan", trigger: "manual", prompt: "Rangkum pekerjaan hari ini.", approval: "none", requires_profiles: [], enabled: true }],
+        rules: ["Minta izin sebelum mengirim atau mengubah data."],
+      }));
+    }
+    const stages = [...guide.matchAll(/^### Babak (\d+): (.+)$/gm)];
+    const stateFile = path.join(process.cwd(), ".fake-interview.json");
+    const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : { turn: 0 };
+    const stageIndex = Math.min(Math.floor(state.turn / 2), stages.length - 1);
+    const stage = Number(stages[stageIndex][1]);
+    const finished = state.turn % 2 === 1;
+    state.turn++;
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+    okResult(finished
+      ? `<ringkasan>${stages[stageIndex][2]}: pekerjaan latihan sudah dipahami.</ringkasan>\n[[BABAK_SELESAI:${stage}]]\n${stageIndex === stages.length - 1 ? "Wawancara selesai. Periksa ringkasan sebelum membuat persona." : "Baik, kita lanjutkan ke bab berikutnya."}`
+      : `Ceritakan satu contoh pekerjaanmu untuk ${stages[stageIndex][2].toLowerCase()}?`);
+  }
+}
 
 switch (mode) {
   case "success":
