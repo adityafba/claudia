@@ -38,5 +38,5 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 
 - Fase A di Mac mini sungguhan: bot Telegram, login Claude, scan QR WhatsApp, `tailscale funnel` untuk `/hooks/` (lihat `08-pengujian.md`).
 - Akun Apple Developer (USD 99/tahun) bila ingin `.dmg` tanpa peringatan Gatekeeper; tanpa itu tetap bisa dipasang.
-- Repo git jarak jauh (mis. GitHub) sebagai sumber pembaruan.
+- ~~Repo git jarak jauh~~ — selesai: `github.com/adityafba/claudia` (privat), rilis `v0.1.0` dengan `Claudia.dmg`.
 - Rotasi token lokal codex-multi-auth (sempat tercetak di output alat saat riset; hanya berlaku di 127.0.0.1).
