@@ -52,7 +52,18 @@ Bila kelak repo dibuat publik, cukup:
 curl -fsSL https://raw.githubusercontent.com/adityafba/claudia/main/install.sh | bash
 ```
 
-Variabel opsional: `CLAUDIA_REPO` (URL git repo Claudia), `CLAUDIA_REF` (branch/tag), `CLAUDIA_SKIP_PMSET=1`.
+Variabel opsional: `CLAUDIA_REPO` (URL git repo Claudia), `CLAUDIA_REF` (branch/tag), `CLAUDIA_SKIP_PMSET=1`,
+`CLAUDIA_SKIP_PLUGINS=1` (tanpa plugin Claude Code global), `CLAUDIA_SKIP_TAILSCALE=1` (tanpa Tailscale).
+
+**Mencoba di Mac yang dipakai sehari-hari:** `CLAUDIA_COBA=1` — pengaturan tidur Mac tidak diubah, plugin Claude Code
+global tidak dipasang, `tailscale serve` tidak diatur, dan Google Chrome/Tailscale tidak dipasang (hanya peringatan):
+
+```bash
+CLAUDIA_COBA=1 CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
+```
+
+Semua yang ditambah atau diubah installer dicatat (beserta nilai sebelumnya) di `~/claudia/.install-manifest.json`,
+supaya bisa dicopot bersih. Lihat [Mencopot Claudia](#mencopot-claudia).
 
 ### 3. Minta agent coding memasangkannya
 
@@ -85,6 +96,40 @@ Jangan menyimpan atau menampilkan token, password, atau kunci API apa pun.
 Langkah manual yang dipandu: login akun Claude, izin macOS, login Tailscale (akses dari HP/laptop), dan login ke situs
 yang dipakai kru. Lalu buka `http://localhost:3737`, buat PIN, dan pilih **Persona baru** — atau **Impor persona** bila
 sudah punya persona di aplikasi lain.
+
+## Mencopot Claudia
+
+```bash
+claudia uninstall              # hanya layanan latar belakang; data di ~/claudia tetap
+claudia uninstall --bersih     # kembalikan Mac seperti sebelum Claudia (--purge = sama)
+claudia uninstall --bersih --ya  # tanpa bertanya (juga untuk skrip; tanpa --ya di luar terminal = ditolak)
+```
+
+`--bersih` membaca manifest instalasi dan mengembalikan, dari yang terakhir dipasang, **hanya** yang ditambahkan Claudia.
+Setiap kelompok ditanyakan dulu; apa pun yang sudah ada sebelum Claudia tidak disentuh:
+
+| Diubah installer | Dicopot oleh `--bersih` |
+| --- | --- |
+| Layanan `dev.claudia.daemon` / `dev.claudia.web` (`~/Library/LaunchAgents`) | dihentikan (`launchctl bootout`) dan plist dihapus |
+| Rahasia Keychain layanan `dev.claudia` (token Telegram, rahasia add-on, rahasia pemicu) | dihapus satu per satu, hanya nama layanan persis itu; akun Claude terkelola di-`claude auth logout` |
+| `tailscale serve --https=443 → 127.0.0.1:3737` | `tailscale serve reset` hanya bila sebelum Claudia tidak ada konfigurasi serve dan sekarang hanya milik Claudia; selain itu perintahnya dicetak |
+| `pmset` sleep/disksleep/displaysleep/autorestart/womp | nilai lama per sumber daya dipulihkan dengan `sudo pmset -c …` (perintah ditampilkan dan ditanyakan) |
+| Plugin + marketplace Claude Code yang **baru** dipasang | `claude plugin uninstall` / `claude plugin marketplace remove` |
+| Node 22 lewat fnm (bila baru) dan alias default fnm | `fnm uninstall 22`, `fnm default <versi lama>` |
+| Formula/cask Homebrew yang **baru** (termasuk dependensi yang ikut terpasang) | `brew uninstall` (tanpa autoremove milik pemilik) |
+| Baris `~/.zprofile` bertanda `# claudia` | hanya baris itu yang dibuang; salinan `~/.zprofile.claudia-backup` dibuat dulu |
+| Shim `~/.local/bin/claudia` | dihapus |
+| Folder/cache yang belum ada sebelum installer (`~/.npm`, `~/.local/share/claude`, folder fnm, …) | cache dihapus; folder induk hanya bila kosong |
+| `~/claudia` (data, persona, log, manifest) | terakhir, setelah mengetik `HAPUS` (atau `--ya`) |
+
+Tidak dijalankan otomatis (perintahnya dicetak di ringkasan): mencopot Homebrew sendiri, Xcode Command Line Tools, dan
+login Claude Code (`Claude Code-credentials`), karena juga dipakai alat lain. Bila **Claudia.app** dipasang, layanannya
+didaftarkan lewat Item Masuk dan hanya bisa dicabut dari aplikasinya: menu bintang → Layanan latar belakang → Nonaktifkan
+layanan aplikasi, lalu Pengaturan Sistem → Umum → Item Masuk, lalu pindahkan Claudia.app ke Tong Sampah.
+
+Instalasi lama tanpa manifest: layanan, shim, rahasia Keychain Claudia, dan data tetap dicopot; sisanya (baris `.zprofile`,
+paket Homebrew, plugin, `pmset`, `tailscale serve`) didaftar bersama perintah untuk mencopotnya sendiri.
+Resep memeriksa hasilnya (cuplikan sebelum/sesudah): `docs/08-pengujian.md` bagian "Mencopot Claudia dengan bersih".
 
 ## Cara kerja
 
@@ -138,6 +183,7 @@ claudia pause | resume
 claudia channel telegram <token> --allow <chatId>
 claudia channel whatsapp-install
 claudia service install|restart|uninstall
+claudia uninstall [--bersih] [--ya]   copot layanan; --bersih = kembalikan Mac seperti sebelum Claudia
 claudia backup [--with-logins] | restore <arsip>
 claudia update [--cek] [--kanal stable|main] [--sumber <url>] [--ya]   perbarui dengan aman
 claudia rollback                kembali ke versi sebelum update terakhir

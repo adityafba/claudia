@@ -9,6 +9,7 @@
 | Multi-akun Claude (E1–E3) | `packages/core/test/accounts.test.ts` | `pnpm test` |
 | API daemon + perintah chat | `apps/daemon/test/api.test.ts`, `apps/daemon/test/accounts.test.ts` | `pnpm test` |
 | Pemicu webhook | `packages/core/test/hooks.test.ts`, `apps/daemon/test/hooks.test.ts` | `pnpm test` |
+| Installer + copot bersih (stub, HOME palsu) | `packages/core/test/install-uninstall.test.ts`, stub `packages/core/test/fixtures/install-stub.sh` | `pnpm test` (butuh `pnpm build:core` untuk CLI) |
 | UI (screenshot) | skrip Playwright + Chrome | lihat di bawah |
 | Nyata | Mac mini | checklist di bawah |
 
@@ -186,6 +187,50 @@ Periksa: `app.prev` ada setelah update dan hilang setelah rollback; `logs/update
 Kegagalan: rusakkan build di tag baru (mis. `exit 1` di skrip `build`) → update gagal, `app` tidak berubah. Matikan daemon baru setelah swap → health
 gagal dan Claudia kembali sendiri. Bukti eksekusi: `docs/bukti/g-pembaruan.md`.
 
+## Mencopot Claudia dengan bersih
+
+### Uji otomatis (tanpa menyentuh Mac)
+
+`packages/core/test/install-uninstall.test.ts` menjalankan `install.sh` sungguhan dengan `HOME` di folder sementara dan
+`PATH` berisi stub (`brew`, `pmset`, `security`, `launchctl`, `sudo`, `Tailscale`, `claude`, `fnm`, `curl`, `npx`, `open`, …)
+yang hanya mencatat argumennya dan menyimpan keadaan palsu. Variabel khusus uji: `CLAUDIA_SKIP_BUILD=1` (lewati
+`pnpm install/build`; hasil build sumber ikut disalin) dan `CLAUDIA_APPS_DIR` (pengganti `/Applications`). Yang diuji:
+
+- Mac kosong: manifest mencatat semua tambahan (formula + dependensi baru, cask, baris `.zprofile`, Node fnm, Claude Code,
+  `pmset` dengan nilai lama, `tailscale serve` dengan status lama, shim, launch agent, folder/cache baru); installer kedua
+  tidak menggandakan entri dan nilai lama tetap; `claudia uninstall --bersih --ya` memulihkan semua keadaan stub dan
+  pohon file `HOME` sama persis dengan sebelum instalasi.
+- Mac terpakai: paket, plugin, Node, `.zprofile`, Keychain, dan `tailscale serve` milik pemilik tidak disentuh; `.zprofile`
+  kembali byte demi byte; Keychain hanya layanan persis `dev.claudia` yang dihapus.
+- `CLAUDIA_COBA=1` tidak memanggil `pmset`, `claude plugin`, `tailscale serve`, atau `brew install --cask`.
+- Tanpa `--ya` di luar terminal: ditolak tanpa perubahan. Tanpa manifest: cara lama + daftar sisa. Kelompok yang ditolak
+  tetap tercatat di manifest.
+
+### Resep di Mac sungguhan (pemilik, nanti)
+
+Ambil cuplikan sebelum memasang, pasang, copot bersih, ambil cuplikan lagi, lalu bandingkan. Hasil `diff` harus kosong
+(kecuali `~/.zprofile.claudia-backup` bila `.zprofile` sudah ada sebelumnya — salinan pengaman, hapus sendiri).
+
+```bash
+cuplikan() {
+  { echo "## brew";        brew list --formula; brew list --cask
+    echo "## plugin";      claude plugin list
+    echo "## marketplace"; claude plugin marketplace list
+    echo "## pmset";       pmset -g
+    echo "## zprofile";    cat ~/.zprofile
+    echo "## LaunchAgents"; ls ~/Library/LaunchAgents
+    echo "## local-bin";   ls ~/.local/bin
+    echo "## keychain";    security dump-keychain | grep -c claudia     # hanya jumlah nama, tanpa isi rahasia
+    echo "## tailscale";   tailscale serve status
+  } > "$1" 2>&1
+}
+cuplikan ~/sebelum.txt
+CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh      # atau dengan CLAUDIA_COBA=1
+claudia uninstall --bersih
+cuplikan ~/sesudah.txt
+diff ~/sebelum.txt ~/sesudah.txt && echo "BERSIH"
+```
+
 ## Checklist Mac mini (belum terverifikasi)
 
 Fase I (jangan dijalankan otomatis oleh tes):
@@ -223,7 +268,11 @@ Fase I (jangan dijalankan otomatis oleh tes):
       (`claude -p "hi"` dari proses launchd memakai folder akun); LaunchDaemon tidak didukung
 - [ ] Multi-akun: event `rate_limit_event` / `error: "rate_limit"` / 429 benar-benar muncul di stream-json saat kuota habis,
       dan `resetsAt` sesuai
-- [ ] Multi-akun: `claude auth logout` dengan `CLAUDE_CONFIG_DIR` akun mencabut item Keychain akun itu (belum dipakai Claudia)
+- [ ] Multi-akun: `claude auth logout` dengan `CLAUDE_CONFIG_DIR` akun mencabut item Keychain akun itu (dipakai `claudia uninstall --bersih`)
+- [ ] Copot bersih: resep cuplikan di atas menghasilkan `diff` kosong, sekali untuk instalasi biasa dan sekali dengan `CLAUDIA_COBA=1`
+- [ ] Format asli `pmset -g custom`, `fnm list`, `claude plugin list`, `claude plugin marketplace list`, dan
+      `tailscale serve status --json` (kosong = `{}`) sesuai yang diurai installer dan `uninstall.ts`
+- [ ] `brew uninstall --formula <beberapa nama>` sekaligus menerima formula yang saling bergantung
 - [ ] `claudia update` gagal → rollback otomatis bekerja
 - [ ] `claudia update` pada Mac mini: `corepack pnpm` ada (atau `npx -y pnpm@10.28.0` bisa mengunduh); `launchctl kickstart -k` memulai ulang daemon dan web dari `app/` yang baru
 - [ ] Proses `claudia update --ya` yang dilepas daemon (`detached`) TIDAK ikut mati saat launchd me-restart daemon (`AbandonProcessGroup` ada di plist baru; `claudia service install` ulang untuk instalasi lama)

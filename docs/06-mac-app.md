@@ -69,6 +69,9 @@ Claudia.app/Contents/
 - Agent terdaftar memakai data standar `~/claudia`. `CLAUDIA_HOME` khusus didukung aplikasi dan pembuka saat dijalankan
   langsung untuk pengembangan, tetapi pendaftaran SMAppService sengaja menolaknya agar layanan tidak memakai data berbeda.
   Pemasangan CLI lama dengan label sama harus dilepas sendiri lewat `claudia service uninstall` terlebih dahulu.
+- Mencopot: `claudia uninstall --bersih` tidak bisa mencabut pendaftaran SMAppService milik aplikasi lain. Bila Claudia.app
+  ada di `/Applications` atau `~/Applications`, ringkasan pencopotan mencetak langkahnya: menu bintang → Layanan latar
+  belakang → Nonaktifkan layanan aplikasi, Pengaturan Sistem → Umum → Item Masuk, lalu pindahkan aplikasi ke Tong Sampah.
 
 ## Pembuka (Setup Assistant)
 
