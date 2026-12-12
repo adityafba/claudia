@@ -459,33 +459,72 @@ program
     console.log(result.message);
   }));
 
+interface CliRole { id: string; title: string; summary: string; missions: string[]; approvals: string[]; limits?: string[] }
+interface CliTurn {
+  reply: string;
+  finished: boolean;
+  stage: number;
+  state?: { roles: { status: string; proposed: CliRole[] }; stages: { n: number; title: string; coverage: number; slots: { question_hint: string; status: string; required: boolean }[] }[] };
+}
+
 program
   .command("interview")
   .description("Interview di terminal (alternatif web UI)")
-  .requiredOption("--persona <id>", "id persona baru, mis. dosen")
+  .requiredOption("--persona <id>", "id persona baru, atau persona yang ada dengan --ajari")
   .option("--name <nama>", "nama persona", "")
-  .option("--pack <rolepack>", "role pack (dosen, bisnis, developer, umum)", "umum")
-  .action(run(async (o: { persona: string; name: string; pack: string }) => {
-    const iv = await api<{ id: string }>("POST", "/api/interviews", { personaId: o.persona, personaName: o.name || o.persona, rolePack: o.pack });
+  .option("--pack <rolepack>", "role pack awal (kosong = Claudia yang mengarahkan peran)", "")
+  .option("--ajari", "Ajari lagi: lanjutkan wawancara untuk persona yang sudah ada")
+  .action(run(async (o: { persona: string; name: string; pack: string; ajari?: boolean }) => {
+    const iv = await api<{ id: string }>(
+      "POST",
+      "/api/interviews",
+      o.ajari ? { personaId: o.persona, update: true } : { personaId: o.persona, personaName: o.name || o.persona, ...(o.pack ? { rolePack: o.pack } : {}) },
+    );
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    console.log(c.dim("Ketik jawabanmu. Ketik /selesai untuk membuat persona, /keluar untuk menjeda.\n"));
-    let r = await api<{ reply: string; finished: boolean }>("POST", `/api/interviews/${iv.id}/message`, { text: "Halo, mari mulai." });
+    console.log(c.dim("Ketik jawabanmu. /lewati melewati pertanyaan, /cukup membuat satu misi dulu, /selesai membuat persona, /keluar menjeda.\n"));
+    let r = await api<CliTurn>("POST", `/api/interviews/${iv.id}/message`, { text: "Halo, mari mulai." });
+    const generate = async (singleMission: boolean) => {
+      console.log(c.dim("Membuat persona… (bisa beberapa menit)"));
+      const g = await api<{ personaId: string; jobs: { id: string; title: string; enabled: boolean; schedule: string | null }[] }>("POST", `/api/interviews/${iv.id}/generate`, { singleMission });
+      console.log(c.ok(`✔ Persona ${g.personaId} siap. Misi:`));
+      for (const j of g.jobs) console.log(`  - ${j.id}: ${j.title} ${c.dim(`${j.schedule ?? "manual"}${j.enabled ? "" : " (usulan, nonaktif)"}`)}`);
+    };
     for (;;) {
       console.log(`\n${c.b("Claudia:")} ${r.reply}\n`);
+      const cur = r.state?.stages.find((s) => s.n === r.stage);
+      if (cur) {
+        const need = cur.slots.filter((s) => s.status === "kurang").map((s) => s.question_hint);
+        console.log(c.dim(`Bab ${cur.n} · ${cur.title} · kelengkapan ${cur.coverage}%${need.length ? ` · masih perlu: ${need.slice(0, 3).join(" | ")}` : ""}`));
+      }
+      if (r.state?.roles.status === "menunggu" && r.state.roles.proposed.length) {
+        console.log(c.b("\nUsulan peran Claudia:"));
+        r.state.roles.proposed.forEach((role, i) => {
+          console.log(`  ${i + 1}. ${role.title} — ${role.summary}`);
+          for (const m of role.missions) console.log(c.dim(`     • ${m}`));
+          if (role.approvals.length) console.log(c.dim(`     Wajib izin: ${role.approvals.join(", ")}`));
+          if (role.limits?.length) console.log(c.dim(`     Belum bisa: ${role.limits.join(" ")}`));
+        });
+        const pick = (await rl.question("Pilih nomor (boleh lebih dari satu, mis. 1,3): ")).trim();
+        const roles = pick.split(/[ ,]+/).map((x) => r.state!.roles.proposed[Number(x) - 1]).filter((x): x is CliRole => !!x);
+        if (roles.length) {
+          await api("POST", `/api/interviews/${iv.id}/roles`, { roles });
+          r = await api<CliTurn>("POST", `/api/interviews/${iv.id}/message`, { text: `Saya pilih peran: ${roles.map((x) => x.title).join(" + ")}.` });
+          continue;
+        }
+      }
       if (r.finished) console.log(c.ok("Wawancara selesai. Ketik /selesai untuk membuat persona."));
       const a = (await rl.question("> ")).trim();
       if (a === "/keluar") {
         console.log(`Dijeda. Lanjutkan dari web UI (interview ${iv.id}).`);
         break;
       }
-      if (a === "/selesai") {
-        console.log(c.dim("Membuat persona… (bisa beberapa menit)"));
-        const g = await api<{ personaId: string; jobs: { id: string; title: string; schedule: string | null }[] }>("POST", `/api/interviews/${iv.id}/generate`, {});
-        console.log(c.ok(`✔ Persona ${g.personaId} dibuat. Job:`));
-        for (const j of g.jobs) console.log(`  - ${j.id}: ${j.title} ${c.dim(j.schedule ?? "manual")}`);
+      if (a === "/selesai" || a === "/cukup") {
+        await generate(a === "/cukup");
         break;
       }
-      r = await api("POST", `/api/interviews/${iv.id}/message`, { text: a });
+      r = a === "/lewati"
+        ? await api<CliTurn>("POST", `/api/interviews/${iv.id}/message`, { text: "", skip: true })
+        : await api<CliTurn>("POST", `/api/interviews/${iv.id}/message`, { text: a });
     }
     rl.close();
   }));

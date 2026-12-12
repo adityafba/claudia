@@ -7,6 +7,26 @@ automation_ideas:
   - Draf balasan pertanyaan pelanggan dari knowledge produk
   - Draf konten promosi mingguan
   - Analisis keputusan harga/promo dengan data penjualan
+limitations:
+  - Claudia belum tersambung langsung ke marketplace atau WhatsApp; data diambil dari berkas yang kamu berikan atau browser yang kamu loginkan.
+  - Tidak ada posting atau balasan ke pelanggan tanpa izinmu.
+roles:
+  - id: admin-konten
+    title: Admin konten
+    summary: Menyiapkan konten promosi dan jadwal posting supaya toko tetap aktif di media sosial.
+    missions:
+      - Draf konten promosi mingguan dari produk terlaris
+      - Jadwal posting Instagram/TikTok untuk disetujui
+      - Rekap respons konten minggu lalu
+    approvals: [publikasi konten, balas komentar atas nama usaha]
+  - id: asisten-laporan-usaha
+    title: Asisten laporan usaha
+    summary: Merekap pesanan, omzet, dan stok supaya keputusan usaha berdasarkan angka.
+    missions:
+      - Rekap pesanan dan omzet harian setiap malam
+      - Laporan mingguan tren penjualan dan stok menipis
+      - Analisis singkat sebelum mengubah harga atau promo
+    approvals: [ubah harga atau stok]
 stages:
   - n: 1
     title: Identitas usaha
@@ -14,6 +34,10 @@ stages:
     questions:
       - Usaha apa, produk utamanya apa, sudah berjalan berapa lama?
       - Siapa saja yang terlibat (karyawan, admin, mitra)?
+    slots:
+      - { id: siapa_dilayani, question_hint: "Siapa pelanggan utamanya?", required: true }
+      - { id: konteks_usaha, question_hint: "Usaha apa, produk utama, dan sudah berapa lama?", required: true }
+      - { id: tim_usaha, question_hint: "Siapa saja yang terlibat (karyawan, admin, mitra)?", required: false }
   - n: 2
     title: Rutinitas
     goal: Temukan pekerjaan berulang.
@@ -21,6 +45,11 @@ stages:
       - Ceritakan satu hari operasional biasa.
       - Berapa pesanan per hari/minggu, dari kanal mana saja?
       - Pekerjaan apa yang paling makan waktu (balas chat, rekap, posting)?
+    slots:
+      - { id: tugas_berulang, question_hint: "Pekerjaan apa yang diulang setiap hari/minggu dan seberapa sering?", required: true }
+      - { id: volume, question_hint: "Berapa pesanan dan chat per hari/minggu, dari kanal mana?", required: true }
+      - { id: waktu_habis, question_hint: "Berapa jam per hari habis untuk balas chat, rekap, atau posting?", required: true }
+      - { id: contoh_terbaru, question_hint: "Contoh kejadian merepotkan minggu ini?", required: true }
   - n: 3
     title: Sistem dan akses
     goal: Petakan kanal dan sistem.
@@ -28,18 +57,31 @@ stages:
       - Jualan lewat mana (marketplace, media sosial, WhatsApp, toko fisik)?
       - Pesanan dan keuangan dicatat di mana?
       - Sistem mana yang perlu login dan apa alamat halaman login-nya?
+    slots:
+      - { id: kanal, question_hint: "Jualan lewat mana saja (marketplace, media sosial, WhatsApp, toko fisik)?", required: true }
+      - { id: sistem_login, question_hint: "Sistem apa yang perlu login dan alamat halaman login-nya?", required: true }
+      - { id: data_tersimpan, question_hint: "Pesanan dan keuangan dicatat di mana?", required: true }
   - n: 4
     title: Arsip dan dokumen
     goal: Kumpulkan dokumen produk.
     questions:
       - Ada daftar produk dan harga, FAQ, atau kebijakan retur?
       - Contoh balasan pelanggan yang dianggap bagus?
+    slots:
+      - { id: dokumen_rujukan, question_hint: "Daftar produk dan harga, FAQ, atau kebijakan retur?", required: true }
+      - { id: contoh_baik, question_hint: "Contoh balasan pelanggan yang dianggap bagus?", required: false }
   - n: 5
     title: Batas dan izin
     goal: Tentukan izin.
     questions:
       - Mana yang boleh otomatis, mana yang wajib izin (balas pelanggan, posting, ubah harga)?
       - Ke siapa laporan dikirim dan kapan?
+    slots:
+      - { id: batas_izin, question_hint: "Apa yang tidak boleh terjadi tanpa persetujuanmu?", required: true }
+      - { id: larangan, question_hint: "Apa yang sama sekali tidak boleh disentuh Claudia?", required: true }
+      - { id: kriteria_sukses, question_hint: "Kalau Claudia berhasil, apa yang berubah dan bagaimana mengukurnya?", required: true }
+      - { id: laporan, question_hint: "Laporan dikirim ke mana dan kapan?", required: true }
+      - { id: jam_kerja, question_hint: "Jam kerja dan hari kerja?", required: false }
 defaults:
   plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }
   policy:
@@ -69,6 +111,16 @@ defaults:
       agent: rekap-penjualan
       prompt: Rekap pesanan dan omzet hari ini, lalu kirim ringkasannya ke pemilik.
       approval: policy
+      contract:
+        sources: ["kanal penjualan yang disebut di persona (seller center lewat profil browser, atau ekspor pesanan di knowledge/)"]
+        steps:
+          - "Kumpulkan pesanan hari ini dari tiap kanal"
+          - "Hitung jumlah pesanan, omzet, dan produk terlaris"
+          - "Catat anomali (pembatalan, retur, lonjakan)"
+        output: "Ringkasan singkat + CSV di hasil/rekap-<tanggal>.csv"
+        recipient: "pemilik"
+        approval_points: []
+        on_failure: "Laporkan kanal yang tidak terbaca; jangan mengisi angka yang tidak ditemukan"
       respect_working_hours: false
     - id: laporan-mingguan
       title: Laporan mingguan
@@ -77,4 +129,15 @@ defaults:
       agent: rekap-penjualan
       prompt: Buat laporan minggu ini - tren omzet, produk terlaris, stok menipis, dan tiga usulan tindakan.
       approval: policy
+      contract:
+        sources: ["CSV rekap harian di hasil/", "catatan stok pemilik di knowledge/"]
+        steps:
+          - "Gabungkan rekap harian minggu ini"
+          - "Hitung tren omzet dan produk terlaris"
+          - "Tandai stok menipis"
+          - "Tulis tiga usulan tindakan"
+        output: "Laporan mingguan singkat dengan tabel tren"
+        recipient: "pemilik"
+        approval_points: []
+        on_failure: "Sebutkan hari yang datanya hilang dan buat laporan dari data yang ada"
       respect_working_hours: false

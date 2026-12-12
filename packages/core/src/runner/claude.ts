@@ -28,6 +28,8 @@ export interface ClaudeInvocation {
   onSpawn?: (pid: number) => void;
   /** dipanggil untuk setiap pesan stream-json (opsional, untuk progres) */
   onEvent?: (ev: StreamEvent) => void;
+  /** minta potongan teks token demi token (`--include-partial-messages`, event `stream_event`) */
+  includePartialMessages?: boolean;
   signal?: AbortSignal;
 }
 
@@ -110,6 +112,7 @@ export function claudeEnv(opts: ClaudeEnvOptions = {}): NodeJS.ProcessEnv {
 
 export function buildArgs(inv: ClaudeInvocation): string[] {
   const args = ["-p", inv.prompt, "--output-format", "stream-json", "--verbose"];
+  if (inv.includePartialMessages) args.push("--include-partial-messages");
   if (inv.resumeSessionId) args.push("--resume", inv.resumeSessionId);
   if (inv.allowedTools.length) args.push("--allowedTools", inv.allowedTools.join(","));
   // Pertahanan terakhir juga mencakup interview/ekstraksi yang tidak memakai computeToolPolicy.

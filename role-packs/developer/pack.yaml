@@ -5,33 +5,63 @@ automation_ideas:
   - Laporan harian perubahan repo dan PR terbuka
   - Review PR otomatis sebelum merge
   - Pecah PRD menjadi rencana kerja bertahap
+limitations:
+  - Push, merge, dan deploy selalu menunggu izinmu.
+roles:
+  - id: penjaga-repo
+    title: Penjaga repo
+    summary: Mengawasi repo, PR, dan tes supaya rilis tetap rapi.
+    missions:
+      - Laporan harian perubahan repo dan PR terbuka
+      - Review PR sebelum merge dengan catatan risiko
+      - Pecah PRD baru menjadi rencana kerja bertahap
+    approvals: [push ke remote, merge PR, deploy]
 stages:
   - n: 1
     title: Identitas
     goal: Kenali stack dan cara kerja.
     questions:
       - Bahasa/framework utama dan repo yang sedang dikerjakan?
+    slots:
+      - { id: siapa_dilayani, question_hint: "Produk ini untuk siapa dan siapa saja di tim?", required: true }
+      - { id: konteks_kerja, question_hint: "Bahasa/framework utama dan repo yang dikerjakan?", required: true }
   - n: 2
     title: Rutinitas
     goal: Temukan pekerjaan berulang.
     questions:
       - Ceritakan alur dari PRD sampai rilis.
       - Bagian mana yang paling sering diulang atau tertunda?
+    slots:
+      - { id: tugas_berulang, question_hint: "Langkah apa yang diulang dari PRD sampai rilis dan seberapa sering?", required: true }
+      - { id: volume, question_hint: "Berapa PR/issue per minggu?", required: true }
+      - { id: waktu_habis, question_hint: "Berapa jam per minggu habis untuk review, tes, dan rilis?", required: true }
+      - { id: contoh_terbaru, question_hint: "Contoh pekerjaan yang tertunda atau berulang minggu ini?", required: true }
   - n: 3
     title: Sistem dan akses
     goal: Petakan alat.
     questions:
       - Repo di mana (GitHub/GitLab), CI apa, issue tracker apa?
+    slots:
+      - { id: kanal, question_hint: "Repo di mana, CI apa, issue tracker apa?", required: true }
+      - { id: sistem_login, question_hint: "Layanan apa yang perlu login dan alamat halaman login-nya?", required: false }
   - n: 4
     title: Arsip dan dokumen
     goal: Dokumen rujukan.
     questions:
       - PRD, panduan gaya kode, atau ADR yang wajib diikuti?
+    slots:
+      - { id: dokumen_rujukan, question_hint: "PRD, panduan gaya kode, atau ADR yang wajib diikuti?", required: true }
   - n: 5
     title: Batas dan izin
     goal: Izin.
     questions:
       - Boleh push langsung, atau selalu lewat PR? Deploy wajib izin?
+    slots:
+      - { id: batas_izin, question_hint: "Apa yang tidak boleh terjadi tanpa persetujuanmu?", required: true }
+      - { id: larangan, question_hint: "Apa yang sama sekali tidak boleh disentuh Claudia?", required: true }
+      - { id: kriteria_sukses, question_hint: "Kalau Claudia berhasil, apa yang berubah dan bagaimana mengukurnya?", required: true }
+      - { id: laporan, question_hint: "Laporan dikirim ke mana dan kapan?", required: true }
+      - { id: jam_kerja, question_hint: "Jam kerja dan hari kerja?", required: false }
 defaults:
   plugins: { claude-mem: "on", superpowers: "on", caveman: "on" }
   policy:
@@ -52,3 +82,13 @@ defaults:
       schedule: hari kerja 17:00
       prompt: Rangkum perubahan repo hari ini, PR terbuka, dan tes yang gagal. Kirim ke pemilik.
       approval: policy
+      contract:
+        sources: ["repo git di folder kerja persona", "PR terbuka di GitHub/GitLab yang disebut di persona"]
+        steps:
+          - "Rangkum commit hari ini"
+          - "Daftar PR terbuka dan statusnya"
+          - "Catat tes yang gagal"
+        output: "Ringkasan harian berpoin"
+        recipient: "pemilik"
+        approval_points: []
+        on_failure: "Laporkan sumber yang tidak bisa dibaca"

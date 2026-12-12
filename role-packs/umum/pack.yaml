@@ -5,32 +5,62 @@ automation_ideas:
   - Ringkasan pagi dari sumber yang dipantau
   - Draf dokumen berulang dari templat
   - Pengingat tenggat
+limitations:
+  - Claudia bekerja lewat berkas, browser yang kamu loginkan sendiri, dan pesan ke kamu; tidak ada yang dikirim atas namamu tanpa izin.
+roles:
+  - id: asisten-administrasi
+    title: Asisten administrasi
+    summary: Mengurus dokumen berulang, tenggat, dan ringkasan supaya pekerjaan rutin tidak menumpuk.
+    missions:
+      - Ringkasan pagi dari sumber yang dipantau
+      - Draf dokumen berulang dari templat
+      - Pengingat tenggat setiap awal minggu
+    approvals: [kirim email atau pesan atas namamu, unggah dokumen]
 stages:
   - n: 1
     title: Identitas
     goal: Kenali peran pemilik.
     questions:
       - Peran ini apa, di mana, dan untuk siapa hasil kerjanya?
+    slots:
+      - { id: siapa_dilayani, question_hint: "Hasil kerjanya untuk siapa?", required: true }
+      - { id: konteks_kerja, question_hint: "Peran ini apa dan di mana?", required: true }
   - n: 2
     title: Rutinitas
     goal: Temukan pekerjaan berulang.
     questions:
       - Ceritakan satu minggu kerja biasa untuk peran ini.
       - Pekerjaan apa yang paling berulang atau melelahkan?
+    slots:
+      - { id: tugas_berulang, question_hint: "Pekerjaan apa yang diulang setiap hari/minggu dan seberapa sering?", required: true }
+      - { id: volume, question_hint: "Seberapa banyak (jumlah dokumen, pesan, laporan) per minggu?", required: true }
+      - { id: waktu_habis, question_hint: "Berapa jam per minggu habis untuk itu?", required: true }
+      - { id: contoh_terbaru, question_hint: "Contoh pekerjaan melelahkan minggu ini, ceritakan langkahnya?", required: true }
   - n: 3
     title: Sistem dan akses
     goal: Petakan sistem.
     questions:
       - Aplikasi atau situs apa yang dipakai? Mana yang perlu login dan apa alamat login-nya?
+    slots:
+      - { id: kanal, question_hint: "Aplikasi atau situs apa yang dipakai sehari-hari?", required: true }
+      - { id: sistem_login, question_hint: "Mana yang perlu login dan apa alamat halaman login-nya?", required: true }
   - n: 4
     title: Arsip dan dokumen
     goal: Dokumen rujukan.
     questions:
       - Dokumen, templat, atau contoh apa yang sering dipakai?
+    slots:
+      - { id: dokumen_rujukan, question_hint: "Dokumen, templat, atau contoh yang sering dipakai?", required: true }
   - n: 5
     title: Batas dan izin
     goal: Izin.
     questions:
       - Mana yang boleh otomatis, wajib izin, dan dilarang? Jam kerja dan penerima laporan?
+    slots:
+      - { id: batas_izin, question_hint: "Apa yang tidak boleh terjadi tanpa persetujuanmu?", required: true }
+      - { id: larangan, question_hint: "Apa yang sama sekali tidak boleh disentuh Claudia?", required: true }
+      - { id: kriteria_sukses, question_hint: "Kalau Claudia berhasil, apa yang berubah dan bagaimana mengukurnya?", required: true }
+      - { id: laporan, question_hint: "Laporan dikirim ke mana dan kapan?", required: true }
+      - { id: jam_kerja, question_hint: "Jam kerja dan hari kerja?", required: false }
 defaults:
   plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }

@@ -1,0 +1,118 @@
+id: cs
+name: Layanan pelanggan (CS)
+description: Melayani pelanggan lewat WhatsApp, Instagram, dan email — FAQ, eskalasi, tiket, jam layanan, dan gaya bahasa.
+automation_ideas:
+  - Draf jawaban pertanyaan pelanggan dari FAQ (dikirim setelah disetujui)
+  - Rekap pertanyaan terbanyak minggu ini untuk memperbarui FAQ
+  - Daftar percakapan yang belum dibalas melewati batas waktu
+  - Ringkasan komplain yang perlu dieskalasi ke pemilik
+  - Rekap tiket terbuka dan yang sudah selesai setiap sore
+limitations:
+  - Claudia belum tersambung ke WhatsApp atau Instagram pelangganmu; Claudia menyiapkan draf yang kamu kirim sendiri.
+  - Riwayat chat pelanggan perlu kamu ekspor atau lampirkan; Claudia belum bisa membacanya langsung.
+roles:
+  - id: cs-whatsapp
+    title: CS WhatsApp
+    summary: Menyiapkan jawaban pelanggan dari FAQ dan memastikan tidak ada chat yang terlewat.
+    missions:
+      - Siapkan draf jawaban untuk chat yang belum dibalas
+      - Kirim daftar komplain yang perlu kamu tangani sendiri
+      - Rekap pertanyaan terbanyak setiap Jumat untuk memperbarui FAQ
+    approvals: [kirim pesan ke pelanggan, janjikan pengembalian dana atau kompensasi]
+stages:
+  - n: 1
+    title: Identitas layanan
+    goal: Kenali siapa pelanggannya dan gaya bicaranya.
+    questions:
+      - Melayani pelanggan untuk usaha/produk apa?
+      - Gaya bahasa seperti apa yang dipakai ke pelanggan?
+    slots:
+      - { id: siapa_dilayani, question_hint: "Siapa pelanggan yang dilayani dan biasanya bertanya soal apa?", required: true }
+      - { id: konteks_usaha, question_hint: "Usaha atau produk apa yang dilayani?", required: true }
+      - { id: tone, question_hint: "Gaya bahasa ke pelanggan (formal, santai, pakai sapaan kak/bapak)?", required: true }
+  - n: 2
+    title: Rutinitas
+    goal: Ukur beban layanan dan pola pertanyaan.
+    questions:
+      - Ceritakan satu hari melayani pelanggan.
+      - Berapa chat atau email per hari, dan pertanyaan apa yang paling sering?
+    slots:
+      - { id: tugas_berulang, question_hint: "Pekerjaan layanan apa yang diulang setiap hari dan seberapa sering?", required: true }
+      - { id: volume, question_hint: "Berapa chat/email per hari di tiap kanal?", required: true }
+      - { id: waktu_habis, question_hint: "Berapa jam per hari habis untuk membalas?", required: true }
+      - { id: contoh_terbaru, question_hint: "Contoh percakapan sulit minggu ini dan bagaimana diselesaikan?", required: true }
+      - { id: eskalasi, question_hint: "Kasus apa yang harus diteruskan ke pemilik atau tim lain, dan ke siapa?", required: true }
+  - n: 3
+    title: Sistem dan akses
+    goal: Petakan kanal dan pencatatan tiket.
+    questions:
+      - Pelanggan menghubungi lewat mana saja?
+      - Percakapan atau tiket dicatat di mana?
+    slots:
+      - { id: kanal_cs, question_hint: "Kanal apa saja (WhatsApp, Instagram DM, email, chat situs)?", required: true }
+      - { id: sistem_login, question_hint: "Sistem apa yang perlu login (inbox, helpdesk) dan alamat halaman login-nya?", required: true }
+      - { id: tiket, question_hint: "Keluhan dicatat di mana dan bagaimana menandai selesai?", required: false }
+  - n: 4
+    title: Arsip dan dokumen
+    goal: Kumpulkan FAQ dan contoh jawaban.
+    questions:
+      - Ada FAQ, daftar harga, kebijakan retur/garansi?
+    slots:
+      - { id: faq, question_hint: "FAQ, kebijakan retur/garansi, atau daftar harga yang jadi rujukan?", required: true }
+      - { id: contoh_baik, question_hint: "Contoh jawaban yang dianggap paling pas?", required: false }
+  - n: 5
+    title: Batas dan izin
+    goal: Tentukan izin, jam layanan, dan ukuran berhasil.
+    questions:
+      - Jawaban seperti apa yang boleh dikirim tanpa bertanya?
+      - Jam layanan dan batas waktu balas?
+    slots:
+      - { id: batas_izin, question_hint: "Apa yang tidak boleh terjadi tanpa persetujuanmu (kirim pesan, janji refund)?", required: true }
+      - { id: larangan, question_hint: "Topik atau tindakan apa yang dilarang sama sekali?", required: true }
+      - { id: jam_layanan, question_hint: "Jam layanan dan target waktu balas?", required: true }
+      - { id: kriteria_sukses, question_hint: "Ukuran berhasil (misalnya tidak ada chat > 2 jam tanpa balasan)?", required: true }
+      - { id: laporan, question_hint: "Laporan dikirim ke mana dan kapan?", required: true }
+defaults:
+  plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }
+  policy:
+    approval_actions:
+      - kirim pesan atau email ke pelanggan
+      - janjikan pengembalian dana, diskon, atau kompensasi
+      - tutup tiket atas nama pemilik
+    private_data: [nama pelanggan, nomor telepon pelanggan, alamat pelanggan, isi percakapan pelanggan]
+  rules:
+    - Pesan ke pelanggan selalu lewat approval.
+    - Jawab hanya dari FAQ dan knowledge; bila tidak ada, tandai untuk eskalasi.
+    - Ikuti gaya bahasa yang disepakati pemilik.
+  agents:
+    - id: penjawab-faq
+      name: Penjawab FAQ
+      description: Menyusun draf jawaban pelanggan dari FAQ dan knowledge.
+      instructions: |
+        1. Baca pertanyaan pelanggan yang diberikan atau yang belum dibalas.
+        2. Cari jawabannya di knowledge (FAQ, kebijakan). Jangan mengarang.
+        3. Tulis draf singkat sesuai gaya bahasa pemilik. Bila tidak ada jawabannya, tandai "perlu eskalasi".
+        4. Pengiriman hanya setelah approval.
+  jobs:
+    - id: rekap-pertanyaan-mingguan
+      title: Rekap pertanyaan mingguan
+      trigger: schedule
+      schedule: Jumat 16:00
+      agent: penjawab-faq
+      prompt: |
+        Masukan: catatan percakapan dan tiket minggu ini yang tersedia di knowledge atau folder kerja.
+        Langkah:
+        1. Kelompokkan pertanyaan berdasarkan topik dan hitung jumlahnya.
+        2. Tandai pertanyaan yang belum ada jawabannya di FAQ.
+        Keluaran: tabel topik, jumlah, contoh pertanyaan, dan usulan tambahan FAQ.
+        Laporkan ke pemilik. Jangan mengirim pesan ke pelanggan.
+      approval: policy
+      contract:
+        sources: ["ekspor percakapan dan tiket minggu ini di knowledge/"]
+        steps:
+          - "Kelompokkan pertanyaan berdasarkan topik dan hitung jumlahnya"
+          - "Tandai pertanyaan yang belum ada jawabannya di FAQ"
+        output: "Tabel topik, jumlah, contoh pertanyaan, dan usulan tambahan FAQ"
+        recipient: "pemilik"
+        approval_points: ["kirim pesan ke pelanggan"]
+        on_failure: "Bila belum ada ekspor percakapan, minta pemilik melampirkannya"
