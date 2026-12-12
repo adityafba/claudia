@@ -4,13 +4,17 @@ import { Panel } from "./Panel";
 import styles from "./ui.module.css";
 
 /** Tumpukan transmisi di kanan atas (toast atas di HP): maks 3, hilang sendiri kecuali disematkan. */
-export function Transmissions() {
+export function Transmissions({ className }: { className?: string }) {
   const items = useGalaxy((s) => s.transmissions);
   const pin = useGalaxy((s) => s.pinTransmission);
   const dismiss = useGalaxy((s) => s.dismissTransmission);
 
   return (
-    <ul className={styles.transmissions} role="status" aria-label="Transmisi masuk">
+    <ul
+      className={className ? `${styles.transmissions} ${className}` : styles.transmissions}
+      role="status"
+      aria-label="Transmisi masuk"
+    >
       {items.map((t) => (
         <Panel as="li" key={t.id} className={styles.transmission} data-kind={t.kind}>
           <p className={styles.transmissionText}>{t.text}</p>

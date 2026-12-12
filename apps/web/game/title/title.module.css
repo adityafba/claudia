@@ -1,0 +1,291 @@
+/* L1 — Layar judul. Hanya token dari styles/tokens.css. */
+
+.screen {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 90% at 50% 110%, var(--color-space-2) 0%, var(--color-space-0) 62%);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+
+/* ---------- Langit: parallax 2 lapis ---------- */
+.sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.layer span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  border-radius: 50%;
+}
+.far {
+  animation: drift 240s linear infinite;
+}
+.near {
+  animation: drift 120s linear infinite;
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -2000px, 0);
+  }
+}
+
+.horizon {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -55vh;
+  height: 80vh;
+  border-radius: 50%;
+  border-top: 1px solid var(--color-line-soft);
+  background: radial-gradient(60% 40% at 50% 0%, var(--color-teal-glow), transparent 70%);
+  opacity: 0.35;
+}
+
+/* ---------- Isi tengah ---------- */
+.center {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+}
+
+.logo {
+  margin: 0;
+  animation: logoIn var(--motion-cinematic) var(--motion-ease-out) both;
+}
+/* Logo kit (tanda + tulisan): ukuran responsif dan jarak huruf judul (letterSpacing.title). */
+.logo > span {
+  font-size: clamp(28px, 8vw, var(--font-size-title)) !important;
+  color: var(--color-star);
+  text-shadow: 0 0 32px rgba(255, 246, 224, 0.18);
+}
+.logo > span > svg {
+  width: 1.5em;
+  height: 1.5em;
+}
+.logo > span > span {
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-title);
+  margin-right: calc(-1 * var(--letter-spacing-title));
+}
+
+.status {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  letter-spacing: var(--letter-spacing-label);
+  animation: fadeIn var(--motion-slow) var(--motion-ease-out) both;
+  animation-delay: calc(var(--motion-cinematic) * 0.6);
+}
+
+/* ---------- Menu vertikal ---------- */
+.menu ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.menu li {
+  animation: fadeUp var(--motion-base) var(--motion-ease-out) both;
+  animation-delay: calc(var(--motion-cinematic) * 0.7 + var(--i) * 70ms);
+}
+
+.item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-width: 260px;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-6);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-label);
+  text-decoration: none;
+  transition:
+    color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out);
+}
+.item:hover {
+  text-decoration: none;
+}
+.item[data-active="true"] {
+  color: var(--color-text-primary);
+  border-color: var(--color-line-soft);
+  background: var(--color-line-faint);
+}
+.item:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 3px;
+}
+
+.marker {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color var(--motion-fast) var(--motion-ease-out);
+}
+.item[data-active="true"] .marker {
+  background: var(--color-teal-500);
+}
+
+/* Emas = butuh perhatianmu. Satu-satunya item yang berdenyut. */
+.item[data-gold="true"] {
+  color: var(--color-gold-300);
+  border-color: var(--color-gold-glow);
+}
+.item[data-gold="true"] .marker {
+  background: var(--color-gold-500);
+  animation: pulse var(--motion-approval-pulse-ms) var(--motion-ease-in-out) infinite;
+}
+.item[data-gold="true"][data-active="true"] {
+  background: var(--color-gold-500);
+  border-color: var(--color-gold-500);
+  color: var(--color-text-on-gold);
+}
+.item[data-gold="true"][data-active="true"] .marker {
+  background: var(--color-text-on-gold);
+}
+.item[data-gold="true"]:focus-visible {
+  outline-color: var(--color-gold-300);
+}
+
+/* ---------- Petunjuk lewati + sudut ---------- */
+.skip {
+  position: absolute;
+  bottom: 88px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  animation: fadeIn var(--motion-slow) var(--motion-ease-out) both;
+  animation-delay: var(--motion-slow);
+}
+
+.corner {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-6);
+  z-index: var(--layer-hud);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Intro dilewati: semua elemen langsung tampil. */
+.screen[data-intro="done"] .logo,
+.screen[data-intro="done"] .status,
+.screen[data-intro="done"] .menu li {
+  animation: none;
+}
+
+@keyframes logoIn {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--color-gold-glow);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+    opacity: 0.55;
+  }
+}
+
+/* ---------- Kurangi gerakan: tanpa parallax, hanya pudar ---------- */
+:global(:root[data-reduced-motion="true"]) .far,
+:global(:root[data-reduced-motion="true"]) .near,
+:global(:root[data-reduced-motion="true"]) .item[data-gold="true"] .marker {
+  animation: none;
+}
+:global(:root[data-reduced-motion="true"]) .logo,
+:global(:root[data-reduced-motion="true"]) .status,
+:global(:root[data-reduced-motion="true"]) .menu li,
+:global(:root[data-reduced-motion="true"]) .skip {
+  animation: fadeIn 240ms linear both;
+  animation-delay: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .far,
+  .near,
+  .item[data-gold="true"] .marker {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .item {
+    min-width: 220px;
+    font-size: var(--font-size-md);
+  }
+  .corner {
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-6);
+    justify-content: center;
+  }
+}
