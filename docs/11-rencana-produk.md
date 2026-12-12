@@ -13,7 +13,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | C5 | Momen keputusan (approval) | Selesai |
 | C6 | Planet: misi, kru, arsip, stasiun, aturan | Selesai |
 | C7 | Pembuatan persona (interview bergaya game) | Selesai |
-| C8 | Kru, Arsip (cari teks penuh), Log misi + penggeser waktu | Dikerjakan |
+| C8 | Kru, Arsip (cari teks penuh), Log misi + penggeser waktu | Selesai |
 | C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Antre |
 | C10 | Suara (mati bawaan) | Antre |
 | C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, tampilan, PIN) | Antre |
