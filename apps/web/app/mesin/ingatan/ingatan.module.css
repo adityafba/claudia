@@ -1,0 +1,197 @@
+/* Gaya khusus tabel teknis Ruang mesin (/mesin/ingatan). Hanya memakai token dari styles/tokens.css. */
+
+.filterFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.checkLabel {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.checkLabel[data-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.checkLabel input[type="checkbox"] {
+  margin-top: 2px;
+  flex: none;
+}
+
+.tableCard {
+  padding: var(--space-4);
+}
+
+.techTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.techTable th,
+.techTable td {
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--color-line-faint);
+  vertical-align: top;
+  text-align: left;
+}
+
+.techTable th {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+}
+
+.techTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rowForgotten td {
+  opacity: 0.65;
+}
+
+.textCell {
+  min-width: 180px;
+  max-width: 300px;
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.forgottenText {
+  color: var(--color-text-muted);
+  font-style: italic;
+  font-size: var(--font-size-xs);
+}
+
+.statusStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.timeCell {
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+}
+
+.timeMuted {
+  color: var(--color-text-muted);
+}
+
+.actionStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.actionStack button {
+  min-height: 30px;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+}
+
+.mobileCards {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .tableCard {
+    display: none;
+  }
+
+  .mobileCards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .mobileRow {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius-lg);
+    background: var(--panel-background);
+    box-shadow:
+      inset 0 1px 0 var(--panel-highlight),
+      var(--panel-shadow-sm);
+  }
+
+  .mobileRow[data-forgotten="true"] {
+    opacity: 0.68;
+  }
+
+  .mobileHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .mobileText {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .mobileMetaGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-line-hairline);
+    font-size: var(--font-size-xs);
+  }
+
+  .mobileMetaItem {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .mobileMetaItem dt {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: var(--letter-spacing-label);
+    color: var(--color-text-muted);
+  }
+
+  .mobileMetaItem dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .mobileActions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-line-hairline);
+  }
+}

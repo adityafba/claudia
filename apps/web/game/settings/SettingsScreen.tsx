@@ -23,6 +23,7 @@ import {
   validateWhatsappAllowlist,
 } from "./helpers";
 import { HooksSection } from "./HooksSection";
+import { OwnerMemorySection } from "./OwnerMemorySection";
 import type { ImportSourceDto, SettingsDto } from "./types";
 import { UpdateSection } from "./UpdateSection";
 import { RemoteSection } from "./RemoteSection";
@@ -32,6 +33,7 @@ import styles from "./settings.module.css";
 
 const ANCHORS = [
   { id: "profil", label: "Profil" },
+  { id: "ingatan-pemilik", label: "Ingatan pemilik" },
   { id: "energi", label: "Energi" },
   { id: "akun", label: "Akun Claude" },
   { id: "kanal", label: "Kanal chat" },
@@ -367,8 +369,8 @@ export function SettingsScreen() {
             Pengaturan
           </h1>
           <p className={styles.subtitle}>
-            Atur profil, perkiraan energi, akun, kanal chat, pemicu bot, pembaruan, tampilan, dan keamanan Claudia di
-            satu tempat.
+            Atur profil, ingatan pemilik, perkiraan energi, akun, kanal chat, pemicu bot, pembaruan, tampilan, dan
+            keamanan Claudia di satu tempat.
           </p>
         </section>
 
@@ -461,7 +463,10 @@ export function SettingsScreen() {
             </form>
           </Panel>
 
-          {/* 2. ENERGI */}
+          {/* 2. INGATAN PEMILIK */}
+          <OwnerMemorySection onFeedback={feedback} />
+
+          {/* 3. ENERGI */}
           <Panel as="section" id="energi" className={styles.section} aria-labelledby="sec-energi">
             <SectionHeader
               id="sec-energi"

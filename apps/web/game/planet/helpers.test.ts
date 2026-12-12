@@ -64,10 +64,11 @@ describe("pelindung unggahan", () => {
 });
 describe("navigasi tab", () => {
   it("mengikuti urutan dan berputar di ujung", () => {
-    expect(TABS).toEqual(["Misi", "Kru", "Arsip", "Stasiun", "Aturan"]);
+    expect(TABS).toEqual(["Misi", "Kru", "Ingatan", "Arsip", "Stasiun", "Aturan"]);
     expect(moveTab("Misi", "ArrowLeft")).toBe("Aturan");
     expect(moveTab("Aturan", "ArrowRight")).toBe("Misi");
-    expect(moveTab("Kru", "ArrowRight")).toBe("Arsip");
+    expect(moveTab("Kru", "ArrowRight")).toBe("Ingatan");
+    expect(moveTab("Ingatan", "ArrowRight")).toBe("Arsip");
     expect(moveTab("Arsip", "Home")).toBe("Misi");
     expect(moveTab("Arsip", "End")).toBe("Aturan");
     expect(moveTab("Arsip", "Escape")).toBe("Arsip");

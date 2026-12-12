@@ -29,7 +29,7 @@
 .satellites li > span:first-child { flex: none; width: 8px; height: 8px; margin-top: 7px; border: 1px solid var(--planet-color); transform: rotate(45deg); }
 .satellites small { display: block; color: var(--color-text-secondary); font: 12px/1.6 var(--font-mono); margin-top: 4px; }
 .panel { min-width: 0; overflow: hidden; }
-.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--color-line-soft); background: var(--panel-surface-subtle); }
+.tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--color-line-soft); background: var(--panel-surface-subtle); }
 .tabs button { display: flex; align-items: center; justify-content: center; text-align: center; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; background: transparent; color: var(--color-text-secondary); min-height: 52px; padding: var(--space-2) var(--space-1); font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); cursor: pointer; }
 .tabs button[aria-selected="true"] { color: var(--color-teal-300); border-bottom-color: var(--color-teal-500); background: rgba(62, 214, 196, 0.08); }
 .tabs button:hover { color: var(--color-text-primary); background: var(--color-line-faint); }
@@ -68,6 +68,7 @@
 .rules { line-height: 1.8; margin: 24px 0; }
 .rules h3 { margin-top: 28px; }
 .rules li { margin: 8px 0; }
+.memoryFootnote { margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--color-line-hairline); color: var(--color-text-secondary); font-size: var(--font-size-xs); }
 .screen :is(a, button, input, textarea, [role="tabpanel"]):focus-visible { outline: 2px solid var(--color-teal-300); outline-offset: 3px; }
 .screen ::selection { background: var(--color-teal-500); color: var(--color-space-0); }
 @media (max-width: 900px) {
@@ -76,6 +77,11 @@
   .scene { width: min(100%, 300px); }
   .world { padding-bottom: 0; }
   .summary { max-width: 50ch; }
+}
+@media (max-width: 540px) {
+  .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabs button { border-bottom: 1px solid var(--color-line-hairline); }
+  .tabs button[aria-selected="true"] { border-bottom: 2px solid var(--color-teal-500); }
 }
 @media (max-width: 480px) {
   .screen { padding: 12px 12px 80px; }

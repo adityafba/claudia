@@ -1,4 +1,4 @@
-export const TABS = ["Misi", "Kru", "Arsip", "Stasiun", "Aturan"] as const;
+export const TABS = ["Misi", "Kru", "Ingatan", "Arsip", "Stasiun", "Aturan"] as const;
 export type PlanetTab = (typeof TABS)[number];
 
 /** JSON juga YAML 1.2 yang sah; pertahankan seluruh spec/field policy dari sumber asli. */

@@ -1,0 +1,572 @@
+/* Komponen Ingatan bersama (Planet → Ingatan & Pengaturan → Ingatan pemilik).
+   Hanya memakai token dari styles/tokens.css; nuansa Interstellar tenang, kaca gelap berlapis. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* ---------- Bilah pencarian & tombol tambah ---------- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.searchWrap {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.searchInput {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel-surface-subtle);
+  box-shadow: inset 0 1px 0 var(--color-line-hairline);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  caret-color: var(--color-teal-300);
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-fast) var(--motion-ease-out);
+}
+.searchInput::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+.searchInput:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+  border-color: var(--color-teal-500);
+}
+
+.clearBtn {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+.clearBtn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-line-faint);
+}
+.clearBtn:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+/* ---------- Ringkasan statistik kecil ---------- */
+.summaryRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.statPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-line-hairline);
+  background: var(--panel-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+.statPill[data-tone="teal"] {
+  border-color: color-mix(in srgb, var(--color-teal-500) 38%, transparent);
+  background: color-mix(in srgb, var(--color-teal-500) 12%, transparent);
+  color: var(--color-teal-300);
+}
+.statPill[data-tone="gold"] {
+  border-color: color-mix(in srgb, var(--color-gold-500) 45%, transparent);
+  background: color-mix(in srgb, var(--color-gold-500) 13%, transparent);
+  color: var(--color-gold-300);
+}
+
+/* ---------- Composer tambah / ubah ingatan ---------- */
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  background: var(--panel-surface-elevated);
+  box-shadow: inset 0 1px 0 var(--panel-highlight);
+}
+
+.composerHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.composerTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.charCount {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 3px;
+  border: 1px solid var(--color-line-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--panel-surface-subtle);
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.segBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out);
+}
+.segBtn:hover {
+  color: var(--color-text-primary);
+}
+.segBtn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-teal-500) 16%, var(--color-space-2));
+  border-color: color-mix(in srgb, var(--color-teal-500) 45%, transparent);
+  color: var(--color-teal-300);
+}
+.segBtn:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 84px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-space-1);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  resize: vertical;
+  caret-color: var(--color-teal-300);
+  transition: border-color var(--motion-fast) var(--motion-ease-out);
+}
+.textarea::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+.textarea:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+  border-color: var(--color-teal-500);
+}
+
+.composerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.pinHint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.pinHintText {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Usulan Claudia (aksen emas hangat) ---------- */
+.proposalsSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-gold-500) 40%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-gold-500) 6%, var(--panel-surface-subtle));
+  box-shadow: inset 0 1px 0 var(--panel-highlight);
+}
+
+.proposalsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.proposalsTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-gold-300);
+}
+
+.goldDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-gold-500);
+  flex: none;
+}
+
+.proposalsHelp {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Kelompok jenis ingatan ---------- */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-line-hairline);
+}
+
+.groupTitleWrap {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.02em;
+  color: var(--color-text-primary);
+}
+
+.groupDesc {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.groupCount {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* ---------- Kartu ingatan ---------- */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--panel-surface-subtle);
+  box-shadow: inset 0 1px 0 var(--panel-highlight);
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out);
+}
+.card:hover {
+  border-color: var(--color-line-soft);
+}
+.card[data-pinned="true"] {
+  border-color: color-mix(in srgb, var(--color-teal-500) 32%, var(--color-line-hairline));
+  background: color-mix(in srgb, var(--color-teal-500) 4%, var(--panel-surface-subtle));
+}
+.card[data-proposal="true"] {
+  border-color: color-mix(in srgb, var(--color-gold-500) 28%, var(--color-line-hairline));
+  background: var(--panel-surface-subtle);
+}
+
+.cardText {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.58;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.metaSep {
+  opacity: 0.45;
+}
+
+.pinBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--color-teal-500) 38%, transparent);
+  background: color-mix(in srgb, var(--color-teal-500) 12%, transparent);
+  color: var(--color-teal-300);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.pinDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-teal-500);
+}
+
+.kindBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-line-soft);
+  background: var(--color-space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.pinActiveBtn {
+  border-color: color-mix(in srgb, var(--color-teal-500) 45%, transparent);
+  color: var(--color-teal-300);
+  background: color-mix(in srgb, var(--color-teal-500) 10%, transparent);
+}
+
+.dangerBtn {
+  border-color: color-mix(in srgb, var(--color-status-bad) 38%, var(--color-line-soft));
+  color: color-mix(in srgb, var(--color-status-bad) 75%, var(--color-text-primary));
+}
+.dangerBtn:hover:not(:disabled) {
+  border-color: var(--color-status-bad);
+  background: color-mix(in srgb, var(--color-status-bad) 12%, transparent);
+}
+
+/* ---------- Konfirmasi & error inline ---------- */
+.confirmBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-gold-500) 48%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-gold-500) 8%, var(--color-space-1));
+}
+
+.confirmTitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-gold-300);
+}
+
+.confirmBody {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-primary);
+}
+
+.errorBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-status-bad) 45%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-status-bad) 11%, var(--color-space-1));
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.errorBox p {
+  margin: 0;
+}
+
+/* ---------- Empty state tenang ---------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-line-hairline);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(ellipse 80% 70% at 10% 0%, color-mix(in srgb, var(--color-teal-500) 7%, transparent), transparent 65%),
+    var(--panel-surface-subtle);
+  box-shadow: inset 0 1px 0 var(--panel-highlight);
+}
+
+.emptyGlyph {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-teal-500) 35%, var(--color-line-soft));
+  background: color-mix(in srgb, var(--color-teal-500) 10%, var(--color-space-1));
+  color: var(--color-teal-300);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.emptyBody {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  max-width: 58ch;
+}
+
+.emptyNote {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.loadingText {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Responsif HP (390×844) ---------- */
+@media (max-width: 540px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .searchWrap {
+    flex: none;
+    width: 100%;
+  }
+  .composer {
+    padding: var(--space-3);
+  }
+  .composerFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .card {
+    padding: var(--space-3);
+  }
+  .cardFooter {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .proposalsSection {
+    padding: var(--space-3);
+  }
+  .empty {
+    padding: var(--space-4);
+  }
+}
