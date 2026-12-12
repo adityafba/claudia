@@ -2,6 +2,7 @@ import { type DB, nowIso, tx, afterCommit } from "../db.js";
 import { assertTransition, TERMINAL, type RunStatus } from "./state.js";
 import { events } from "../events.js";
 import type { RunPhase } from "../policy.js";
+import { chooseAccountForRun, hasAccounts } from "../accounts.js";
 
 export interface RunRow {
   id: number;
@@ -28,6 +29,8 @@ export interface RunRow {
   result_text: string | null;
   error: string | null;
   log_path: string | null;
+  /** akun Claude terkelola yang dipakai run (diisi saat diambil worker); null = akun sistem */
+  account_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -125,28 +128,39 @@ function emitTransition(db: DB, from: RunStatus, run: RunRow): void {
 }
 
 /**
- * Ambil satu run antre secara atomik dan tandai running.
- * Mengembalikan undefined bila tidak ada yang siap atau batas paralel tercapai.
+ * Ambil satu run antre secara atomik dan tandai running, sekaligus tetapkan akun Claude-nya (transaksi yang sama).
+ * Dengan akun terkelola: maksimal 1 run berjalan per akun, dan run `--resume` hanya memakai akun asalnya; run yang
+ * akunnya belum layak dilewati (menunggu). Mengembalikan undefined bila tidak ada yang siap atau batas paralel tercapai.
  */
-export function claimNextRun(db: DB, concurrency: number, now = new Date()): RunRow | undefined {
+export function claimNextRun(
+  db: DB,
+  concurrency: number,
+  now = new Date(),
+  opts: { autoSwitch?: boolean } = {},
+): RunRow | undefined {
   return tx(db, () => {
     const running = (db.prepare("SELECT COUNT(*) AS n FROM runs WHERE status = 'running'").get() as { n: number }).n;
     if (running >= concurrency) return undefined;
-    const next = db
+    const candidates = db
       .prepare(
         `SELECT * FROM runs WHERE status = 'queued' AND not_before <= ?
-         ORDER BY priority DESC, id ASC LIMIT 1`,
+         ORDER BY priority DESC, id ASC LIMIT ?`,
       )
-      .get(nowIso(now)) as RunRow | undefined;
-    if (!next) return undefined;
-    db.prepare("UPDATE runs SET status = 'running', started_at = ?, updated_at = ?, attempt = attempt + 1 WHERE id = ?").run(
-      nowIso(now),
-      nowIso(now),
-      next.id,
-    );
-    const claimed = getRun(db, next.id)!;
-    emitTransition(db, "queued", claimed);
-    return claimed;
+      .all(nowIso(now), hasAccounts(db) ? 50 : 1) as unknown as RunRow[];
+    for (const next of candidates) {
+      const choice = chooseAccountForRun(db, next, now, opts);
+      if ("wait" in choice) {
+        if (choice.notBefore) db.prepare("UPDATE runs SET not_before = ? WHERE id = ?").run(choice.notBefore, next.id);
+        continue;
+      }
+      db.prepare(
+        "UPDATE runs SET status = 'running', started_at = ?, updated_at = ?, attempt = attempt + 1, account_id = ? WHERE id = ?",
+      ).run(nowIso(now), nowIso(now), choice.accountId, next.id);
+      const claimed = getRun(db, next.id)!;
+      emitTransition(db, "queued", claimed);
+      return claimed;
+    }
+    return undefined;
   });
 }
 

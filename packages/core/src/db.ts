@@ -169,6 +169,28 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 2,
+    // Multi-akun Claude (ADR-10). Tanpa kolom rahasia: token tetap dikelola Claude Code di Keychain.
+    sql: `
+      CREATE TABLE claude_accounts (
+        id TEXT PRIMARY KEY,
+        label TEXT NOT NULL,
+        email TEXT,
+        org_uuid TEXT,
+        home TEXT NOT NULL,
+        order_idx INTEGER NOT NULL,
+        paused INTEGER NOT NULL DEFAULT 0,
+        cooldown_until TEXT,
+        signed_out_at TEXT,
+        last_ok_at TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX claude_accounts_label ON claude_accounts(label);
+      ALTER TABLE runs ADD COLUMN account_id TEXT;
+      CREATE INDEX runs_account ON runs(account_id, status);
+    `,
+  },
 ];
 
 export function openDb(file = paths().db): DB {

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   toCron, lastDueInWindow, isWithinWorkingHours, nextWorkingStart, describeCron,
   computeToolPolicy, canTransition, PersonaSpecSchema, BROWSER_WRITE_TOOLS, buildArgs, classifyFailure,
-  hashPin, verifyPin, tokenEquals,
+  hashPin, verifyPin, tokenEquals, claudeEnv, limitSignal, limitResetFromText, CLAUDE_AUTH_ENV,
 } from "../src/index.js";
 
 describe("jadwal", () => {
@@ -105,6 +105,42 @@ describe("runner & keamanan", () => {
     expect(classifyFailure("Claude AI usage limit reached")).toBe("rate_limited");
     expect(classifyFailure("Invalid API key · Please run /login")).toBe("auth_required");
     expect(classifyFailure("boom")).toBe("error");
+    expect(classifyFailure("You've hit your session limit · resets 3pm (Asia/Jakarta)")).toBe("rate_limited");
+    // gangguan server sementara bukan kuota habis
+    expect(classifyFailure("API Error: 529 Overloaded")).toBe("error");
+    expect(classifyFailure("overloaded_error")).toBe("error");
+    expect(classifyFailure("quota")).toBe("error");
+    expect(limitResetFromText("Claude AI usage limit reached|1700000000")).toBe(1700000000_000);
+  });
+  it("membaca sinyal limit dari event stream-json bertipe", () => {
+    const rej = { type: "rate_limit_event", rate_limit_info: { status: "rejected", resetsAt: 1800000000, isUsingOverage: false } };
+    expect(limitSignal(rej)).toEqual({ kind: "rate_limited", resetsAt: 1800000000_000 });
+    expect(limitSignal({ ...rej, rate_limit_info: { status: "rejected", isUsingOverage: true } })).toBeNull();
+    expect(limitSignal({ type: "rate_limit_event", rate_limit_info: { status: "allowed" } })).toBeNull();
+    expect(limitSignal({ type: "assistant", error: "rate_limit" })).toEqual({ kind: "rate_limited", resetsAt: undefined });
+    expect(limitSignal({ type: "assistant", api_error: "usage_limit_reached" })?.kind).toBe("rate_limited");
+    expect(limitSignal({ type: "assistant", error: "authentication_failed" })).toEqual({ kind: "auth_required" });
+    expect(limitSignal({ type: "result", is_error: true, api_error_status: 429 })?.kind).toBe("rate_limited");
+    expect(limitSignal({ type: "result", is_error: true, api_error_status: 529 })).toBeNull();
+  });
+  it("env claude bersih: variabel auth dibuang, CLAUDE_CONFIG_DIR hanya untuk akun terkelola", () => {
+    const base = {
+      PATH: "/bin", HOME: "/Users/x", ANTHROPIC_API_KEY: "k", ANTHROPIC_AUTH_TOKEN: "t", CLAUDE_CODE_OAUTH_TOKEN: "o",
+      AWS_BEARER_TOKEN_BEDROCK: "b", ANTHROPIC_BASE_URL: "u", CLAUDE_CODE_USE_BEDROCK: "1", CLAUDE_CODE_USE_VERTEX: "1",
+      CLAUDE_CONFIG_DIR: "/warisan", ANTHROPIC_CUSTOM_HEADERS: "x-api-key: abc",
+    };
+    const sys = claudeEnv({ base, extra: { CLAUDIA_RUN_ID: "7" } });
+    for (const k of [...CLAUDE_AUTH_ENV, "ANTHROPIC_CUSTOM_HEADERS"]) expect(sys[k]).toBeUndefined();
+    expect(sys).toMatchObject({ PATH: "/bin", HOME: "/Users/x", CLAUDIA_RUN_ID: "7" });
+    expect(claudeEnv({ base, configDir: "/data/accounts/claude/a/home" }).CLAUDE_CONFIG_DIR).toBe("/data/accounts/claude/a/home");
+    expect(claudeEnv({ base: { ANTHROPIC_CUSTOM_HEADERS: "X-Trace: 1" } }).ANTHROPIC_CUSTOM_HEADERS).toBe("X-Trace: 1");
+    // opt-in eksplisit: env auth dipertahankan (pemilik memakai API key/gateway)
+    const opt = claudeEnv({ base, allowEnvAuth: true });
+    expect(opt.ANTHROPIC_API_KEY).toBe("k");
+    expect(opt.CLAUDE_CONFIG_DIR).toBe("/warisan");
+    expect(() => claudeEnv({ base, configDir: "relatif/home" })).toThrow();
+    expect(() => claudeEnv({ base, configDir: "/a/../b" })).toThrow();
+    expect(() => claudeEnv({ base, configDir: "/a\nb" })).toThrow();
   });
   it("PIN di-hash dan token dibandingkan aman", () => {
     const h = hashPin("123456");

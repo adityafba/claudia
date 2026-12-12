@@ -80,7 +80,7 @@ export class Worker {
     const cfg = this.deps.config();
     let started = 0;
     for (;;) {
-      const run = claimNextRun(this.deps.db, cfg.concurrency);
+      const run = claimNextRun(this.deps.db, cfg.concurrency, new Date(), { autoSwitch: cfg.accounts.autoSwitch });
       if (!run) break;
       started++;
       const ac = new AbortController();

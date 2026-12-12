@@ -26,6 +26,8 @@ export interface Paths {
   logs: string;
   backups: string;
   interviews: string;
+  /** folder akun Claude terkelola: <id>/home = CLAUDE_CONFIG_DIR akun itu */
+  claudeAccounts: string;
   secretsFallback: string;
 }
 
@@ -43,6 +45,7 @@ export function paths(home = claudiaHome()): Paths {
     logs: path.join(home, "logs"),
     backups: path.join(home, "backups"),
     interviews: path.join(home, "interviews"),
+    claudeAccounts: path.join(home, "accounts", "claude"),
     secretsFallback: path.join(home, ".secrets.json"),
   };
 }

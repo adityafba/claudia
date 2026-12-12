@@ -14,6 +14,7 @@ export * from "./runner/claude.js";
 export * from "./runner/execute.js";
 export * from "./runner/steps.js";
 export * from "./worker.js";
+export * from "./accounts.js";
 export * from "./scheduler.js";
 export * from "./approvals.js";
 export * from "./notify.js";

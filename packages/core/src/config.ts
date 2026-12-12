@@ -13,6 +13,25 @@ export const ConfigSchema = z.object({
   apiToken: z.string().min(32),
   concurrency: z.number().int().min(1).max(4).default(2),
   claudeBin: z.string().default("claude"),
+  claude: z
+    .object({
+      /**
+       * Pertahankan env auth warisan (ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL, CLAUDE_CODE_OAUTH_TOKEN, dst.) saat
+       * menjalankan Claude. Bawaan false: env itu dibuang agar run selalu memakai login langganan di folder akun.
+       * Nyalakan hanya bila pemilik sengaja memakai API key atau gateway (Bedrock/Vertex/proxy) alih-alih langganan.
+       */
+      allowEnvAuth: z.boolean().default(false),
+    })
+    .default({}),
+  accounts: z
+    .object({
+      /**
+       * Pindah akun Claude otomatis saat kuota akun aktif habis atau login-nya keluar. Bawaan mati (ADR-10):
+       * bila mati, hanya akun aktif yang dipakai; akun lain menjadi cadangan yang dipilih manual.
+       */
+      autoSwitch: z.boolean().default(false),
+    })
+    .default({}),
   owner: z
     .object({
       name: z.string().default(""),

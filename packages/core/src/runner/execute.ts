@@ -14,6 +14,10 @@ import { notifier, clip } from "../notify.js";
 import { logger } from "../log.js";
 import { events, stepThrottle } from "../events.js";
 import { stepsFromStreamEvent } from "./steps.js";
+import {
+  getAccount, pickAccount, boundAccountId, setAccountCooldown, markAccountSignedOut, markAccountOk, setActiveAccount,
+  earliestCooldown, DEFAULT_COOLDOWN_MS, type ClaudeAccount,
+} from "../accounts.js";
 
 export interface ExecuteDeps {
   db: DB;
@@ -91,6 +95,16 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
     return transition(db, run.id, "blocked", { error: msg });
   }
 
+  // Akun Claude ditetapkan saat run diambil (claimNextRun). null = akun sistem (~/.claude).
+  let configDir: string | null = null;
+  if (run.account_id) {
+    const acc = getAccount(db, run.account_id);
+    if (!acc) {
+      return transition(db, run.id, "failed", { error: "Akun Claude untuk run ini sudah dihapus.", finished_at: nowIso(), log_path: logPath });
+    }
+    configDir = acc.home;
+  }
+
   const addonIds = enabledAddonsFor(db, persona.id).filter((a) => persona.addons.includes(a));
   const profileIds = persona.browser_profiles.map((p) => p.id);
   const approvalMode = job?.approval_mode ?? "policy";
@@ -123,6 +137,8 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
     timeoutSec: job?.timeout_sec ?? config.runs.defaultTimeoutSec,
     logPath,
     env: { CLAUDIA_RUN_ID: String(run.id) },
+    configDir,
+    allowEnvAuth: config.claude.allowEnvAuth,
     signal: deps.signal,
     onSpawn: (pid) => db.prepare("UPDATE runs SET pid = ? WHERE id = ?").run(pid, run.id),
     onEvent: (ev) => {
@@ -158,8 +174,10 @@ function settle(
   // Run bisa sudah dibatalkan dari luar selama berjalan.
   if (run.status !== "running") return run;
 
+  const account = run.account_id ? getAccount(db, run.account_id) : undefined;
   switch (res.outcome) {
     case "success": {
+      if (account) markAccountOk(db, account.id);
       if (pendingForRun(db, run.id).length > 0) {
         return transition(db, run.id, "waiting_approval", base);
       }
@@ -184,21 +202,62 @@ function settle(
     case "aborted":
       return transition(db, run.id, "canceled", { ...base, finished_at: nowIso(), error: res.error ?? null });
     case "rate_limited": {
+      // Invarian 2: eksekusi approval tidak pernah diulang otomatis, juga tidak di akun lain.
+      if (run.phase === "approved") {
+        if (account) setAccountCooldown(db, account.id, cooldownUntil(res));
+        return retryOrFail(deps, run, base, "interrupted", res.error ?? "Kuota habis saat eksekusi approval.");
+      }
       const tooOld = Date.now() - new Date(run.created_at).getTime() > 24 * 3_600_000;
       if (tooOld) return fail(deps, run, base, "Kuota langganan terus habis selama 24 jam.");
       transition(db, run.id, "deferred", { ...base, error: res.error ?? "Kuota habis" });
-      kvSet(db, "quota.limited_at", nowIso());
-      const nb = new Date(Date.now() + config.runs.rateLimitDelaySec * 1000);
       // Penundaan karena kuota tidak menghabiskan jatah retry.
-      return transition(db, run.id, "queued", { not_before: nowIso(nb), attempt: Math.max(0, run.attempt - 1) });
+      const attempt = Math.max(0, run.attempt - 1);
+      if (!account) {
+        kvSet(db, "quota.limited_at", nowIso());
+        const nb = new Date(Date.now() + config.runs.rateLimitDelaySec * 1000);
+        return transition(db, run.id, "queued", { not_before: nowIso(nb), attempt });
+      }
+      const until = cooldownUntil(res);
+      setAccountCooldown(db, account.id, until);
+      const next = switchTarget(deps, run, account, {});
+      if (next) {
+        setActiveAccount(db, next.id, "system");
+        void notifier.owner(`🔁 Kuota akun ${account.label} habis, pindah ke ${next.label}.`);
+        return transition(db, run.id, "queued", { not_before: nowIso(), attempt });
+      }
+      const nb = config.accounts.autoSwitch && boundAccountId(db, run) === undefined ? (earliestCooldown(db, new Date()) ?? until) : until;
+      return transition(db, run.id, "queued", { not_before: nowIso(nb), attempt });
     }
     case "auth_required": {
-      const reason = "Login Claude habis atau tidak valid. Jalankan `claude` di Mac mini lalu login ulang, kemudian `claudia resume`.";
-      kvSet(db, PAUSE_KEY, reason);
-      audit(db, "system", "worker.paused", "auth");
-      events.emit({ type: "worker.paused", data: { reason } });
-      void notifier.owner("⚠️ Login akun Claude di Mac mini perlu diperbarui. Semua otomasi dijeda sampai login ulang.");
-      return transition(db, run.id, "failed", { ...base, finished_at: nowIso(), error: res.error ?? "Perlu login ulang" });
+      if (!account) {
+        const reason = "Login Claude habis atau tidak valid. Jalankan `claude` di Mac mini lalu login ulang, kemudian `claudia resume`.";
+        pauseWorker(db, reason);
+        void notifier.owner("⚠️ Login akun Claude di Mac mini perlu diperbarui. Semua otomasi dijeda sampai login ulang.");
+        return transition(db, run.id, "failed", { ...base, finished_at: nowIso(), error: res.error ?? "Perlu login ulang" });
+      }
+      markAccountSignedOut(db, account.id);
+      const login = `claudia akun login ${account.label}`;
+      // Masih ada akun lain yang login (boleh sedang cooldown/sibuk)?
+      const other = switchTarget(deps, run, account, { ignoreCooldown: true, anyRun: true });
+      if (!other) {
+        const reason = `Login akun Claude ${account.label} habis. Jalankan \`${login}\` di Mac mini, kemudian \`claudia resume\`.`;
+        pauseWorker(db, reason);
+        void notifier.owner(`⚠️ ${reason} Semua otomasi dijeda sampai login ulang.`);
+        return transition(db, run.id, "failed", { ...base, finished_at: nowIso(), error: res.error ?? "Perlu login ulang" });
+      }
+      setActiveAccount(db, other.id, "system");
+      // Invarian 2: run fase approved tidak diantre ulang; run lanjutan (--resume) menunggu akun asalnya login lagi.
+      const movable = run.phase !== "approved" && boundAccountId(db, run) === undefined;
+      void notifier.owner(
+        `⚠️ Login akun ${account.label} habis; otomasi memakai ${other.label}. Login ulang dengan \`${login}\`.`,
+      );
+      if (run.phase === "approved") return retryOrFail(deps, run, base, "interrupted", res.error ?? "Login akun Claude habis.");
+      transition(db, run.id, "interrupted", { ...base, error: res.error ?? "Login akun Claude habis." });
+      return transition(db, run.id, "queued", {
+        not_before: nowIso(),
+        attempt: Math.max(0, run.attempt - 1),
+        ...(movable ? {} : { error: `Menunggu login ulang akun ${account.label}.` }),
+      });
     }
     case "spawn_failed":
       return fail(deps, run, base, res.error ?? "Claude Code tidak bisa dijalankan.");
@@ -209,6 +268,32 @@ function settle(
       return retryOrFail(deps, run, base, temp, res.error ?? "Run gagal.");
     }
   }
+}
+
+function cooldownUntil(res: ClaudeResult): Date {
+  const now = Date.now();
+  return new Date(res.resetsAt && res.resetsAt > now ? res.resetsAt : now + DEFAULT_COOLDOWN_MS);
+}
+
+/**
+ * Akun pengganti saat akun run kena limit/keluar: hanya bila `accounts.autoSwitch` menyala. Run lanjutan (`--resume`)
+ * tidak pernah dipindah kecuali `anyRun` (dipakai untuk menilai apakah otomasi masih bisa jalan di akun lain).
+ */
+function switchTarget(
+  deps: ExecuteDeps,
+  run: RunRow,
+  from: ClaudeAccount,
+  o: { ignoreCooldown?: boolean; anyRun?: boolean },
+): ClaudeAccount | null {
+  if (!deps.config.accounts.autoSwitch) return null;
+  if (!o.anyRun && boundAccountId(deps.db, run) !== undefined) return null;
+  return pickAccount(deps.db, new Date(), { exclude: [from.id], ignoreBusy: true, ignoreCooldown: o.ignoreCooldown });
+}
+
+function pauseWorker(db: DB, reason: string): void {
+  kvSet(db, PAUSE_KEY, reason);
+  audit(db, "system", "worker.paused", "auth");
+  events.emit({ type: "worker.paused", data: { reason } });
 }
 
 /** Gagal sementara → antre ulang dengan jeda bertingkat, atau gagal permanen bila jatah habis. */
