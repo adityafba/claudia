@@ -8,6 +8,7 @@ final class MainWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private var pendingPath: String?
     private var webPort = 3737
     private var sessionStarted = false
+    private var authenticating = false
 
     init() {
         let configuration = WKWebViewConfiguration()
@@ -45,8 +46,10 @@ final class MainWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     private func authenticate() {
         do {
             webPort = try AppConfiguration.load().webPort
+            authenticating = true
             let token = try LocalSessionToken.write(home: AppConfiguration.home)
             var request = URLRequest(url: localURL("/api/auth/local-session"))
+            request.mainDocumentURL = localURL("/")
             request.httpMethod = "POST"
             request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
             request.httpBody = Data("token=\(token)".utf8)
@@ -60,6 +63,15 @@ final class MainWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+        // Next's local-session 303 may canonicalize req.url to localhost. Keep
+        // this single bootstrap redirect on the exact origin that set the cookie.
+        if authenticating, url.scheme == "http", url.host == "localhost", url.port == webPort,
+           url.path == "/", url.query == nil, url.user == nil, url.password == nil {
+            authenticating = false
+            decisionHandler(.cancel)
+            loadPath("/")
+            return
+        }
         if WebPolicy.isLocal(url, port: webPort) { decisionHandler(.allow); return }
         decisionHandler(.cancel)
         if navigationAction.targetFrame?.isMainFrame != false && WebPolicy.mayOpenExternally(url) { NSWorkspace.shared.open(url) }
@@ -73,6 +85,7 @@ final class MainWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         if navigationResponse.isForMainFrame, url.path == "/api/auth/local-session",
            let http = navigationResponse.response as? HTTPURLResponse {
             decisionHandler(.cancel)
+            authenticating = false
             if http.statusCode == 409 { loadPath("/login") }
             else { showError("Sesi belum berhasil dibuat. Tekan Coba lagi untuk membuka Claudia.") }
             return
@@ -84,13 +97,17 @@ final class MainWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
         guard let url = webView.url, WebPolicy.isLocal(url, port: webPort) else { return }
         if url.path == "/" {
             sessionStarted = true
+            authenticating = false
             if let path = pendingPath, path != "/" { pendingPath = nil; loadPath(path) }
             else { pendingPath = nil }
         }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { showError("Jendela Claudia belum tersambung. Pastikan layanan web berjalan.") }
+        let failure = error as NSError
+        guard failure.code != NSURLErrorCancelled,
+              !(failure.domain == "WebKitErrorDomain" && failure.code == 102) else { return }
+        showError("Jendela Claudia belum tersambung. Pastikan layanan web berjalan.")
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { sessionStarted = false; authenticate() }
