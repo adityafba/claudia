@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "croner": "^9.1.0",
-    "fflate": "^0.8.4",
+    "fflate": "0.8.4",
     "handlebars": "^4.7.8",
     "pino": "^9.7.0",
     "playwright-core": "^1.53.0",

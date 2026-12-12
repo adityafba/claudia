@@ -296,6 +296,24 @@ Daftar uji situs nyata: [08-pengujian.md](08-pengujian.md), bagian "Membaca di s
 `--allowed-origins`, data pribadi, web obrolan S4) sama di setiap mode; kebijakan jelajah berbeda dari fase `normal` persis
 dua tool (klik dan pilih); dan dokumen menyebut terus terang bahwa satu klik tetap bisa memicu aksi di situs.
 
+## Fase Q — Nilai pertama dalam 10 menit
+
+Temuan: [13-analisa-kekurangan.md](13-analisa-kekurangan.md) A4, C2, C4, C5, F1 dan bagian 3 nomor 2. Keputusan: ADR-18.
+Bukti: [bukti/q-nilai-pertama.md](bukti/q-nilai-pertama.md).
+
+| Tiket | Hasil | Status |
+| --- | --- | --- |
+| Q1 | F1 + C5: Arsip membaca `.xlsx` per lembar (`read-excel-file`, lewat proses anak supaya `extractText` tetap sinkron); `table/index.ts` (CSV `;`/`,`, angka format Indonesia, kueri pasti, ringkasan otomatis, penulis .xlsx); tool MCP `table_read`, `table_query`, `table_write` lewat `/internal/table/*` dengan pagar path; golongan tool `claudia` di `policy.ts` + tes | Selesai dengan claude palsu |
+| Q2 | A4: misi yang butuh stasiun `unknown` ditahan dengan pesan sederhana; `checkSession` aktif → misi diantre lagi (`resumeBlockedRuns`); wizard punya langkah opsional "Login ke stasiun" sebelum Luncurkan; tab Misi menampilkan tombol "Login ke stasiun" untuk misi tertahan | Selesai dengan claude palsu; login sungguhan belum |
+| Q3 | C2: misi bawaan role pack selalu mati di `mergeWithPack` sampai pemilik menyalakannya atau wawancara memilihnya | Selesai |
+| Q4 | A4: langkah terakhir wizard "Coba dengan berkasmu" menggantikan uji kering; unggah Excel/CSV atau contoh per role pack (`role-packs/*/contoh/`); ringkasan pasti + `hasil/*-ringkasan.xlsx` seketika, lalu run sumber `file` memakai kontrak misi `first_mission` (wawancara) tanpa stasiun dan tanpa web; Claude palsu mengenali alurnya dan memakai tool tabel | Selesai dengan claude palsu |
+| Q5 | C4: berkas hasil misi di tab Hasil planet (unduh lewat proxy) dan dikirim ke Telegram/WhatsApp pemilik bersama ringkasannya | Selesai dengan kanal palsu; Telegram/WhatsApp nyata belum |
+| Q6 | Uji dengan Claude asli: misi pertama dosen dan penjual memakai `table_query`/`table_write` dengan benar, ringkasan ≤ 10 baris, dan waktu dari Luncurkan sampai hasil < 10 menit | Belum; wajib pemilik di Mac mini |
+
+**Terima bila:** tes core/daemon/web, build, dan typecheck hijau dengan claude palsu; tidak ada login situs atau Claude asli
+dalam tes; tool tulis tabel hanya bisa menulis di `hasil/`; teks layar utama Bahasa Indonesia tanpa istilah teknis dan tidak
+mengklaim data tetap di Mac.
+
 ## Templat tiket baru
 
 ```

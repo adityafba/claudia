@@ -107,7 +107,7 @@ importers:
         specifier: ^9.1.0
         version: 9.1.0
       fflate:
-        specifier: ^0.8.4
+        specifier: 0.8.4
         version: 0.8.4
       handlebars:
         specifier: ^4.7.8

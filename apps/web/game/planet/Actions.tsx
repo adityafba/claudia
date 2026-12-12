@@ -5,7 +5,7 @@ import { api } from "@/lib/client";
 import type { GalaxyPersona, GalaxyStation, StationSession } from "../types";
 import { useGalaxy } from "../store";
 import { Button, Switch } from "../ui";
-import { browseOption, relativeTime, STATUS } from "./helpers";
+import { blockedStations, browseOption, relativeTime, STATUS } from "./helpers";
 import type { PersonaDetail, StationProfile } from "./types";
 import styles from "./planet.module.css";
 
@@ -18,6 +18,16 @@ export function MissionTab({ persona, detail, onChanged }: { persona: GalaxyPers
   const lock = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [loginNote, setLoginNote] = useState<string | null>(null);
+  async function login(stationId: string) {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError(null);
+    try {
+      const r = await api<{ message?: string }>("POST", `/profiles/${encodeURIComponent(stationId)}/login`, {});
+      setLoginNote(`${r.message ?? "Chrome dibuka di Mac mini."} Setelah itu buka tab Stasiun dan tekan Periksa; misi dilanjutkan otomatis.`);
+    } catch (e) { setError((e as Error).message); }
+    finally { lock.current = false; setBusy(false); }
+  }
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
   async function submit() {
     if (!confirm || lock.current) return;
@@ -53,6 +63,14 @@ export function MissionTab({ persona, detail, onChanged }: { persona: GalaxyPers
         <div className={styles.rowHeading}><h3>{job.title}</h3><span className={styles.badge} data-tone={status.tone}>{status.label}</span></div>
         <p className={styles.schedule}>{event ? <Link href="/mesin/pemicu">Pemicu: webhook →</Link> : job.label || "Jalankan saat diperlukan"}</p>
         {!event && <p className={styles.muted}>Berikutnya: {job.enabled ? relativeTime(job.nextAt, now) : "Misi nonaktif"}</p>}
+        {job.lastStatus === "blocked" && (() => {
+          const waiting = blockedStations(detail?.spec?.jobs.find((j) => j.id === job.id)?.requires_profiles, persona.stations);
+          return waiting.length ? <div className={styles.confirm} role="group" aria-label="Misi menunggu login">
+            <p>Misi ini menunggu kamu login ke {waiting.map((s) => s.label).join(", ")}. Login dilakukan sendiri di layar Mac mini.</p>
+            {loginNote && <p className={styles.muted}>{loginNote}</p>}
+            <div className={styles.actions}>{waiting.map((s) => <Button key={s.id} disabled={busy} onClick={() => void login(s.id)}>Login ke stasiun {s.label}</Button>)}</div>
+          </div> : null;
+        })()}
         <div className={styles.actions}>
           <Switch
             checked={job.enabled}

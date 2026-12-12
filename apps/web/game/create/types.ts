@@ -138,3 +138,27 @@ export interface ChatMessage {
   stage: number;
   pending?: boolean;
 }
+
+/* ---------- Langkah terakhir: hasil pertama dari berkas (Fase Q) ---------- */
+
+export type StationStatus = "unknown" | "active" | "expired" | "error";
+
+export interface FirstMissionInfoDto {
+  mission: { id: string; title: string; output: string | null } | null;
+  samples: { id: string; label: string; description: string }[];
+  stations: { id: string; label: string; status: StationStatus }[];
+}
+
+export interface FirstMissionStartDto {
+  runId: number;
+  file: string;
+  mission: { id: string; title: string } | null;
+  summary: string;
+  outputs: string[];
+  profile: { rows: number; sheet: string; columns: number; issues: number };
+}
+
+export interface TrialRunDto {
+  run: { id: number; status: string; result_text: string | null; error: string | null };
+  outputs: string[];
+}

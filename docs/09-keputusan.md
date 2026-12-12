@@ -332,3 +332,42 @@ Koneksi tidak pernah memulai listener publik; daemon dan web tetap 127.0.0.1. Pe
 yang diperlukan melalui Tailscale Funnel. Teks produk/percakapan dapat mengandung instruksi titipan; pagar tool
 mengurangi jangkauannya, bukan membuktikan model bebas dari injeksi. Add-on tidak memberikan balasan otomatis;
 **balasan otomatis untuk pertanyaan yang sudah disetujui** adalah pekerjaan masa depan dengan desain izin terpisah.
+
+### ADR-18 — Nilai pertama dari berkas: hitung di kode, satu pembaca Excel, tanpa stasiun
+
+**Konteks.** Analisa (dokumen 13, A4, C4, C5, F1) menemukan bahwa wizard berakhir dengan uji kering "apa yang AKAN
+dikerjakan", misi pertama sering berakhir di halaman login, Excel tidak terbaca, dan model menghitung nilai di kepala.
+
+**Keputusan.**
+
+1. Langkah terakhir wizard adalah **Coba dengan berkasmu**: pemilik mengunggah Excel/CSV atau memakai contoh role pack.
+   Claudia langsung menghitung **ringkasan pasti di kode** (`table/index.ts` `profileTable`) dan menulis
+   `hasil/<nama>-ringkasan.xlsx` sebelum Claude bekerja, jadi pemilik melihat hasil dalam hitungan detik walau kuota habis.
+   Lalu satu run sumber `file` menjalankan misi pertama (`first_mission` dari wawancara, atau pilihan heuristik) dengan
+   kontrak misinya, tetapi sumber datanya diganti berkas itu.
+2. Run sumber `file` **tidak memakai stasiun**: tidak menunggu login, server Playwright tidak dimuat, dan `WebFetch`/`WebSearch`
+   dimatikan (berkas pemilik dianggap data pribadi). Ditegakkan di `execute.ts`, bukan prompt.
+3. Hitungan lewat tool MCP `table_read`, `table_query` (saring, kelompok, jumlah/rata-rata, kolom berbobot, huruf mutu),
+   dan `table_write`. Daemon yang membaca/menulis; persona diambil dari run. Tulis hanya ke `hasil/` dengan nama `.csv/.xlsx`
+   yang disaring; symlink ke luar ditolak. Semua tool MCP `claudia` wajib digolongkan baca/kendali/tulis di `policy.ts`;
+   golongan tulis dimatikan saat dry-run.
+4. **Satu pustaka Excel: `read-excel-file` 9.x** (hanya membaca .xlsx). Dipilih karena aktif dirawat, 6 dependensi
+   transitif, dan `npm audit` bersih saat dipasang (12 Des 2026). Yang ditolak: `xlsx` (SheetJS) versi npm masih memuat
+   kerentanan yang diperbaiki hanya di CDN SheetJS; `exceljs` 4.4.0 terakhir rilis 2023 dan membawa 171 paket dengan
+   8 temuan audit; `write-excel-file` membawa `archiver-node` dengan `minimatch` rentan. Penulisan .xlsx memakai XML
+   OOXML minimal + `fflate` (sudah ada di pohon `read-excel-file`, tanpa dependensi). Teks di .xlsx tidak pernah menjadi
+   rumus; CSV hasil memberi kutip tunggal pada teks berawalan `= + - @`. `.xls` lama tidak didukung (pesan "simpan sebagai .xlsx").
+5. Misi yang butuh stasiun berstatus `unknown` (belum pernah login) ditahan seperti `expired`, dengan pesan sederhana dan
+   tombol "Login ke stasiun"; pemeriksaan yang menyatakan sesi aktif mengantre ulang misi itu.
+6. Misi bawaan role pack selalu dibuat mati (C2); hanya misi pilihan wawancara atau yang dinyalakan pemilik yang aktif.
+7. Batas dengan fase lain: run sumber `file` tidak pernah meminta jelajah sekali izin (ADR-16) dan tidak memuat server
+   browser; run pelanggan (ADR-17) tidak mendapat tool `table_*` dan semua tool tulis `claudia` (termasuk `table_write`)
+   ada di `--disallowedTools`-nya. Pembaca `.xlsx` sama dengan impor pesanan Fase T (`read-excel-file` 9.3.26).
+8. Berkas hasil misi (`hasil/`, tidak masuk git persona) tampil di tab Hasil dan dikirim ke kanal chat pemilik sebagai
+   dokumen (Telegram `sendDocument`, WhatsApp `document`), maksimal lima berkas per misi.
+
+**Konsekuensi.** Nilai pertama tidak bergantung pada login situs maupun kecerdasan model untuk angka. Isi berkas tetap
+dikirim ke Anthropic saat kru membacanya (layar wizard menyebutnya). Ringkasan otomatis bersifat umum (kolom angka,
+satu kelompok, sel yang perlu dicek); hitungan khusus misi (mis. nilai akhir berbobot) dikerjakan agent lewat `table_query`.
+Angka "1.250" di CSV dibaca seribu dua ratus lima puluh (format Indonesia).
+
