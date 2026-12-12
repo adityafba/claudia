@@ -23,11 +23,15 @@ async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> 
       headers: { authorization: `Bearer ${cfg.apiToken}`, ...(body ? { "content-type": "application/json" } : {}) },
       body: body || undefined,
       cache: "no-store",
+      signal: req.signal,
     });
     const headers = new Headers();
     for (const h of ["content-type", "content-disposition"]) {
       const v = res.headers.get(h);
       if (v) headers.set(h, v);
+    }
+    if (res.headers.get("content-type")?.startsWith("text/event-stream")) {
+      headers.set("Cache-Control", "no-cache, no-transform");
     }
     return new NextResponse(res.body, { status: res.status, headers });
   } catch {
