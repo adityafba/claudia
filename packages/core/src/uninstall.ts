@@ -155,7 +155,7 @@ export async function cleanUninstall(o: UninstallOptions): Promise<UninstallRepo
   const run = (cmd: string, args: string[], inherit = false) => {
     const r = spawnSync(cmd, args, { env, encoding: "utf8", stdio: inherit ? "inherit" : "pipe", timeout: 600_000 });
     const missing = (r.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
-    return { ok: r.status === 0, out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim(), missing };
+    return { ok: r.status === 0, status: r.status, out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim(), missing };
   };
   const firstLine = (s: string) => s.split("\n").find((l) => l.trim())?.trim() ?? "";
   const groups: Group[] = [];
@@ -191,15 +191,25 @@ export async function cleanUninstall(o: UninstallOptions): Promise<UninstallRepo
     groups.push({
       title: `Rahasia Keychain milik Claudia (layanan "${KEYCHAIN_SERVICE}")`,
       lines: [
-        `semua item dengan layanan persis "${KEYCHAIN_SERVICE}" (token Telegram, rahasia add-on, rahasia pemicu)`,
+        `semua item dengan layanan persis "${KEYCHAIN_SERVICE}" (token Telegram, rahasia add-on/pemicu, kunci kotak masuk dan tujuan pelanggan)`,
         ...managed.map((h) => `logout akun Claude terkelola di ${h}`),
       ],
       entries: [],
       apply: () => {
         const accounts: string[] = [];
-        for (let i = 0; i < 1000; i++) {
+        // One destination per customer can exceed 1,000 items; continue until the service is exhausted.
+        for (;;) {
           const r = run("security", ["delete-generic-password", "-s", KEYCHAIN_SERVICE]);
-          if (!r.ok) break;
+          if (!r.ok) {
+            if (r.status !== 44) {
+              left.push({
+                item: `Keychain "${KEYCHAIN_SERVICE}"`,
+                reason: "penghapusan rahasia gagal; kunci kotak masuk atau tujuan pelanggan mungkin tersisa",
+                command: `security delete-generic-password -s ${KEYCHAIN_SERVICE}   (ulangi sampai tidak ada item)`,
+              });
+            }
+            break;
+          }
           accounts.push(r.out.match(/"acct"<blob>="([^"]*)"/)?.[1] ?? "?");
         }
         removed.push(accounts.length ? `Keychain "${KEYCHAIN_SERVICE}": ${accounts.length} item (${accounts.join(", ")})` : `Keychain "${KEYCHAIN_SERVICE}": tidak ada item`);

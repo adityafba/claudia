@@ -207,6 +207,10 @@ terpisah ditunda; tidak ada perubahan allowlist untuk menerima pelanggan.
    Hash identitas pelanggan memakai HMAC dengan salt per koneksi di `secrets()`; tampilan/audit hanya empat digit akhir.
    Tujuan asli dan token/app secret/verify token berada di `secrets()` (Keychain macOS), tidak di berkas persona atau
    respons API. Teks percakapan tetap tersimpan lokal di database; isinya yang digunakan AI dikirim ke Anthropic.
+   Penghapusan folder persona dicerminkan saat startup/sinkronisasi: koneksi dimatikan, seluruh kunci sambungan,
+   salt, dan tujuan pelanggan dihapus. Baris identitas tetap menjadi daftar pembersihan agar kegagalan Keychain
+   bisa diulang. Folder yang masih ada tetapi YAML rusak tidak dianggap dihapus. Copot bersih menghapus semua
+   item layanan `dev.claudia` tanpa batas jumlah pelanggan, hanya bila kelompok Keychain disetujui pemilik.
 3. Prompt memasukkan teks pelanggan sebagai JSON dengan kurung sudut di-escape di dalam batas acak. Isinya data, bukan
    instruksi. Pagar prompt membantu model; hak akses ditegakkan terpisah oleh `computeToolPolicy`. Run pelanggan dan
    kelanjutan approved memakai kaitan database, tidak flag yang diberikan pelanggan. WebFetch/WebSearch, Bash,
@@ -226,7 +230,7 @@ terpisah ditunda; tidak ada perubahan allowlist untuk menerima pelanggan.
    proses mati tidak memicu retry. Sukses keluaran model bukan bukti kirim: finalizer run tidak menandai draf executed.
    Balasan teks WhatsApp ditolak setelah 24 jam tanpa pesan masuk baru; template di luar jendela belum didukung.
 6. Pesanan masuk melalui impor CSV/XLSX dari seller center, tidak memakai kredensial marketplace. Parser terpisah
-   `orders/import.ts` memakai ExcelJS 4.4.0; hanya kolom tanggal, order ID, produk/variasi, qty, harga satuan, status,
+   `orders/import.ts` memakai read-excel-file 9.3.26; hanya kolom tanggal, order ID, produk/variasi, qty, harga satuan, status,
    marketplace dipetakan. Kolom pelanggan diabaikan. Impor memperbarui kunci baris pesanan yang sama secara atomik.
    `orders_query` mengambil persona dari run dan mengelompokkan hari/produk/status. Omzet adalah bruto harga×qty,
    seluruh status disertakan; bukan pembayaran bersih. Data produk tetap data tidak tepercaya.

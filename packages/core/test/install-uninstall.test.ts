@@ -388,7 +388,10 @@ describe("install.sh + uninstall --bersih (stub, HOME palsu)", () => {
   });
 
   it("instalasi lama tanpa manifest: cara lama + shim + Keychain Claudia, sisanya didaftar", async () => {
-    const sb = sandbox({ keychain: ["dev.claudia|channel.telegram.token", "Claude Code-credentials|me"], zprofile: 'eval "$(fnm env --use-on-cd --shell zsh)"\n' });
+    const sb = sandbox({ keychain: [
+      "dev.claudia|channel.telegram.token", "Claude Code-credentials|me",
+      ...["verifyToken", "appSecret", "token", "salt", `customer.${"a".repeat(64)}`].map((field) => `dev.claudia|inbox.synthetic.${field}`),
+    ], zprofile: 'eval "$(fnm env --use-on-cd --shell zsh)"\n' });
     fs.mkdirSync(path.join(sb.claudiaHome, "personas"), { recursive: true });
     fs.mkdirSync(path.join(sb.home, ".local", "bin"), { recursive: true });
     fs.writeFileSync(path.join(sb.home, ".local", "bin", "claudia"), `#!/bin/sh\nexec node ${sb.claudiaHome}/app/apps/cli/dist/main.js "$@"\n`);

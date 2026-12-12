@@ -88,8 +88,12 @@ export async function startTelegram(deps: ChatDeps): Promise<() => Promise<void>
     async approval(n: ApprovalNotice) {
       const kb = new InlineKeyboard().text("✅ Setujui", `ap:${n.id}:y`).text("🚫 Tolak", `ap:${n.id}:n`);
       const parts = customerApprovalParts(n);
-      if(parts){
-        for(const id of allowed()) for(const [index,part] of parts.entries()) await bot.api.sendMessage(id,part,index===parts.length-1?{reply_markup:kb}:{});
+      if (parts) {
+        for (const id of allowed()) {
+          for (const [index, part] of parts.entries()) {
+            await bot.api.sendMessage(id, part, index === parts.length - 1 ? { reply_markup: kb } : {});
+          }
+        }
         return;
       }
       const body = [

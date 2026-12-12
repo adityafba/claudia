@@ -44,6 +44,13 @@ rtk proxy node scripts/uji-kotak-masuk.mjs
   produk/variasi, jumlah, harga satuan, status, dan asal toko; bandingkan total dengan berkas. Impor ulang tidak menggandakan
   baris yang sama; rekap omzet menyatakan bruto/seluruh status dan tidak menganggap pesanan batal sebagai pembayaran bersih.
 - [ ] Nonaktifkan konektor pada persona; penerimaan dan pengiriman berhenti. Kanal pemilik dan persona lain tetap bekerja.
+- [ ] Hapus folder persona uji, lalu sinkronkan lewat `/api/resync` atau mulai ulang daemon. Entri Keychain
+  `inbox.<connectionId>.verifyToken`, `.appSecret`, `.token`, `.salt`, dan `.customer.<hash>` harus hilang;
+  koneksi menjadi nonaktif dan kunci persona lain tetap ada. Folder persona yang masih ada tetapi YAML-nya rusak
+  tidak memicu penghapusan rahasia. Jika Keychain menolak, perbaiki akses lalu sinkronkan ulang.
+- [ ] Saat `claudia uninstall --bersih`, setujui kelompok rahasia Keychain. Seluruh item dengan layanan persis
+  `dev.claudia`, termasuk tujuan pelanggan, dihapus; item layanan lain tetap ada. Daftar sisa menyebut kegagalan
+  akses Keychain atau kelompok yang sengaja dilewati. Jangan menjalankan uji ini pada instalasi produksi.
 - [ ] Setelah selesai, tutup konfigurasi Funnel untuk path uji dan cabut token uji bila tidak lagi digunakan.
 
 ## Lapisan

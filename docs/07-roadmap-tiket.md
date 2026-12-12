@@ -272,8 +272,9 @@ Menutup jalur masuk E7/M1/M2 di [analisis kekurangan](13-analisa-kekurangan.md);
 | T1 | Add-on `kotak-masuk`, nonaktif bawaan, dipilih per persona; migrasi tambahan untuk sambungan, percakapan, pesan, draf, kaitan run, dan pesanan; tujuan asli di `secrets()` | Selesai dengan data sintetis |
 | T2 | Run pelanggan dibatasi ke rujukan dan draf; pagar JSON teks tidak tepercaya; draf → Keputusan → `customer_reply` approved-only, induk/tujuan/teks/masa berlaku cocok, sekali pakai, uncertain tanpa retry | Selesai dengan Claude palsu dan kirim tiruan |
 | T3 | WhatsApp Business Cloud API resmi: handshake, HMAC byte asli, timestamp, deduplikasi ID, batas pesan, kirim Graph API dengan fetch suntikan; adapter uji lokal | Selesai di kode; nomor uji Meta menunggu pemilik |
-| T4 | Impor CSV/XLSX dari empat marketplace di Arsip, pemetaan kolom terpisah, tabel orders, `orders_query` menurut hari/produk/status; ExcelJS 4.4.0 | Selesai dengan empat fixture sintetis dan XLSX buatan |
+| T4 | Impor CSV/XLSX dari empat marketplace di Arsip, pemetaan kolom terpisah, tabel orders, `orders_query` menurut hari/produk/status; read-excel-file 9.3.26 | Selesai dengan empat fixture sintetis dan XLSX buatan |
 | T5 | Kotak masuk per persona, pesan/draf, edit di Keputusan, wizard Pengaturan; tes core/daemon/web, bukti Chrome desktop/HP di `docs/bukti/T-*`, checklist nyata | Selesai dengan data sintetis; checklist Meta belum dijalankan |
+| T6 | Ganti pembaca XLSX ke read-excel-file 9.3.26, rapikan berkas Fase T, bersihkan kunci sambungan dan tujuan pelanggan saat persona dihapus atau copot bersih | Selesai; kegagalan gerbang paralel dan pengulangan tercatat di `docs/bukti/T-validasi.md` |
 
 **Di luar fase ini:** balasan otomatis untuk pertanyaan yang sudah disetujui, API marketplace langsung, konektor Telegram
 pelanggan (bot terpisah), lampiran/media pelanggan, dan template WhatsApp di luar jendela layanan 24 jam.

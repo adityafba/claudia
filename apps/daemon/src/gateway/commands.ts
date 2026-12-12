@@ -62,10 +62,14 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
 
   switch (cmd) {
     case "/ubah": {
-      const match=arg.match(/^#?(\d+)\s+([\s\S]+)$/);
-      if(!match) return "Format: /ubah <nomor keputusan> <balasan baru>";
-      try { editCustomerDraft(db,Number(match[1]),match[2]!); return `Draf #${match[1]} diperbarui: ${match[2]}\nPeriksa lalu balas /approve ${match[1]} atau /reject ${match[1]}.`; }
-      catch(e) { return `Gagal: ${(e as Error).message}`; }
+      const match = arg.match(/^#?(\d+)\s+([\s\S]+)$/);
+      if (!match) return "Format: /ubah <nomor keputusan> <balasan baru>";
+      try {
+        editCustomerDraft(db, Number(match[1]), match[2]!);
+        return `Draf #${match[1]} diperbarui: ${match[2]}\nPeriksa lalu balas /approve ${match[1]} atau /reject ${match[1]}.`;
+      } catch (e) {
+        return `Gagal: ${(e as Error).message}`;
+      }
     }
     case "/start":
     case "/help":

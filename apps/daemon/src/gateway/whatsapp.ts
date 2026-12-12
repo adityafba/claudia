@@ -215,7 +215,12 @@ export async function startWhatsApp(
     },
     async approval(n) {
       const parts = customerApprovalParts(n);
-      if(parts){for(const num of allowed()) for(const part of parts) await sock.sendMessage(jidOf(num),{text:part});return;}
+      if (parts) {
+        for (const num of allowed()) {
+          for (const part of parts) await sock.sendMessage(jidOf(num), { text: part });
+        }
+        return;
+      }
       const body = [
         `🔐 Keputusan #${n.id} — persona ${n.personaId}`,
         `Aksi: ${n.action}`,
