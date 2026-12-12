@@ -1,7 +1,31 @@
 #!/bin/bash
 set -euo pipefail
 MAC_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-if [[ $# -gt 1 ]]; then echo "Pemakaian: $0 [Claudia.app]" >&2; exit 2; fi
+# --adhoc: buat .dmg tanpa Developer ID/notarisasi (bundle tetap ditandatangani ad-hoc oleh bundle.sh).
+# Pengguna membukanya pertama kali dengan klik kanan → Buka.
+ADHOC=0
+if [[ "${1:-}" == "--adhoc" ]]; then ADHOC=1; shift; fi
+if [[ $# -gt 1 ]]; then echo "Pemakaian: $0 [--adhoc] [Claudia.app]" >&2; exit 2; fi
+
+if [[ "$ADHOC" == "1" ]]; then
+  SOURCE_APP="${1:-$MAC_ROOT/build/Claudia.app}"
+  [[ -x "$SOURCE_APP/Contents/Resources/runtime/node" ]] || {
+    echo "Bundle runtime belum ada. Jalankan apps/mac/scripts/bundle.sh --with-runtime sebelum membuat rilis." >&2; exit 2;
+  }
+  codesign --verify --deep --strict "$SOURCE_APP" || { echo "Bundle belum ditandatangani ad-hoc dengan benar." >&2; exit 2; }
+  RELEASE_DIR="$MAC_ROOT/build/release"
+  mkdir -p "$RELEASE_DIR"
+  STAGE="$(mktemp -d "$RELEASE_DIR/.release.XXXXXX")"
+  trap 'rm -rf "$STAGE"' EXIT
+  mkdir -p "$STAGE/disk"
+  ditto "$SOURCE_APP" "$STAGE/disk/Claudia.app"
+  ln -s /Applications "$STAGE/disk/Applications"
+  DMG="$RELEASE_DIR/Claudia.dmg"
+  hdiutil create -volname Claudia -srcfolder "$STAGE/disk" -ov -format UDZO "$DMG" >/dev/null
+  hdiutil verify "$DMG" >/dev/null
+  echo "Rilis ad-hoc siap (tanpa notarisasi; buka dengan klik kanan → Buka): $DMG"
+  exit 0
+fi
 
 IDENTITIES="$(security find-identity -v -p codesigning)"
 IDENTITY="${CLAUDIA_SIGN_IDENTITY:-$(printf '%s\n' "$IDENTITIES" | awk -F '"' '/Developer ID Application:/ { print $2; exit }')}"

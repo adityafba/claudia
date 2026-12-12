@@ -185,7 +185,8 @@ Untuk mencoba tanpa akun Claude, setel `claudeBin` di `config.json` ke `packages
 cd apps/mac && swift build && swift test
 apps/mac/scripts/bundle.sh                 # build/Claudia.app (ditandatangani ad-hoc)
 apps/mac/scripts/bundle.sh --with-runtime  # + Node dan aplikasi web/daemon di dalam bundle
-apps/mac/scripts/release.sh                # .dmg (notarisasi butuh Developer ID)
+apps/mac/scripts/release.sh --adhoc       # .dmg tanpa Developer ID (klik kanan → Buka)
+apps/mac/scripts/release.sh                # .dmg bertanda tangan + notarisasi (butuh Developer ID)
 ```
 
 ---
