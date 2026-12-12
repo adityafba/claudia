@@ -132,6 +132,26 @@ angka rAF mengukur kelancaran browser, sedangkan renderer sengaja dibatasi sekit
 `demand` tidak perlu mencapai 30 render/detik. `CLAUDIA_PERF_REPORT=<file.json>` menyimpan hasil mentah.
 Bukti audit, skor tiap rute, dan batas pengukuran tersedia di `docs/bukti/c9-c10.md`.
 
+## Suara opsional (C10)
+
+Suara mati pada profil baru. Aktifkan di **Pengaturan → Tampilan → Suara**; slider
+**Volume suara** menyimpan persentase, dan dinonaktifkan saat suara mati. Tidak ada berkas
+audio atau dependensi tambahan. AudioContext baru dibuat setelah suara aktif dan interaksi
+keyboard/sentuh. Peta mempunyai dengung sangat pelan, transmisi info/selesai satu not,
+keputusan baru dua not naik, kegagalan/peringatan rutin diam. Kurangi gerakan tidak
+mengubah suara. Tab tersembunyi membisukan dan membatalkan not tertunda.
+
+```bash
+rtk proxy npx -y pnpm@10.28.0 --filter @claudia/web test
+CLAUDIA_WEB_URL=http://127.0.0.1:4739 rtk proxy node apps/web/e2e/sound.mjs
+```
+
+`game/sound.test.ts` memakai AudioContext palsu untuk pemilihan cue, envelope,
+prioritas/penggabungan event, pembatalan, volume, dan pembersihan node. Skrip browser
+memakai AudioContext Chrome asli dan store **pengembangan** untuk menguji sakelar,
+persistensi volume, dengung, transmisi, keputusan, kegagalan diam, simulasi visibilitychange,
+serta penutupan konteks. Jalankan pada data uji C9; skrip tidak mengubah daemon/API.
+
 ## Uji manual: pembaruan dan rollback (tanpa internet)
 
 Memakai remote git lokal. Aman: `CLAUDIA_HOME` terpisah dan port lain, tidak menyentuh `~/claudia` asli.

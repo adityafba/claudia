@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { connectEvents } from "./sse";
 import { useGalaxy } from "./store";
+import { useSound } from "./useSound";
 
 declare global {
   interface Window {
@@ -15,6 +16,7 @@ declare global {
  * Juga memasang `data-reduced-motion` di <html> agar token durasi gerak menjadi 0 (lihat app/globals.css).
  */
 export function GameProvider({ children }: { children: React.ReactNode }) {
+  useSound();
   const reducedMotion = useGalaxy((s) => s.prefs.reducedMotion);
 
   useEffect(() => {
