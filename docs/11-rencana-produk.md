@@ -1,6 +1,6 @@
 # 11 — Rencana produk: dari kode sampai siap dipasang
 
-Satu daftar untuk semua yang harus selesai agar Claudia menjadi produk yang bisa dipasang orang awam. Status per 2026-12-12.
+Satu daftar untuk semua yang harus selesai agar Claudia menjadi produk yang bisa dipasang orang awam. Status per 2026-12-12: semua fitur selesai; sisa hanya hal yang butuh pemilik (bagian akhir).
 Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-keputusan.md](09-keputusan.md).
 
 ## Fitur
@@ -30,9 +30,9 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Langkah | Isi | Status |
 | --- | --- | --- |
 | Installer Terminal | `install.sh` idempoten (Node via fnm, pnpm terkunci lewat corepack, layanan launchd) | Diperbaiki; diuji ulang di akhir |
-| Installer `.dmg` | `Claudia.app` berisi runtime Node + app; tanpa Developer ID → ditandatangani ad-hoc (klik kanan → Buka) | Build percobaan lulus (100 MB); build final setelah C9–C10 |
+| Installer `.dmg` | `Claudia.app` berisi runtime Node + app; tanpa Developer ID → ditandatangani ad-hoc (klik kanan → Buka) | Selesai: `apps/mac/build/release/Claudia.dmg` (99 MB, tanda tangan ad-hoc valid) |
 | README | Cara pasang (dmg, Terminal, dan **prompt agent** siap tempel untuk Claude Code/Codex), cara update, cara impor persona | Selesai (alamat repo GitHub menunggu pemilik) |
-| Uji di mesin ini | Impor persona Hermes + subagent Claude ke rumah uji; alur penuh dengan Claude palsu; `/cek` | Lulus (`docs/bukti/e2e-akhir.md`); 7 catatan kecil sedang dirapikan |
+| Uji di mesin ini | Impor persona Hermes + subagent Claude ke rumah uji; alur penuh dengan Claude palsu; `/cek` | Lulus (`docs/bukti/e2e-akhir.md`); 7 catatan QA dirapikan |
 
 ## Butuh tindakan pemilik
 
