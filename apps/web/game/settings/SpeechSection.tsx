@@ -25,7 +25,7 @@ export function SpeechSection() {
     finally { setBusy(false); }
   }
   return <Panel as="section" id="suara" className={styles.section} aria-labelledby="sec-suara">
-    <SectionHeader id="sec-suara" title="Suara" help="Suara diproses di Mac ini (whisper), tidak dikirim ke internet." />
+    <SectionHeader id="sec-suara" title="Suara" help="Suara diubah menjadi teks di Mac ini (whisper). Rekamannya tidak dikirim ke internet; teks hasilnya diperlakukan seperti pesan biasa." />
     <p className={styles.helpText}>Unduh model sekali untuk memakai mikrofon. Rekaman diubah menjadi teks yang bisa kamu periksa dan sunting sebelum dikirim. Model kecil lebih cepat; model lebih besar biasanya lebih teliti.</p>
     {(error || actionError) && <p role="alert" className={styles.inlineError}>{actionError || error}</p>}
     {!data && !error && <p role="status">Memeriksa suara…</p>}

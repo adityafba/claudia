@@ -61,7 +61,12 @@ describe("kebijakan tool", () => {
     expect(p.disallowed).toContain(siakadClick);
     expect(p.disallowed).toContain("Bash(git push:*)");
     expect(p.disallowed).not.toContain("mcp__playwright-berita__browser_click");
-    expect(p.allowed).toContain("mcp__playwright-siakad");
+    // Izin browser per tool (daftar putih), tidak pernah per server.
+    expect(p.allowed).toContain("mcp__playwright-siakad__browser_snapshot");
+    expect(p.allowed).not.toContain("mcp__playwright-siakad");
+    expect(p.disallowed).toContain("mcp__playwright-siakad__browser_run_code_unsafe");
+    expect(p.disallowed).toContain("Edit(/persona.yaml)");
+    expect(p.disallowed).toContain("Edit(/.claude/**)");
     expect(p.allowed).toContain("Bash(ls:*)");
   });
   it("fase approved: tool tulis dibuka, deny tetap", () => {

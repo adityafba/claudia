@@ -1,10 +1,41 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { PersonaSpec } from "./persona/schema.js";
+import { listPersonaIds } from "./persona/store.js";
+import { paths, type Paths } from "./paths.js";
 import { COMPUTER_USE_TOOLS } from "./computer-use.js";
 import { ORCA_WRITE_TOOLS } from "./orca/connectors.js";
 
 export type RunPhase = "normal" | "approved" | "dry";
 
-/** Tool Playwright MCP yang mengubah sesuatu di situs (klik, ketik, kirim form, unggah). */
+/**
+ * Tool Playwright MCP, digolongkan dari `tools/list` versi yang dipin (browser.ts PLAYWRIGHT_MCP_VERSION;
+ * daftar aslinya ada di test/fixtures/playwright-mcp-tools.json). Izin diberikan per tool (daftar putih), tidak
+ * pernah per server: tool yang tidak ada di tiga daftar ini tidak bisa dipakai sama sekali. Tes unit gagal bila
+ * versi yang dipin punya tool yang belum digolongkan.
+ */
+
+/** Melihat dan berpindah halaman. Boleh di semua fase. */
+export const BROWSER_READ_TOOLS = [
+  "browser_snapshot",
+  "browser_take_screenshot",
+  "browser_find",
+  "browser_wait_for",
+  "browser_console_messages",
+  "browser_network_requests",
+  "browser_navigate",
+  "browser_navigate_back",
+  "browser_tabs",
+  "browser_hover",
+  "browser_resize",
+  "browser_emulate_media",
+  "browser_close",
+] as const;
+
+/**
+ * Mengubah sesuatu di situs (klik, ketik, kirim form, unggah, jalankan skrip di halaman), atau membuka isi yang
+ * rawan (`browser_network_request` menampilkan header dan cookie sesi). Di profil sensitif hanya dibuka setelah approval.
+ */
 export const BROWSER_WRITE_TOOLS = [
   "browser_click",
   "browser_type",
@@ -13,19 +44,33 @@ export const BROWSER_WRITE_TOOLS = [
   "browser_press_key",
   "browser_file_upload",
   "browser_drag",
+  "browser_drop",
   "browser_handle_dialog",
   "browser_evaluate",
+  "browser_network_request",
 ] as const;
 
-/** Tool dasar yang aman untuk semua persona. */
+/** Tidak pernah dibuka di fase apa pun: menjalankan kode di proses server Playwright, di luar halaman. */
+export const BROWSER_BLOCKED_TOOLS = ["browser_run_code_unsafe"] as const;
+
+/** Tool yang belum digolongkan baca/tulis/tutup. Harus kosong untuk versi Playwright MCP yang dipin (tes unit). */
+export function unclassifiedBrowserTools(names: string[]): string[] {
+  const known = new Set<string>([...BROWSER_READ_TOOLS, ...BROWSER_WRITE_TOOLS, ...BROWSER_BLOCKED_TOOLS]);
+  return names.filter((n) => !known.has(n));
+}
+
+/**
+ * Tool dasar untuk semua persona. `Edit(*)` dan `Write(*)` hanya menyetujui tulis di folder kerja (folder persona);
+ * nama polos `Edit`/`Write` akan menyetujui tulis di mana saja (dokumen izin Claude Code, "Allow a file tool
+ * outside the working directories").
+ */
 export const BASE_ALLOWED = [
   "Read",
   "Glob",
   "Grep",
   "LS",
-  "Write",
-  "Edit",
-  "MultiEdit",
+  "Write(*)",
+  "Edit(*)",
   "TodoWrite",
   "Task",
   "Skill",
@@ -36,6 +81,119 @@ export const BASE_ALLOWED = [
 
 /** Tool yang dimatikan saat dry-run (baca saja). */
 export const DRY_DENY = ["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "mcp__claudia__memory_add"];
+
+/** Jalan keluar data yang dimatikan pada misi bertanda data pribadi (ADR-15). */
+export const EGRESS_TOOLS = ["WebFetch", "WebSearch"];
+
+/**
+ * Aturan tolak tulis untuk berkas aturan persona (I1). `Edit(path)` berlaku untuk semua tool tulis bawaan
+ * (Edit, Write, NotebookEdit); `/path` berarti relatif ke folder kerja utama, baik di `--disallowedTools` maupun di
+ * `.claude/settings.json` persona. Harus mencakup semua PERSONA_CONFIG_PATHS (persona/guard.ts) dan `.git`.
+ */
+export const CONFIG_DENY = [
+  "Edit(/persona.yaml)",
+  "Edit(/policy.yaml)",
+  "Edit(/rules/**)",
+  "Edit(/.claude/**)",
+  "Edit(/.mcp.json)",
+  "Edit(/CLAUDE.md)",
+  "Edit(/CLAUDE.local.md)",
+  "Edit(/.gitignore)",
+  "Edit(/.git/**)",
+  // Ingatan yang disematkan dimuat CLAUDE.md di setiap sesi; hanya Claudia yang menulisnya dari database.
+  "Edit(/ingatan.md)",
+];
+
+/**
+ * Pengaturan Claude Code per sesi (`--settings`): file tool menolak baca/tulis di luar folder kerja (folder persona
+ * + Arsip bersama lewat `--add-dir`, atau folder wawancara) di semua mode izin. Butuh Claude Code ≥ 2.1.314; versi
+ * lama mengabaikannya dan tetap dipagari aturan tolak di bawah.
+ */
+export const RUN_SETTINGS = {
+  permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true },
+} as const;
+
+/** Sumber pengaturan yang dimuat. `local` (.claude/settings.local.json) tidak pernah: berkas itu bukan buatan Claudia. */
+export const RUN_SETTING_SOURCES: ("user" | "project")[] = ["user", "project"];
+
+/** Subfolder Arsip untuk dokumen bertanda "jangan kirim ke AI" (knowledge.ts). */
+export const PRIVATE_KNOWLEDGE_DIR = "pribadi";
+
+/** Path absolut dalam sintaks aturan izin Claude Code: `//` = dari akar sistem berkas. */
+function abs(p: string): string {
+  return `//${path.resolve(p).replace(/^\/+/, "")}`;
+}
+
+/**
+ * Folder data Claudia dengan dua ejaan bila berbeda: path apa adanya dan path aslinya (mis. ~/claudia yang berupa
+ * symlink ke disk lain). Aturan tolak dibuat untuk keduanya supaya tidak bisa dilewati lewat ejaan yang lain.
+ */
+function homeRoots(p: Paths): Paths[] {
+  let real = p.home;
+  try {
+    real = fs.realpathSync(p.home);
+  } catch {
+    /* folder belum ada */
+  }
+  return real === path.resolve(p.home) ? [p] : [p, paths(real)];
+}
+
+/** Isi ~/claudia yang tidak boleh dibaca agent mana pun: token API, rahasia, database, log, cadangan, sesi login. */
+function privateHomeRules(p: Paths): string[] {
+  const h = abs(p.home);
+  return [
+    `Read(${abs(p.config)})`,
+    `Read(${abs(p.secretsFallback)})`,
+    `Read(${h}/**/.secrets*)`,
+    `Read(${h}/**/secrets.json)`,
+    `Read(${abs(p.db)}*)`,
+    `Read(${abs(p.runs)}/**)`,
+    `Read(${abs(p.logs)}/**)`,
+    `Read(${abs(p.backups)}/**)`,
+    `Read(${abs(p.browserProfiles)}/**)`,
+    `Read(${abs(p.quarantine)}/**)`,
+    `Read(${h}/accounts/**)`,
+    `Read(${abs(p.whatsappAuth)}/**)`,
+  ];
+}
+
+/**
+ * Pagar baca/tulis di luar folder persona (I3). `Read(path)` menolak Read, Grep, dan Glob, dan juga Edit/Write ke
+ * path yang sama. Persona lain disebut satu per satu karena aturan tolak tidak bisa "semua kecuali folder ini".
+ */
+export function homeDenyRules(personaId: string, otherPersonaIds: string[], base: Paths = paths()): string[] {
+  const rules = homeRoots(base).flatMap((p) => [
+    ...privateHomeRules(p),
+    `Read(${abs(p.interviews)}/**)`,
+    ...otherPersonaIds.filter((id) => id !== personaId).map((id) => `Read(${abs(path.join(p.personas, id))}/**)`),
+    `Read(/knowledge/${PRIVATE_KNOWLEDGE_DIR}/**)`,
+    `Read(${abs(path.join(p.personas, personaId, "knowledge", PRIVATE_KNOWLEDGE_DIR))}/**)`,
+    `Read(${abs(p.sharedKnowledge)}/${PRIVATE_KNOWLEDGE_DIR}/**)`,
+    `Edit(${abs(p.shared)}/**)`,
+    `Edit(${abs(p.home)}/app/**)`,
+  ]);
+  return [...new Set(rules)];
+}
+
+/**
+ * Pagar untuk sesi wawancara (folder kerja = folder wawancara itu, hanya tool Read untuk lampiran). Jawaban pemilik
+ * dan lampiran bisa memuat instruksi titipan, jadi wawancara tidak boleh membaca rahasia, persona, Arsip bersama,
+ * maupun wawancara lain. Semua tool tulis dan jalan keluar jaringan ditolak.
+ */
+export function interviewDenyRules(interviewId: string, otherInterviewIds: string[], base: Paths = paths()): string[] {
+  const rules = homeRoots(base).flatMap((p) => [
+    ...privateHomeRules(p),
+    `Read(${abs(p.personas)}/**)`,
+    `Read(${abs(p.shared)}/**)`,
+    ...otherInterviewIds.filter((id) => id !== interviewId).map((id) => `Read(${abs(path.join(p.interviews, id))}/**)`),
+  ]);
+  return [...new Set(["Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", ...EGRESS_TOOLS, ...COMPUTER_USE_TOOLS, ...rules])];
+}
+
+/** Semua aturan tolak berbasis path untuk satu persona: dipakai run headless dan `.claude/settings.json`. */
+export function fenceRules(personaId: string, otherPersonaIds: string[] = listPersonaIds()): string[] {
+  return [...CONFIG_DENY, ...homeDenyRules(personaId, otherPersonaIds)];
+}
 
 export function browserServerName(profileId: string): string {
   return `playwright-${profileId}`;
@@ -57,38 +215,51 @@ export interface PolicyInput {
   approvalMode?: "policy" | "none" | "required";
   /** add-on aktif untuk persona ini */
   addonIds?: string[];
+  /** misi menyentuh data pribadi: WebFetch dan WebSearch dimatikan */
+  privateData?: boolean;
+  /** persona lain yang foldernya ditutup; bawaan: semua persona di disk */
+  otherPersonaIds?: string[];
 }
 
 /**
  * Hitung daftar tool yang diizinkan dan diblokir untuk satu run.
- * Ini penegakan sungguhan: Claude Code tidak bisa memakai tool di --disallowedTools,
- * dan pada mode headless tool di luar --allowedTools ditolak.
+ * Ini penegakan sungguhan: Claude Code tidak bisa memakai tool di --disallowedTools (aturan tolak menang atas
+ * aturan izin dari sumber mana pun), dan pada mode headless tool di luar --allowedTools ditolak.
  */
 export function computeToolPolicy(input: PolicyInput): ToolPolicy {
   const { persona, phase } = input;
   const mode = input.approvalMode ?? "policy";
   const allowed = new Set<string>([...BASE_ALLOWED, ...persona.policy.auto]);
   // Desktop selalu interaktif, termasuk sesudah approval dan approvalMode none.
-  const disallowed = new Set<string>([...persona.policy.deny, ...COMPUTER_USE_TOOLS]);
+  const disallowed = new Set<string>([
+    ...persona.policy.deny,
+    ...COMPUTER_USE_TOOLS,
+    ...fenceRules(persona.id, input.otherPersonaIds),
+  ]);
 
-  for (const p of persona.browser_profiles) allowed.add(`mcp__${browserServerName(p.id)}`);
   for (const a of input.addonIds ?? []) allowed.add(`mcp__${addonServerName(a)}`);
-
-  // Tool yang hanya dibuka setelah approval.
-  const gated: string[] = [...persona.policy.approval];
-  for (const p of persona.browser_profiles) {
-    if (!p.sensitive) continue;
-    for (const t of BROWSER_WRITE_TOOLS) gated.push(`mcp__${browserServerName(p.id)}__${t}`);
-  }
 
   const openGated = phase === "approved" || (phase === "normal" && mode === "none");
   if (openGated) {
     for (const g of persona.policy.approval) allowed.add(g);
   } else {
-    for (const g of gated) disallowed.add(g);
+    for (const g of persona.policy.approval) disallowed.add(g);
+  }
+
+  // Browser: daftar putih per tool. Tool tulis di profil sensitif hanya dibuka setelah approval.
+  for (const p of persona.browser_profiles) {
+    const prefix = `mcp__${browserServerName(p.id)}__`;
+    for (const t of BROWSER_BLOCKED_TOOLS) disallowed.add(prefix + t);
+    for (const t of BROWSER_READ_TOOLS) allowed.add(prefix + t);
+    const writeOpen = !p.sensitive || openGated;
+    for (const t of BROWSER_WRITE_TOOLS) (writeOpen ? allowed : disallowed).add(prefix + t);
   }
 
   if (phase === "dry") for (const d of DRY_DENY) disallowed.add(d);
+  if (input.privateData) for (const d of EGRESS_TOOLS) disallowed.add(d);
+  // Bash tidak bisa dipagari per path (subproses bisa membaca/menulis apa saja), jadi ditolak tegas kecuali
+  // pemilik memberi pola Bash di policy. Tanpa ini, aturan izin dari pengaturan pengguna bisa membukanya.
+  if (![...allowed].some((t) => /^Bash(\(|$)/.test(t))) disallowed.add("Bash");
 
   // Sambungan mesin bantuan WAJIB approval, bahkan job yang memilih approval:none.
   for (const tool of ORCA_WRITE_TOOLS) {
@@ -115,6 +286,7 @@ export function approvalInstructions(persona: PersonaSpec, phase: RunPhase): str
     "- Jangan pernah mencoba melewati CAPTCHA, OTP, atau halaman login. Jika muncul, laporkan lewat mcp__claudia__notify_owner dan berhenti.",
     "- Jangan mengirim data pribadi pihak ketiga ke siapa pun selain pemilik.",
     "- Tool mcp__addon-orca-konektor__slack_post menangani mark_executing/mark_executed sendiri. Jangan menandainya manual. Pratinjau approval harus JSON {tool: 'slack_post', ref, text} dengan tujuan dan isi persis.",
+    "- Berkas aturan (persona.yaml, policy.yaml, rules/, .claude/, .mcp.json, CLAUDE.md) hanya diubah pemilik lewat Claudia. Jangan mencoba menulisnya; perubahan akan ditolak dan dilaporkan.",
   ];
   if (persona.policy.private_data.length) {
     lines.push(`- Data pribadi yang dilindungi: ${persona.policy.private_data.join(", ")}.`);

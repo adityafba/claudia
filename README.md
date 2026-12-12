@@ -19,7 +19,7 @@ Claudia mewawancarai pemiliknya, lalu menyusun persona, kru (agent), aturan, log
 - **Impor persona** dari Hermes Agent, OpenClaw, atau subagent Claude Code; rahasia dan riwayat chat tidak ikut.
 - **Pembaruan satu klik** — diuji di folder terpisah dulu, kembali otomatis ke versi lama bila gagal.
 - **Pengaturan mudah** untuk semua fitur dalam bahasa sehari-hari; Ruang mesin untuk yang teknis.
-- **Claudia.app** — menu bar, notifikasi keputusan dengan tombol Setujui/Tolak, asisten penyiapan 10 langkah.
+- **Claudia.app** — menu bar, notifikasi keputusan dengan tombol Setujui/Tolak, asisten penyiapan 11 langkah (termasuk penjelasan privasi).
 
 ## Dokumen
 
@@ -174,6 +174,7 @@ claudia doctor [--fix]          cek semua komponen
 claudia status                  ringkasan
 claudia interview --persona dosen --pack dosen   interview di terminal
 claudia persona list|export|import
+claudia persona terapkan <id>                    terapkan suntingan tangan pada persona.yaml sebagai versi tepercaya
 claudia persona impor --daftar | <hermes|openclaw|claude-agents> --id x --nama "…" [--pratinjau]
 claudia run <persona> <job> [--dry-run]
 claudia approvals | approve <id> [catatan] | reject <id> [catatan]
@@ -184,7 +185,7 @@ claudia channel telegram <token> --allow <chatId>
 claudia channel whatsapp-install
 claudia service install|restart|uninstall
 claudia uninstall [--bersih] [--ya]   copot layanan; --bersih = kembalikan Mac seperti sebelum Claudia
-claudia backup [--with-logins] | restore <arsip>
+claudia backup [--with-logins] [--sandi] [--ke <folder>] | restore <arsip> [--sandi]
 claudia update [--cek] [--kanal stable|main] [--sumber <url>] [--ya]   perbarui dengan aman
 claudia rollback                kembali ke versi sebelum update terakhir
 claudia plugins                 pasang ulang plugin Claude Code
@@ -236,12 +237,45 @@ dengan `next start` sebagai cadangan hanya bila standalone belum ada. Bundel Mac
 
 ## Keamanan
 
+Claudia berjalan di Mac-mu, tetapi yang berpikir adalah Claude, layanan AI milik Anthropic. **Tidak semua data tetap di
+Mac.** Rincian keputusan dan sisa risikonya ada di [ADR-15](docs/09-keputusan.md).
+
+**Tetap di Mac**
+
+- Password situs. Login selalu manual; Claudia tidak menyimpan dan tidak mengetiknya.
+- Sesi login browser, PIN, token bot, sesi WhatsApp, login akun Claude (rahasia di macOS Keychain).
+- Database, riwayat kerja, log, cadangan, rekaman suara (diubah jadi teks di Mac).
+- Dokumen Arsip yang ditandai "Jangan kirim ke AI".
+
+**Dikirim ke Claude (Anthropic) untuk diproses**
+
+- Perintah dan pesan, termasuk dari Telegram atau WhatsApp.
+- Aturan dan ingatan persona yang sedang bekerja.
+- Dokumen Arsip, berkas di folder persona, dan isi halaman situs yang dibuka agent, termasuk data yang tampil di sana.
+- Jawaban dan lampiran wawancara.
+
+Pihak lain: Telegram/WhatsApp membawa pesan lewat server mereka; pencarian web dan situs yang dibuka menerima permintaan
+dari Mac; add-on pendapat kedua dan tim bantuan AI (bila diaktifkan) mengirim potongan tugas ke layanan AI lain.
+
+**Pagar**
+
 - API daemon dan web UI hanya mendengarkan `127.0.0.1`; akses jarak jauh lewat `tailscale serve`.
 - Semua rute API memakai token lokal; browser tidak pernah melihat token (diproksikan oleh web UI).
-- Web UI memakai PIN (scrypt) dan cookie sesi bertanda tangan HMAC, `SameSite=Strict`.
-- Rahasia (token bot, API key add-on) di macOS Keychain; tidak pernah ditulis ke folder persona.
-- Password situs tidak pernah disimpan; agent memakai cookie sesi dari login manual.
-- Kanal chat hanya melayani pengirim di allowlist.
+- Web UI memakai PIN (scrypt) dan cookie sesi bertanda tangan HMAC, `SameSite=Strict`. Kanal chat hanya melayani allowlist.
+- Aksi keluar (kirim, isi, hapus) butuh persetujuan; ditegakkan lewat daftar tool, bukan instruksi.
+- Agent tidak bisa mengubah aturannya sendiri: izin dihitung dari versi persona yang terakhir disimpan, dan berkas aturan
+  yang berubah di luar Claudia dikembalikan serta dilaporkan ke pemilik.
+- Agent tidak bisa membaca konfigurasi, rahasia, database, cadangan, sesi login, atau folder persona lain.
+- Misi yang memakai stasiun sensitif: pencarian web dimatikan dan browser hanya boleh membuka domain stasiun itu.
+- Cadangan bisa dikunci sandi: `claudia backup --sandi` (sandi tidak disimpan; bila lupa, arsip tidak bisa dibuka).
+
+**Batasnya**
+
+- Pagar ini mengurangi risiko instruksi titipan dari halaman web atau dokumen; bukan jaminan.
+- Persona yang diberi izin menjalankan perintah (pola `Bash`) bisa membaca berkas apa pun di Mac. Jangan berikan ke persona
+  yang memegang data pribadi. `claudia doctor` menandainya.
+- Yang sudah dikirim ke Anthropic tidak bisa ditarik kembali; penyimpanannya mengikuti ketentuan akun Claude-mu.
+- Pagar belum diuji dengan Claude Code asli di Mac mini; daftar ujinya ada di [docs/08](docs/08-pengujian.md).
 
 ## Aplikasi Mac (pengembangan)
 

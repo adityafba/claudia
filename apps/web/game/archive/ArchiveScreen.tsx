@@ -56,6 +56,9 @@ export function ArchiveScreen() {
   const [docsError, setDocsError] = useState<string | null>(null);
 
   const [note, setNote] = useState("");
+  // Tanda "jangan kirim ke AI": dokumen hanya disimpan; kru tidak bisa membuka atau mencarinya.
+  const [keepFromAi, setKeepFromAi] = useState(false);
+  const [togglingName, setTogglingName] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number; fileName: string } | null>(
@@ -183,12 +186,12 @@ export function ArchiveScreen() {
         const file = list[i]!;
         setUploadProgress({ current: i + 1, total: list.length, fileName: file.name });
         const base64 = await fileToBase64(file);
-        const res = await api<{ path: string; indexed: boolean }>(
+        const res = await api<{ path: string; indexed: boolean; private?: boolean }>(
           "POST",
           `/knowledge/${encodeURIComponent(activeShelfId)}`,
-          { name: file.name, base64, note: cleanNote },
+          { name: file.name, base64, note: cleanNote, ...(keepFromAi ? { private: true } : {}) },
         );
-        if (!res.indexed) unindexed += 1;
+        if (!res.indexed && !res.private) unindexed += 1;
       }
 
       const summary =
@@ -196,9 +199,11 @@ export function ArchiveScreen() {
           ? `Dokumen "${list[0]!.name}" tersimpan di rak ${activeShelf.name}.`
           : `${list.length} dokumen tersimpan di rak ${activeShelf.name}.`;
       setUploadMessage(
-        unindexed > 0
-          ? `${summary} ${unindexed} dokumen tidak bisa dibaca otomatis untuk pencarian teks, tetapi kru tetap dapat membukanya.`
-          : summary,
+        keepFromAi
+          ? `${summary} Ditandai "Jangan kirim ke AI": kru tidak bisa membuka atau mencarinya.`
+          : unindexed > 0
+            ? `${summary} ${unindexed} dokumen tidak bisa dibaca otomatis untuk pencarian teks, tetapi kru tetap dapat membukanya.`
+            : summary,
       );
       setNote("");
       await loadDocs(activeShelfId);
@@ -211,6 +216,28 @@ export function ArchiveScreen() {
       setUploading(false);
       setUploadProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleTogglePrivate(docName: string, makePrivate: boolean) {
+    if (togglingName) return;
+    setTogglingName(docName);
+    setUploadError(null);
+    try {
+      await api("PATCH", `/knowledge/${encodeURIComponent(activeShelfId)}/${encodeURIComponent(docName)}`, { private: makePrivate });
+      setUploadMessage(
+        makePrivate
+          ? `Dokumen "${docName}" tidak lagi dikirim ke AI. Kru tidak bisa membuka atau mencarinya.`
+          : `Dokumen "${docName}" kembali bisa dibuka kru lewat AI.`,
+      );
+      await loadDocs(activeShelfId);
+      if (searchedQuery) {
+        await runSearch(activeShelfId, searchedQuery);
+      }
+    } catch (e) {
+      setUploadError((e as Error).message || "Tanda dokumen belum bisa diubah.");
+    } finally {
+      setTogglingName(null);
     }
   }
 
@@ -448,6 +475,7 @@ export function ArchiveScreen() {
                             <p className={styles.docName}>{doc.name}</p>
                             <p className={styles.docMeta}>
                               {formatFileSizeId(doc.size)} · Diubah {fmtDate(doc.modified)}
+                              {doc.private ? <span className={styles.privateTag}> · Tidak dikirim ke AI</span> : null}
                             </p>
                           </div>
                         </div>
@@ -474,14 +502,25 @@ export function ArchiveScreen() {
                               </Button>
                             </>
                           ) : (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={Boolean(deletingName)}
-                              onClick={() => setConfirmDeleteName(doc.name)}
-                            >
-                              Hapus
-                            </Button>
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={Boolean(togglingName) || Boolean(deletingName)}
+                                aria-label={doc.private ? `Izinkan ${doc.name} dibuka AI` : `Jangan kirim ${doc.name} ke AI`}
+                                onClick={() => void handleTogglePrivate(doc.name, !doc.private)}
+                              >
+                                {togglingName === doc.name ? "Menyimpan…" : doc.private ? "Izinkan untuk AI" : "Jangan kirim ke AI"}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={Boolean(deletingName)}
+                                onClick={() => setConfirmDeleteName(doc.name)}
+                              >
+                                Hapus
+                              </Button>
+                            </>
                           )}
                         </div>
                       </li>
@@ -518,6 +557,14 @@ export function ArchiveScreen() {
                 />
               </div>
 
+              <label className={styles.checkRow}>
+                <input type="checkbox" checked={keepFromAi} disabled={uploading} onChange={(e) => setKeepFromAi(e.target.checked)} />
+                <span>
+                  <span className={styles.checkTitle}>Jangan kirim ke AI</span>
+                  <span className={styles.checkHint}>Dokumen hanya disimpan di Mac ini. Kru tidak bisa membuka atau mencarinya.</span>
+                </span>
+              </label>
+
               <div
                 className={styles.dropzone}
                 data-dragging={dragging ? "true" : "false"}
@@ -538,7 +585,7 @@ export function ArchiveScreen() {
                   {dragging ? "Lepaskan file di sini" : `Seret dokumen ke rak ${activeShelf.name}`}
                 </p>
                 <p className={styles.dropSub}>
-                  PDF, Word, Markdown, teks, atau CSV. Tersimpan lokal di perangkatmu.
+                  PDF, Word, Markdown, teks, atau CSV. Tersimpan di Mac ini; isinya dikirim ke AI saat kru membacanya.
                 </p>
                 <input
                   ref={fileInputRef}

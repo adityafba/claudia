@@ -28,7 +28,7 @@ export interface WhatsAppView {
 
 const STATE_KEY = "whatsapp.state";
 
-export const whatsAppAuthDir = (): string => path.join(paths().home, "whatsapp-auth");
+export const whatsAppAuthDir = (): string => paths().whatsappAuth;
 
 /** Simpan status lalu kabari UI lewat SSE. Event sengaja tidak membawa kode QR. */
 export function setWhatsAppState(db: DB, state: StoredState): void {

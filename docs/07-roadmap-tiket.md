@@ -247,6 +247,22 @@ Rincian fakta, perubahan arah pemilik, batas platform dan arsitektur: [15-orca-u
 mesin/diagnosis teknis, aksi tulis diblokir normal/dry termasuk approval:none, tidak ada token atau perubahan akun/bot
 nyata, dan batas runtime nyata dinyatakan jujur. Pemilik tidak diarahkan membuka Orca untuk memakai Claudia.
 
+## Fase S — Pengerasan pagar keamanan
+
+Temuan: [13-analisa-kekurangan.md](13-analisa-kekurangan.md) bagian I. Keputusan dan sisa risiko: ADR-15. Daftar uji nyata:
+[08-pengujian.md](08-pengujian.md), bagian "Pagar keamanan (Fase S)".
+
+| Tiket | Hasil | Status |
+| --- | --- | --- |
+| S1 | I1–I4: penjaga persona dari commit tepercaya (`persona/guard.ts`), aturan tolak tulis/baca di semua fase dan sesi wawancara, blokir folder kerja, daftar putih tool browser + tes golongan tool, `private_data` per misi, `--allowed-origins`. I6: `claudia backup --sandi` / `--ke` / `restore --sandi`, izin folder. Doctor `pagar-*` dan `izin-berkas` | Selesai dengan claude palsu |
+| S2 | I5: layar privasi satu sumber (gerbang web sekali-tampil, Pengaturan → Keamanan, asisten penyiapan Mac), tanda Arsip "Jangan kirim ke AI", README Keamanan, ADR-15 | Selesai |
+| S3 | Uji semua pagar dengan Claude Code asli dan Playwright MCP nyata di Mac mini | Belum; wajib pemilik |
+| S4 | Obrolan tanpa misi pada persona yang punya stasiun sensitif: apakah `WebFetch`/`WebSearch` ikut dimatikan | Belum; butuh keputusan pemilik (sisa risiko 4 di ADR-15) |
+| S5 | Tanda "data pribadi" per misi di layar; cadangan harian terkunci; sesi WhatsApp di Keychain | Belum |
+
+**Terima bila:** tes core/daemon/web dan build/typecheck hijau dengan claude palsu, tidak ada klaim "semua data tetap di Mac"
+di layar maupun dokumen, dan setiap pagar menyebut lapis mana yang menegakkannya serta apa yang belum terbukti.
+
 ## Templat tiket baru
 
 ```

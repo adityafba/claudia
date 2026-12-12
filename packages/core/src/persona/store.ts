@@ -4,6 +4,7 @@ import YAML from "yaml";
 import { paths, assertId } from "../paths.js";
 import { PersonaSpecSchema, formatZodError, jobRunPrompt, type PersonaSpec } from "./schema.js";
 import type { DB } from "../db.js";
+import { headCommit, showFile } from "./git.js";
 
 export function personaDir(id: string): string {
   return path.join(paths().personas, assertId(id, "persona"));
@@ -13,16 +14,33 @@ export function personaExists(id: string): boolean {
   return fs.existsSync(path.join(personaDir(id), "persona.yaml"));
 }
 
-export function loadPersona(id: string): PersonaSpec {
-  const file = path.join(personaDir(id), "persona.yaml");
-  if (!fs.existsSync(file)) throw new Error(`Persona "${id}" tidak ditemukan.`);
-  const raw = YAML.parse(fs.readFileSync(file, "utf8"));
-  const parsed = PersonaSpecSchema.safeParse(raw);
+function parsePersona(id: string, text: string): PersonaSpec {
+  const parsed = PersonaSpecSchema.safeParse(YAML.parse(text));
   if (!parsed.success) {
     throw new Error(`persona.yaml "${id}" tidak valid:\n${formatZodError(parsed.error)}`);
   }
   if (parsed.data.id !== id) throw new Error(`id di persona.yaml (${parsed.data.id}) tidak sama dengan nama folder (${id}).`);
   return parsed.data;
+}
+
+/**
+ * Persona yang berlaku: versi terakhir yang di-commit writePersona(), BUKAN berkas di disk yang bisa ditulisi agent
+ * (ADR-15). Berkas di disk hanya dibaca bila persona belum punya riwayat git, dan itu hanya untuk menampilkannya:
+ * executeRun() menolak menjalankan persona tanpa riwayat.
+ */
+export function loadPersona(id: string): PersonaSpec {
+  const dir = personaDir(id);
+  const head = headCommit(dir);
+  const committed = head ? showFile(dir, head, "persona.yaml") : null;
+  if (committed !== null) return parsePersona(id, committed);
+  return readPersonaFile(id);
+}
+
+/** Baca persona.yaml apa adanya dari disk. Hanya untuk menerapkan suntingan tangan pemilik (`claudia persona terapkan`). */
+export function readPersonaFile(id: string): PersonaSpec {
+  const file = path.join(personaDir(id), "persona.yaml");
+  if (!fs.existsSync(file)) throw new Error(`Persona "${id}" tidak ditemukan.`);
+  return parsePersona(id, fs.readFileSync(file, "utf8"));
 }
 
 export function listPersonaIds(): string[] {

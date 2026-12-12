@@ -11,6 +11,8 @@ export interface ArchiveDocDto {
   name: string;
   size: number;
   modified: string;
+  /** true = bertanda "Jangan kirim ke AI": tidak bisa dibuka atau dicari kru */
+  private?: boolean;
 }
 
 export interface ArchiveSearchHitDto {

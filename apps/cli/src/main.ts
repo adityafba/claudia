@@ -7,8 +7,8 @@ import { spawnSync, spawn } from "node:child_process";
 import { Command } from "commander";
 import { webLaunchArgs } from "./web-launch.js";
 import {
-  initHome, loadConfig, paths, appRoot, runDoctor, summarize, backup, restore, openDb,
-  listPersonaIds, loadPersona, hashPin, updateConfig, secrets, secretKeys, kvSet, PAUSE_KEY, PLUGINS,
+  initHome, loadConfig, paths, appRoot, runDoctor, summarize, backupArchive, restore, isEncryptedArchive, MIN_PASSPHRASE, openDb,
+  listPersonaIds, loadPersona, readPersonaFile, writePersona, audit, hashPin, updateConfig, secrets, secretKeys, kvSet, PAUSE_KEY, PLUGINS,
   listAccounts, findAccount, activeAccount, busyAccountIds, addAccount, reloginAccount, removeAccount,
   setAccountPaused, setAccountOrder, setActiveAccount, maskEmail,
   type Check, type ClaudeAccount,
@@ -146,6 +146,20 @@ persona.command("list").action(run(() => {
     }
   }
 }));
+persona
+  .command("terapkan <id>")
+  .description("Terapkan suntingan tangan pada persona.yaml (dan berkas di .claude/) sebagai versi baru yang dipercaya")
+  .action(run((id: string) => {
+    // Berkas di disk hanya dipercaya lewat perintah ini, yang dijalankan pemilik sendiri di Mac mini (ADR-15).
+    const db = openDb();
+    try {
+      const r = writePersona(db, readPersonaFile(id), { message: "Terapkan suntingan pemilik", trustWorkingTree: true });
+      audit(db, "owner", "persona.applied", id);
+      console.log(c.ok(`✔ Persona ${id} diterapkan${r.committed ? " dan disimpan ke riwayat" : " (tidak ada perubahan)"}.`));
+    } finally {
+      db.close();
+    }
+  }));
 persona
   .command("export <id>")
   .description("Ekspor persona ke .tar.gz (tanpa riwayat git)")
@@ -649,21 +663,76 @@ service.command("uninstall").description("Hapus layanan (data tetap)").action(ru
 
 program
   .command("backup")
+  .description("Cadangkan data Claudia ke ~/claudia/backups")
   .option("--with-logins", "ikut sertakan profil browser (cookie login)")
-  .action(run((o: { withLogins?: boolean }) => {
+  .option("--sandi", "kunci arsip dengan sandi (AES-256-GCM). Sandi tidak disimpan: tanpa sandi itu arsip tidak bisa dibuka")
+  .option("--ke <folder>", "salin juga arsip terkunci ke folder kedua (disk luar atau folder cloud); wajib bersama --sandi")
+  .action(run(async (o: { withLogins?: boolean; sandi?: boolean; ke?: string }) => {
+    const secondDir = o.ke ?? (o.sandi ? loadConfig().backup.secondDir || undefined : undefined);
+    if (o.ke && !o.sandi) throw new Error("Salinan ke lokasi kedua wajib dikunci sandi. Tambahkan --sandi.");
+    const passphrase = o.sandi ? await backupPassphrase(true) : undefined;
     const db = openDb();
-    console.log(c.ok(`✔ ${backup(db, { includeBrowserProfiles: !!o.withLogins })}`));
-    db.close();
+    try {
+      const r = backupArchive(db, { includeBrowserProfiles: !!o.withLogins, passphrase, secondDir });
+      console.log(c.ok(`✔ ${r.file}${r.encrypted ? " (dikunci sandi)" : ""}`));
+      if (r.browserFile) console.log(c.ok(`✔ ${r.browserFile}`));
+      for (const f of r.copies) console.log(c.ok(`✔ Salinan: ${f}`));
+      if (r.encrypted) console.log(c.warn("! Simpan sandinya di tempat aman. Claudia tidak menyimpannya; bila lupa, arsip ini tidak bisa dibuka."));
+      else console.log(c.dim("  Arsip ini tidak dikunci dan memuat token serta isi persona. Untuk menguncinya: claudia backup --sandi"));
+    } finally {
+      db.close();
+    }
   }));
 
 program
   .command("restore <arsip>")
   .description("Pulihkan dari arsip backup (layanan dihentikan dulu)")
-  .action(run(async (file: string) => {
+  .option("--sandi", "ketik sandi untuk arsip yang dikunci")
+  .action(run(async (file: string, o: { sandi?: boolean }) => {
+    const archive = path.resolve(file);
+    const locked = fs.existsSync(archive) && isEncryptedArchive(archive);
+    const passphrase = locked ? await backupPassphrase(false) : undefined;
+    if (!locked && o.sandi) console.log(c.dim("  Arsip ini tidak dikunci; sandi tidak diperlukan."));
     if (process.platform === "darwin") for (const l of LABELS) spawnSync("launchctl", ["bootout", `gui/${uid()}/${l}`], { stdio: "ignore" });
-    restore(path.resolve(file));
+    restore(archive, { passphrase });
     console.log(c.ok("✔ Dipulihkan. Jalankan: claudia service install"));
   }));
+
+/** Baca sandi tanpa menampilkannya di layar. Tidak pernah ditulis ke berkas, log, atau riwayat perintah. */
+function askHidden(question: string): Promise<string> {
+  const stdin = process.stdin;
+  if (!stdin.isTTY) throw new Error("Sandi hanya bisa diketik di terminal. Untuk skrip, isi variabel lingkungan CLAUDIA_SANDI_CADANGAN.");
+  process.stdout.write(question);
+  return new Promise((resolve) => {
+    let buf = "";
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.setEncoding("utf8");
+    const done = () => {
+      stdin.setRawMode(false);
+      stdin.pause();
+      stdin.off("data", onData);
+      process.stdout.write("\n");
+    };
+    const onData = (chunk: string) => {
+      for (const ch of chunk) {
+        if (ch === "\r" || ch === "\n" || ch === "\u0004") return done(), resolve(buf);
+        if (ch === "\u0003") return done(), process.exit(130);
+        if (ch === "\u007f" || ch === "\b") buf = buf.slice(0, -1);
+        else buf += ch;
+      }
+    };
+    stdin.on("data", onData);
+  });
+}
+
+async function backupPassphrase(confirmTwice: boolean): Promise<string> {
+  const fromEnv = process.env.CLAUDIA_SANDI_CADANGAN;
+  const pass = fromEnv ?? (await askHidden("Sandi cadangan: "));
+  if (pass.length < MIN_PASSPHRASE) throw new Error(`Sandi cadangan minimal ${MIN_PASSPHRASE} karakter.`);
+  if (confirmTwice && fromEnv === undefined && (await askHidden("Ulangi sandi: ")) !== pass) throw new Error("Sandi tidak sama. Cadangan dibatalkan.");
+  return pass;
+}
 
 async function confirm(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) throw new Error("Perlu konfirmasi, tetapi ini bukan terminal interaktif. Tambahkan --ya untuk melanjutkan.");

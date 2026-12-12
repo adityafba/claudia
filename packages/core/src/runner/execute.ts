@@ -5,16 +5,19 @@ import { type DB, nowIso, kvSet, audit } from "../db.js";
 import type { Config } from "../config.js";
 import { getRun, transition, runTitle, type RunRow } from "../runs/repo.js";
 import { loadPersona, personaDir } from "../persona/store.js";
-import { computeToolPolicy, approvalInstructions, browserServerName, addonServerName } from "../policy.js";
+import type { PersonaSpec } from "../persona/schema.js";
+import { computeToolPolicy, approvalInstructions, browserServerName, addonServerName, RUN_SETTINGS, RUN_SETTING_SOURCES } from "../policy.js";
 import { runClaude, type ClaudeResult, type ClaudeInvocation } from "./claude.js";
 import { pendingForRun, getApproval } from "../approvals.js";
 import { enabledAddonsFor, addonMcpServer } from "../addons.js";
-import { playwrightServer, getProfile } from "../browser.js";
+import { playwrightServer, getProfile, type ProfileNet } from "../browser.js";
+import { guardPersona } from "../persona/guard.js";
+import { gitAvailable } from "../persona/git.js";
 import { notifier, clip } from "../notify.js";
 import { logger } from "../log.js";
 import { events, stepThrottle } from "../events.js";
 import { stepsFromStreamEvent } from "./steps.js";
-import { buildMemoryDigest, memoriesSince, recordRunJejak } from "../memory.js";
+import { buildMemoryDigest, memoriesSince, recordRunJejak, renderMemoryFiles } from "../memory.js";
 import { linkSystemPlugins } from "../plugins.js";
 import {
   getAccount, pickAccount, boundAccountId, setAccountCooldown, markAccountSignedOut, markAccountOk, setActiveAccount,
@@ -37,8 +40,11 @@ interface McpServerDef {
   env: Record<string, string>;
 }
 
-/** Konfigurasi MCP khusus run ini: claudia + profil browser + add-on aktif. File 0600, dihapus setelah run. */
-export function buildRunMcpConfig(deps: ExecuteDeps, run: RunRow, profileIds: string[], addonIds: string[]): string {
+/**
+ * Konfigurasi MCP khusus run ini: claudia + profil browser + add-on aktif. File 0600, dihapus setelah run.
+ * `restrictAll`: batasi semua browser ke domain stasiunnya (misi data pribadi), bukan hanya profil sensitif.
+ */
+export function buildRunMcpConfig(deps: ExecuteDeps, run: RunRow, profiles: ProfileNet[], addonIds: string[], restrictAll = false): string {
   const { config } = deps;
   const servers: Record<string, McpServerDef> = {
     claudia: {
@@ -53,7 +59,7 @@ export function buildRunMcpConfig(deps: ExecuteDeps, run: RunRow, profileIds: st
       },
     },
   };
-  for (const id of profileIds) servers[browserServerName(id)] = playwrightServer(id);
+  for (const p of profiles) servers[browserServerName(p.id)] = playwrightServer(p, { restrict: restrictAll || p.sensitive });
   for (const id of addonIds) {
     try {
       const s = addonMcpServer(deps.db, id);
@@ -80,11 +86,34 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   const log = logger().child({ run: run.id, persona: run.persona_id });
   const logPath = path.join(paths().runs, `${run.id}.jsonl`);
 
+  // Izin dihitung dari versi persona yang terakhir di-commit writePersona(), bukan dari berkas di disk yang bisa
+  // ditulisi agent. Berkas aturan yang berubah dikembalikan dulu (ADR-15, invarian 1 dan 4).
   let persona;
   try {
+    const guard = guardPersona(db, run.persona_id, { when: "start", runId: run.id });
+    if (guard.error) {
+      void notifier.owner(`⚠️ Run #${run.id} tidak dijalankan. ${guard.error}`);
+      return transition(db, run.id, "failed", { error: guard.error, finished_at: nowIso(), log_path: logPath });
+    }
+    // Tanpa riwayat git tidak ada versi tepercaya: berkas di disk tidak pernah dipakai diam-diam (invarian 4).
+    if (!guard.verified) {
+      const error = gitAvailable()
+        ? `Persona "${run.persona_id}" belum punya riwayat tersimpan, jadi aturannya tidak bisa dipastikan asli. Simpan ulang persona dari halaman Persona, atau jalankan: claudia persona terapkan ${run.persona_id}`
+        : "Git tidak ditemukan di Mac ini, jadi aturan persona tidak bisa dipastikan asli. Pasang dengan: xcode-select --install";
+      audit(db, `run:${run.id}`, "persona.guard_failed", run.persona_id, { when: "start", error });
+      void notifier.owner(`⚠️ Run #${run.id} tidak dijalankan. ${error}`);
+      return transition(db, run.id, "failed", { error, finished_at: nowIso(), log_path: logPath });
+    }
     persona = loadPersona(run.persona_id);
   } catch (e) {
     return transition(db, run.id, "failed", { error: (e as Error).message, finished_at: nowIso(), log_path: logPath });
+  }
+
+  // ingatan.md dimuat CLAUDE.md tetapi tidak ada di git: tulis ulang dari database supaya isi titipan tidak terbawa.
+  try {
+    renderMemoryFiles(db, [run.persona_id]);
+  } catch (e) {
+    log.warn({ err: (e as Error).message }, "ingatan.md tidak bisa ditulis ulang");
   }
 
   // Profil login yang dibutuhkan job harus aktif; bila kedaluwarsa run diblokir, bukan gagal.
@@ -120,10 +149,10 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
   }
 
   const addonIds = enabledAddonsFor(db, persona.id).filter((a) => persona.addons.includes(a));
-  const profileIds = persona.browser_profiles.map((p) => p.id);
   const approvalMode = job?.approval_mode ?? "policy";
-  const policy = computeToolPolicy({ persona, phase: run.phase, approvalMode, addonIds });
-  const mcpPath = buildRunMcpConfig(deps, run, profileIds, addonIds);
+  const privateData = isPrivateRun(persona, run.job_id);
+  const policy = computeToolPolicy({ persona, phase: run.phase, approvalMode, addonIds, privateData });
+  const mcpPath = buildRunMcpConfig(deps, run, persona.browser_profiles, addonIds, privateData);
   const memory = memoryContext(deps, run);
 
   const system = [
@@ -131,6 +160,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
     approvalMode === "required" && run.phase === "normal"
       ? "Job ini WAJIB approval sebelum aksi keluar apa pun, termasuk pesan ke orang lain."
       : "",
+    privateData ? "Misi ini menyentuh data pribadi: WebFetch dan WebSearch dimatikan, dan browser hanya bisa membuka domain stasiunnya." : "",
     `Run Claudia #${run.id}. Waktu sekarang: ${new Date().toLocaleString("id-ID", { timeZone: config.timezone })} (${config.timezone}).`,
     memory.system,
   ]
@@ -148,6 +178,9 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
     disallowedTools: policy.disallowed,
     appendSystemPrompt: system,
     mcpConfigPath: mcpPath,
+    addDirs: [paths().shared],
+    settings: RUN_SETTINGS,
+    settingSources: RUN_SETTING_SOURCES,
     resumeSessionId: run.resume_session_id,
     model: persona.model,
     timeoutSec: job?.timeout_sec ?? config.runs.defaultTimeoutSec,
@@ -165,6 +198,12 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
     fs.unlinkSync(mcpPath);
   } catch {
     /* sudah terhapus */
+  }
+  // Apa pun hasil run: berkas aturan yang diubah selama run dikembalikan sebelum run berikutnya atau UI membacanya.
+  try {
+    guardPersona(db, persona.id, { when: "end", runId: run.id });
+  } catch (e) {
+    log.error({ err: (e as Error).message }, "penjaga persona gagal setelah run");
   }
 
   const base = {
@@ -215,6 +254,18 @@ function recordJejak(deps: ExecuteDeps, run: RunRow): void {
   } catch (e) {
     logger().warn({ run: run.id, err: (e as Error).message }, "jejak misi tidak tersimpan");
   }
+}
+
+/**
+ * Misi menyentuh data pribadi? Nilai `private_data` di job menang; bila kosong, true jika job memakai profil sensitif.
+ * Run tanpa job (chat) tidak dianggap pribadi; lihat sisa risiko di ADR-15.
+ */
+export function isPrivateRun(persona: PersonaSpec, jobId: string | null): boolean {
+  const job = jobId ? persona.jobs.find((j) => j.id === jobId) : undefined;
+  if (!job) return false;
+  if (job.private_data !== undefined) return job.private_data;
+  const sensitive = new Set(persona.browser_profiles.filter((p) => p.sensitive).map((p) => p.id));
+  return job.requires_profiles.some((id) => sensitive.has(id));
 }
 
 function settle(

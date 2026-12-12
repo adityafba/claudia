@@ -24,6 +24,7 @@ import {
 } from "./helpers";
 import { HooksSection } from "./HooksSection";
 import { OwnerMemorySection } from "./OwnerMemorySection";
+import { PrivacySection } from "./PrivacySection";
 import type { ImportSourceDto, SettingsDto } from "./types";
 import { UpdateSection } from "./UpdateSection";
 import { RemoteSection } from "./RemoteSection";
@@ -777,7 +778,7 @@ export function SettingsScreen() {
             <SectionHeader
               id="sec-keamanan"
               title="Keamanan"
-              help="Ganti PIN masuk, jeda seluruh otomasi saat diperlukan, atau buka alat pemeriksaan teknis."
+              help="Ganti PIN masuk, jeda seluruh otomasi, lihat apa yang tetap di Mac dan apa yang dikirim ke AI, atau buat cadangan terkunci."
               badge={
                 settings ? (
                   <StatusPill tone={settings.secretStore === "keychain" ? "ok" : "muted"}>
@@ -877,6 +878,8 @@ export function SettingsScreen() {
                 </Button>
               </div>
             </div>
+
+            <PrivacySection />
 
             <div className={styles.actions}>
               <Link href="/mesin/setup" className={styles.linkButton} prefetch={false}>

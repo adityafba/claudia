@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { useApi, api } from "@/lib/client";
 import { PageHeader, ErrorNote, Badge, ActionButton } from "@/components/ui";
+import { PrivacyNotice, type PrivacyNoticeDto } from "@/game/privacy";
 
+interface Privacy { notice: PrivacyNoticeDto; acknowledgedAt: string | null; commandPersonas: string[] }
 interface Check { id: string; title: string; status: string; detail: string; fix?: string; canFix: boolean }
 interface Doc { checks: Check[]; summary: { ok: number; warn: number; fail: number } }
 
@@ -18,6 +20,7 @@ const STEPS = [
 export default function Setup() {
   const { data, error, reload } = useApi<Doc>("/doctor");
   const [fix, setFix] = useState<{ id: string; result: string }[] | null>(null);
+  const privacy = useApi<Privacy>("/privacy");
   const byId = new Map(data?.checks.map((c) => [c.id, c]));
   return (
     <div className="stack">
@@ -46,6 +49,13 @@ export default function Setup() {
           );
         })}
       </div>
+
+      {privacy.data && (
+        <div className="card" id="privasi">
+          <h2>{privacy.data.notice.title}</h2>
+          <PrivacyNotice notice={privacy.data.notice} commandPersonas={privacy.data.commandPersonas} />
+        </div>
+      )}
 
       {data && (
         <div className="card">

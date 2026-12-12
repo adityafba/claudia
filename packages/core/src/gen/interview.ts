@@ -10,6 +10,7 @@ import { mergeWithPack, writePersona, enqueueDryRuns } from "./generate.js";
 import type { PersonaSpec } from "../persona/schema.js";
 import { loadPersona, personaDir } from "../persona/store.js";
 import { addKnowledge } from "../knowledge.js";
+import { interviewDenyRules, RUN_SETTINGS, RUN_SETTING_SOURCES } from "../policy.js";
 import {
   applySlotUpdates, cleanForDisplay, effectiveStages, emptyState, fallbackRoles, missingRequired, normalizeRole, parseState,
   parseTrailer, rolePackFor, statusBlock, visiblePartial,
@@ -47,6 +48,16 @@ interface InterviewMeta {
 
 export function interviewDir(id: string): string {
   return path.join(paths().interviews, id);
+}
+
+/**
+ * Pagar sesi Claude untuk wawancara (ADR-15): hanya boleh membaca folder wawancara ini (lampiran pemilik).
+ * Dipakai setiap giliran dan saat ekstraksi persona.
+ */
+export function interviewFence(id: string): Pick<ClaudeInvocation, "disallowedTools" | "settings" | "settingSources"> {
+  const root = paths().interviews;
+  const others = fs.existsSync(root) ? fs.readdirSync(root).filter((n) => /^[\w.-]+$/.test(n)) : [];
+  return { disallowedTools: interviewDenyRules(id, others), settings: RUN_SETTINGS, settingSources: RUN_SETTING_SOURCES };
 }
 
 function readMeta(id: string): InterviewMeta {
@@ -376,7 +387,7 @@ async function turnLocked(deps: InterviewDeps, id: string, userText: string, opt
       cwd: interviewDir(id),
       prompt,
       allowedTools: ["Read"],
-      disallowedTools: ["Bash", "Write", "Edit", "WebFetch", "WebSearch"],
+      ...interviewFence(id),
       resumeSessionId: session,
       timeoutSec: 300,
       logPath: path.join(interviewDir(id), "transcript.jsonl"),
@@ -670,7 +681,8 @@ ${EXTRACT_SPEC}`;
       cwd: interviewDir(id),
       prompt,
       allowedTools: [],
-      disallowedTools: ["Bash", "Write", "Edit", "Read", "WebFetch", "WebSearch"],
+      ...interviewFence(id),
+      disallowedTools: [...interviewFence(id).disallowedTools, "Read"],
       timeoutSec: 600,
       logPath: path.join(interviewDir(id), "extract.jsonl"),
     });

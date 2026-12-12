@@ -29,6 +29,10 @@ export interface Paths {
   /** folder akun Claude terkelola: <id>/home = CLAUDE_CONFIG_DIR akun itu */
   claudeAccounts: string;
   secretsFallback: string;
+  /** salinan berkas aturan persona yang berubah di luar Claudia (lihat persona/guard.ts) */
+  quarantine: string;
+  /** sesi WhatsApp (Baileys); setara kunci akun, hanya pemilik yang boleh membukanya */
+  whatsappAuth: string;
 }
 
 export function paths(home = claudiaHome()): Paths {
@@ -47,6 +51,8 @@ export function paths(home = claudiaHome()): Paths {
     interviews: path.join(home, "interviews"),
     claudeAccounts: path.join(home, "accounts", "claude"),
     secretsFallback: path.join(home, ".secrets.json"),
+    quarantine: path.join(home, "karantina"),
+    whatsappAuth: path.join(home, "whatsapp-auth"),
   };
 }
 
@@ -66,6 +72,8 @@ export function ensureDirs(p: Paths = paths()): void {
   ]) {
     fs.mkdirSync(dir, { recursive: true });
   }
+  // Folder data berisi token, database, dan sesi login: pengguna lain di Mac ini tidak boleh masuk.
+  if ((fs.statSync(p.home).mode & 0o077) !== 0) fs.chmodSync(p.home, 0o700);
 }
 
 /** Lokasi repo aplikasi (untuk role-packs dan add-on bawaan). */

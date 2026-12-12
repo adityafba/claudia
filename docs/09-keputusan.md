@@ -130,3 +130,58 @@ Slack/Composio yang belum memiliki kontrak headless ditandai terbatas.
 persis dan approval yang sah dapat memanggil CLI sekali. Timeout/receipt ambigu tidak diulang, audit tanpa rahasia.
 Delegasi multi-agent penuh lewat Orca ditunda sampai read-only dapat ditegakkan; bantuan Codex terisolasi tersedia
 sebagai irisan aman. Tidak ada kewajiban bot Orca untuk menjalankan Claudia. Runtime/login nyata tetap gerbang uji pemilik.
+
+### ADR-15 — Pagar keamanan ditegakkan dua lapis; klaim "injeksi tidak bisa lewat" dicabut
+
+Mengganti kalimat terakhir ADR-11 ("Prompt injection dari muatan tidak bisa melewati approval…") dan mempertegas ADR-03
+serta ADR-06. Analisa independen ([dokumen 13](13-analisa-kekurangan.md), bagian I) menunjukkan klaim itu terlalu kuat:
+agent bekerja di folder persona dengan izin tulis, sementara izinnya dihitung dari `persona.yaml` di folder yang sama;
+`WebFetch`/`WebSearch` dan navigasi browser selalu terbuka; `Read` tidak dibatasi; tool browser dipagari dengan daftar hitam.
+Penyerang yang dipikirkan: agent yang terkena instruksi titipan dari halaman web, dokumen, lampiran, atau muatan webhook.
+
+**Keputusan.** Setiap pagar punya dua lapis yang tidak saling bergantung: daftar tool yang ditegakkan Claude Code, dan
+pemeriksaan di sisi Claudia yang tetap berlaku walau lapis pertama jebol.
+
+| Pagar | Ditegakkan lewat daftar tool / pengaturan Claude Code | Ditegakkan di sisi Claudia |
+| --- | --- | --- |
+| I1 Berkas aturan persona | `--disallowedTools` dan `.claude/settings.json`: `Edit(/persona.yaml)`, `/policy.yaml`, `/rules/**`, `/.claude/**`, `/.mcp.json`, `/CLAUDE.md`, `/CLAUDE.local.md`, `/.gitignore`, `/.git/**`, `/ingatan.md`. `Write(*)`/`Edit(*)` hanya di folder kerja. `Bash` ditolak kecuali pemilik menulis polanya di `policy.auto`. `--setting-sources user,project` (tanpa `local`). | `persona/guard.ts`: izin dihitung dari **commit tepercaya** (hash disimpan di database, di luar folder persona), bukan dari berkas di disk. Di awal dan akhir setiap run berkas aturan dibandingkan dengan commit itu; yang berbeda disalin ke `~/claudia/karantina`, dikembalikan, dicatat `persona.tampered`, dan pemilik diberi tahu. Commit yang bukan buatan Claudia tidak dipercaya. Persona tanpa riwayat git **tidak dijalankan**. `ingatan.md` ditulis ulang dari database sebelum run. |
+| I2 Jalan keluar data | Misi data pribadi (`private_data: true`, atau kosong + memakai profil sensitif): `WebFetch` dan `WebSearch` masuk `--disallowedTools`. | Playwright MCP profil sensitif (dan semua profil pada misi data pribadi) dijalankan dengan `--allowed-origins`: host `login_url`/`check_url`, `allowed_domains` + subdomain, dan enam CDN katalog tertutup (`STATIC_ASSET_HOSTS`). `--no-webmcp` selalu. |
+| I3 Baca | Aturan tolak `Read(...)` untuk `config.json`, berkas rahasia, database, `runs/`, `logs/`, `backups/`, `accounts/`, `whatsapp-auth/`, `browser-profiles/`, `karantina/`, `interviews/`, folder persona lain, dan Arsip `pribadi/`; dibuat untuk path apa adanya dan path aslinya. `--settings` per sesi: `blockReadsOutsideWorkingDirectories` dan `blockWritesOutsideWorkingDirectories`; Arsip bersama dibuka dengan `--add-dir` dan ditutup untuk tulis. Sesi wawancara memakai pagar yang sama dengan folder kerja = folder wawancara itu. | Folder data `0700`; `whatsapp-auth` `0700`; doctor memeriksa izin berkas. Dokumen "jangan kirim ke AI" tidak diindeks dan tidak ditulis ke `INDEX.md`, jadi tool `search_knowledge` tidak pernah mengembalikannya. |
+| I4 Tool browser | Izin per tool, tidak pernah per server: baca (13 tool) selalu; tulis (11 tool) hanya setelah approval di profil sensitif; `browser_run_code_unsafe` tidak pernah. Tool yang tidak digolongkan tidak diizinkan sama sekali. | Tes unit gagal bila daftar tool versi yang dipin (`test/fixtures/playwright-mcp-tools.json`) memuat tool yang belum digolongkan. Menaikkan versi berarti memperbarui fixture dan golongannya. |
+
+**Yang sengaja tidak diklaim (sisa risiko).**
+
+1. *Bash tidak bisa dipagari per path.* Aturan `Read`/`Edit` berlaku untuk file tool dan perintah yang dikenali Claude
+   Code (`cat`, `sed`, pengalihan), tetapi subproses (`npm test`, `python`, skrip) bisa membaca dan menulis apa saja atas
+   nama pengguna Mac, termasuk `config.json`, database (jangkar commit tepercaya), dan dokumen bertanda. Karena itu Bash
+   ditolak bawaan dan hanya terbuka lewat pola yang ditulis pemilik. Persona seperti itu (role pack `developer`) hanya
+   dilindungi penjaga persona untuk berkas aturannya; doctor menandainya (`pagar-bash`) dan layar privasi menyebutnya.
+   Jangan memberi pola Bash ke persona yang memegang data pribadi. Sandbox Claude Code belum dipakai.
+2. *`--allowed-origins` bukan batas keamanan penuh.* Menurut Playwright MCP sendiri, pengalihan (redirect) dari server
+   tidak ikut diperiksa. Ini pengurang risiko: halaman stasiun yang sah tetap bisa mengalihkan ke luar.
+3. *Navigasi GET di dalam domain stasiun tetap terbuka.* `browser_navigate` termasuk tool baca; portal lama yang
+   mengubah data lewat tautan GET masih bisa terpicu tanpa approval. Yang dibatasi hanya domainnya.
+4. *Percakapan (run tanpa misi) tidak dianggap data pribadi.* `WebFetch`/`WebSearch` tetap menyala saat pemilik mengobrol
+   dengan persona, walau persona itu punya stasiun sensitif. Menutupnya berarti mematikan pencarian web di semua
+   obrolan; keputusan itu ditunda sampai ada tanda "data pribadi" per percakapan.
+5. *Profil tidak sensitif tidak dibatasi domainnya* di luar misi data pribadi, dan tool tulisnya terbuka tanpa approval
+   (perilaku lama, pilihan pemilik saat menandai profil).
+6. *Enam CDN aset statis* boleh diminta browser yang dibatasi. Syaratnya katalog tertutup milik satu pengelola dan
+   pihak luar tidak bisa membaca permintaannya; `cdn.jsdelivr.net` dan `unpkg.com` sengaja tidak masuk.
+7. *Jangkar pertama memakai kepercayaan-saat-pertama.* Persona dari versi lama dipercaya pada commit yang ada saat
+   pertama kali diperiksa.
+8. *Semua yang dibaca agent tetap dikirim ke Anthropic.* Pagar di atas mengatur apa yang boleh dibaca dan ke mana boleh
+   keluar, bukan apa yang diproses layanan AI. Layar privasi (setup web, asisten penyiapan Mac, Pengaturan → Keamanan,
+   README) menyatakannya terus terang.
+9. *Belum diuji dengan Claude Code asli.* Sintaks aturan izin diambil dari dokumen resmi (code.claude.com: permissions,
+   settings reference, CLI reference) dan diuji dengan claude palsu. Daftar uji nyata ada di
+   [dokumen 08](08-pengujian.md), bagian "Pagar keamanan (Fase S)". Sampai daftar itu dicentang, pagar lapis pertama
+   berstatus "dirancang sesuai dokumen", bukan "terbukti".
+
+**Konsekuensi.** Suntingan tangan pada `persona.yaml` tidak lagi berlaku dengan sendirinya: pemilik menjalankan
+`claudia persona terapkan <id>`, atau mengubah lewat web UI. Memulihkan database saja ke cadangan yang lebih lama dari
+folder persona membuat persona dimundurkan ke commit tepercaya yang lama (perubahan barunya masuk karantina). Persona
+butuh git; tanpa git run ditolak dengan pesan yang menyebut cara memperbaikinya. Menaikkan versi Playwright MCP wajib
+melewati tes golongan tool. Cadangan bisa dikunci sandi (`claudia backup --sandi`, AES-256-GCM, kunci dari scrypt, sandi
+tidak disimpan) dan hanya arsip terkunci yang boleh disalin ke lokasi kedua. Kalimat untuk pemilik: pagar Claudia
+**mengurangi** risiko instruksi titipan dan membuat pelanggaran terlihat; pagar itu bukan jaminan.
