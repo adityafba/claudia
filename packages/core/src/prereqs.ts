@@ -151,16 +151,18 @@ export async function preparePrereqs(opts: PrepareOptions = {}): Promise<PrereqP
         { kind: "new_cache", value: path.join(ctx.home, ".claude") },
         { kind: "new_file", value: path.join(ctx.home, ".claude.json") },
       ] : p.manifestValue && p.manifestKind?.startsWith("new_") ? [{ kind: p.manifestKind, value: p.manifestValue }] : [];
-      const absent = tracked.filter((f) => !ctx.exists(f.value));
+      // A dangling symlink still belongs to the owner, even when existsSync follows it to a missing target.
+      const absent = tracked.filter((f) => !ctx.exists(f.value) && !fs.lstatSync(f.value, { throwIfNoEntry: false }));
       const parents = new Set<string>();
       for (const entry of absent) {
         for (let dir = path.dirname(entry.value); dir.startsWith(ctx.home + path.sep) && !ctx.exists(dir); dir = path.dirname(dir)) parents.add(dir);
       }
       // Inventory first; an unreadable inventory must never claim ownership of existing packages.
-      const before = p.manifestKind === "brew_formula" ? ctx.probe(["brew", "list", "--formula", "-1"]) : undefined;
+      const brewGroup = p.manifestKind === "brew_formula" ? "--formula" : p.manifestKind === "brew_cask" ? "--cask" : undefined;
+      const before = brewGroup ? ctx.probe(["brew", "list", brewGroup, "-1"]) : undefined;
       const market = p.id.startsWith("plugin-") ? ctx.probe([ctx.claudeBin, "plugin", "marketplace", "list"]) : undefined;
       const pluginList = p.id.startsWith("plugin-") ? ctx.probe([ctx.claudeBin, "plugin", "list"]) : undefined;
-      const alreadyOwned = p.manifestKind === "brew_cask" ? ctx.probe(["brew", "list", "--cask", p.manifestValue!]).ok : p.id === "claude" ? ctx.probe([ctx.claudeBin, "--version"]).ok : false;
+      const alreadyOwned = p.id === "claude" && ctx.probe([ctx.claudeBin, "--version"]).ok;
       let ok = true;
       try {
         if (p.id === "speech-model") await (opts.downloadImpl ?? downloadSpeechModel)("small", () => {});
@@ -170,14 +172,14 @@ export async function preparePrereqs(opts: PrepareOptions = {}): Promise<PrereqP
           if (cmd[2] === "marketplace" && market?.ok) record("claude_marketplace", p.manifestValue!.split("@")[1]!, { source: cmd[4]! });
         }
         const after = context();
-        if (before?.ok) {
-          const installed = after.probe(["brew", "list", "--formula", "-1"]);
-          if (installed.ok) for (const formula of installed.out.trim().split(/\s+/).filter(Boolean)) if (!before.out.trim().split(/\s+/).includes(formula)) record("brew_formula", formula, formula === p.manifestValue ? {} : { dep_of: p.manifestValue });
+        if (before?.ok && brewGroup) {
+          const installed = after.probe(["brew", "list", brewGroup, "-1"]);
+          if (installed.ok) for (const name of installed.out.trim().split(/\s+/).filter(Boolean)) if (!before.out.trim().split(/\s+/).includes(name)) record(p.manifestKind!, name, name === p.manifestValue ? {} : { dep_of: p.manifestValue });
         }
         for (const dir of [...parents].sort((a, b) => a.length - b.length)) if (after.exists(dir)) record("new_dir", dir);
         for (const entry of absent) if (after.exists(entry.value)) record(entry.kind, entry.value);
         if (ok && p.check(after)) {
-          if (p.manifestKind && !p.manifestKind.startsWith("new_") && p.manifestKind !== "brew_formula" && !alreadyOwned && (p.manifestKind !== "claude_plugin" || pluginList?.ok)) record(p.manifestKind, p.manifestValue!);
+          if (p.manifestKind && !p.manifestKind.startsWith("new_") && !brewGroup && !alreadyOwned && (p.manifestKind !== "claude_plugin" || pluginList?.ok)) record(p.manifestKind, p.manifestValue!);
           emit(p, "ready", p.id === "codex" || p.id === "gemini" ? `Sudah terpasang. Jalankan ${p.id} di Terminal untuk login sendiri, lalu uji di Tim bantuan AI.` : "Sudah siap");
         } else { failed.add(p.id); emit(p, "error", "Belum berhasil disiapkan. Periksa lagi atau ulangi pemasangan."); }
       } catch { failed.add(p.id); emit(p, "error", "Pemasangan belum selesai. Periksa koneksi lalu coba lagi."); }

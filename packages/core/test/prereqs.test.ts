@@ -118,6 +118,9 @@ describe("perlengkapan bersama", () => {
     // Binary missing, but Homebrew already owns the package: no new formula is recorded.
     await preparePrereqs({ context: m.context, manifestFile: m.manifestFile, id: "poppler", spawnImpl: m.spawn });
     expect(readManifest(m.manifestFile)?.some((e) => e.value === "poppler") ?? false).toBe(false);
+    const context = () => ({ ...m.context(), probe: (cmd: PrereqCommand) => cmd.includes("--cask") ? { ok: false, out: "" } : m.probe(cmd) });
+    await preparePrereqs({ context, manifestFile: m.manifestFile, id: "chrome", spawnImpl: m.spawn });
+    expect(readManifest(m.manifestFile)?.some((e) => e.kind === "brew_cask") ?? false).toBe(false);
     fs.rmSync(m.home, { recursive: true, force: true });
   });
   it("kegagalan pemasangan menghentikan kebutuhan turunannya dan nama asing ditolak", async () => {
