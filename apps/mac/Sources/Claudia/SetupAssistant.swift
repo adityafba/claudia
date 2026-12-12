@@ -98,7 +98,7 @@ private struct SetupView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let titles = ["Halo, saya Claudia", "Mari berkenalan", "Siapkan mesin", "Hubungkan Claude Code",
                           "Izinkan saya membantu", "Mac yang selalu siap", "Bawa Claudia bersamamu", "Pilih tempat mengobrol",
-                          "Lindungi ruang kerjamu", "Ceritakan pekerjaanmu"]
+                          "Lindungi ruang kerjamu", PrivacySummary.title, "Ceritakan pekerjaanmu"]
 
     var body: some View {
         ZStack {
@@ -111,7 +111,7 @@ private struct SetupView: View {
                         .tracking(2.4)
                         .foregroundStyle(ClaudiaTokens.star)
                     Spacer()
-                    Text("\(step) dari 10")
+                    Text("\(step) dari \(titles.count)")
                         .font(.system(size: 13).monospacedDigit())
                         .foregroundStyle(ClaudiaTokens.textSecondary)
                 }.padding(.bottom, 28)
@@ -181,7 +181,7 @@ private struct SetupView: View {
             Text("Semua langkah boleh dilewati. Kamu bisa kembali lewat menu Claudia.").foregroundStyle(ClaudiaTokens.textSecondary)
         case 2:
             Text("Kita akan memakai Bahasa Indonesia.")
-            Text("Isi nama pemilik di Pengaturan agar semua persona mengenalmu. Data dan pengaturanmu tersimpan di Mac ini.").foregroundStyle(.secondary)
+            Text("Isi nama pemilik di Pengaturan agar semua persona mengenalmu. Pengaturanmu tersimpan di Mac ini; apa saja yang dikirim ke AI dijelaskan di langkah \(titles.count - 1).").foregroundStyle(.secondary)
             action("Isi nama di Pengaturan", symbol: "person.crop.circle") { app.openMain("/mesin/pengaturan") }
         case 3:
             Text("Claudia bekerja lewat dua layanan lokal: mesin otomasi dan ruang kerja. Keduanya hanya menerima sambungan dari Mac ini.")
@@ -230,6 +230,14 @@ private struct SetupView: View {
             Text("Jika PIN sudah dibuat, kamu dapat menggantinya di Pengaturan. Aplikasi di Mac ini memakai sesi lokal yang tepercaya.").foregroundStyle(.secondary)
             action("Buka pengaturan PIN", symbol: "lock") { app.openMain("/login") }
             action("Ganti PIN yang sudah ada", symbol: "key") { app.openMain("/mesin/pengaturan") }
+        case 10:
+            Text(PrivacySummary.intro)
+            HStack(alignment: .top, spacing: 16) {
+                privacyList(PrivacySummary.staysTitle, PrivacySummary.stays, tint: ClaudiaTokens.teal300)
+                privacyList(PrivacySummary.sentTitle, PrivacySummary.sent, tint: ClaudiaTokens.gold300)
+            }
+            Text(PrivacySummary.limit).foregroundStyle(ClaudiaTokens.textSecondary)
+            action("Baca selengkapnya di Pengaturan", symbol: "hand.raised") { app.openMain("/pengaturan#privasi") }
         default:
             Text("Pekerjaan apa yang ingin kamu serahkan lebih dulu?")
             Text("Kita akan membuat persona pertamamu: peran yang mengenal pekerjaan, aturan, dan caramu bekerja.").foregroundStyle(.secondary)
@@ -240,6 +248,19 @@ private struct SetupView: View {
     private func status(_ title: String, ready: Bool) -> some View {
         Label(ready ? "\(title) · siap" : "\(title) · belum siap", systemImage: ready ? "checkmark.circle.fill" : "circle")
             .foregroundStyle(ready ? ClaudiaTokens.teal300 : ClaudiaTokens.textSecondary)
+    }
+    private func privacyList(_ title: String, _ items: [String], tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+            ForEach(items, id: \.self) { item in
+                Text("• \(item)").font(.system(size: 14)).foregroundStyle(ClaudiaTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(ClaudiaTokens.panelBg, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(ClaudiaTokens.panelBorder, lineWidth: 1))
     }
     private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) { Label(title, systemImage: symbol) }.controlSize(.large)
@@ -264,7 +285,7 @@ private struct SetupView: View {
             if !skipped.contains(step) { skipped.append(step) }
             UserDefaults.standard.set(skipped, forKey: "setupSkippedSteps")
         }
-        if step < 10 { step += 1 }
+        if step < titles.count { step += 1 }
         else { app.finishSetup(openPersona: !skipping) }
     }
 }

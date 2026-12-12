@@ -11,5 +11,5 @@ export interface PersonaDetail {
   };
   files: Record<string, string | null>;
 }
-export interface ArchiveDoc { name: string; size: number; modified: string }
+export interface ArchiveDoc { name: string; size: number; modified: string; private?: boolean }
 export interface SearchResult { title: string; path: string; snippet: string }

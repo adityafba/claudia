@@ -102,7 +102,7 @@ export function securityChecks(db: DB): Check[] {
       out.push({
         ...base, status: "warn",
         detail: `berubah di luar Claudia: ${ins.files.slice(0, 5).join(", ")}${ins.files.length > 5 ? `, dan ${ins.files.length - 5} lainnya` : ""}. Perubahan ini tidak dipakai dan dikembalikan saat run berikutnya.`,
-        fix: `Bila perubahan itu dari Anda: claudia persona terapkan ${id}. Bila bukan: claudia doctor --fix`,
+        fix: `Bila perubahan itu dari kamu: claudia persona terapkan ${id}. Bila bukan: claudia doctor --fix`,
         autofix: () => {
           const g = guardPersona(db, id, { when: "check" });
           if (g.error) throw new Error(g.error);

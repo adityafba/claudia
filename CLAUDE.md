@@ -40,7 +40,7 @@ jangan mengganti clock internal atau menaikkan dependensi hanya untuk menyembuny
 
 | Lokasi | Isi |
 | --- | --- |
-| `packages/core/src/` | Semua logika. `runner/execute.ts` (satu run), `worker.ts`, `scheduler.ts`, `approvals.ts`, `policy.ts` (izin tool), `gen/` (role pack, generator persona, interview), `doctor.ts`, `update.ts` (pembaruan bertahap + rollback) |
+| `packages/core/src/` | Semua logika. `runner/execute.ts` (satu run), `worker.ts`, `scheduler.ts`, `approvals.ts`, `policy.ts` (izin tool + aturan tolak path), `persona/guard.ts` (penjaga berkas aturan), `gen/` (role pack, generator persona, interview), `privacy.ts`, `backup.ts`, `doctor.ts`, `update.ts` (pembaruan bertahap + rollback) |
 | `packages/core/test/` | `unit.test.ts`, `flow.test.ts` (alur end-to-end), `fake-claude.mjs` |
 | `packages/mcp/src/` | Server MCP `claudia` (tool untuk agent) + `addons/second-opinion.ts` |
 | `apps/daemon/src/` | `server.ts` (API Fastify), `gateway/` (Telegram, WhatsApp, perintah chat), `main.ts` |
@@ -54,16 +54,22 @@ jangan mengganti clock internal atau menaikkan dependensi hanya untuk menyembuny
 
 1. **Approval ditegakkan lewat tool, bukan prompt.** Tool tulis untuk profil browser sensitif dan pola `policy.approval`
    harus ada di `--disallowedTools` pada fase `normal` dan `dry`. Hanya fase `approved` yang membukanya. Lihat `policy.ts`.
+   Izin browser diberikan per tool (daftar putih), tidak pernah per server; tool baru wajib digolongkan di `policy.ts`
+   (tes `security.test.ts` gagal bila belum). Aturan tolak `fenceRules()` wajib ada di semua fase dan di sesi wawancara.
 2. **Run fase `approved` tidak pernah di-retry otomatis.** Eksekusi yang terputus berstatus `uncertain` dan pemilik diberi tahu.
 3. **Perpindahan status run hanya lewat `transition()`** (`runs/repo.ts`), yang memvalidasi state machine di `runs/state.ts`.
 4. **File persona adalah sumber kebenaran.** Database hanya cerminan; perubahan persona selalu lewat `writePersona()`
-   (validasi Zod + `validateReferences`) lalu commit git.
+   (validasi Zod + `validateReferences`) lalu commit git. Yang berlaku adalah versi yang di-commit `writePersona()`
+   (`loadPersona()` membaca commit itu): berkas aturan yang berubah di luar itu dikembalikan `guardPersona()` dan
+   tidak pernah dipakai untuk menghitung izin (ADR-15). Suntingan tangan diterapkan dengan `claudia persona terapkan <id>`.
 5. **Rahasia tidak pernah ditulis ke folder persona atau log.** Pakai `secrets()` (Keychain di macOS).
 6. **Token API tidak pernah sampai ke browser.** Semua panggilan UI lewat proxy `app/api/d/[...path]`; rute `/internal/*` tertutup.
 7. **Password situs tidak pernah disimpan atau diketik oleh Claudia.** Login selalu manual (`openLoginWindow`).
 8. **Semua yang mendengarkan jaringan hanya di `127.0.0.1`.** Akses jauh lewat `tailscale serve`.
 9. **Migrasi database hanya ditambah, tidak pernah diubah** (`db.ts` `MIGRATIONS`).
 10. **Teks antarmuka berbahasa Indonesia**, sederhana, tanpa istilah teknis di layar utama. Lihat `docs/03-desain-rasi.md` (Glosarium).
+11. **Jangan menulis "semua data tetap di Mac".** Isi yang dibaca agent dikirim ke Anthropic. Teks privasi punya satu
+    sumber: `packages/core/src/privacy.ts` (ringkasan Mac: `apps/mac/Sources/Claudia/Support/PrivacySummary.swift`). Lihat ADR-15.
 
 ## Konvensi
 

@@ -105,10 +105,15 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
       return transition(db, run.id, "failed", { error, finished_at: nowIso(), log_path: logPath });
     }
     persona = loadPersona(run.persona_id);
-    // ingatan.md dimuat CLAUDE.md tetapi tidak ada di git: tulis ulang dari database supaya isi titipan tidak terbawa.
-    renderMemoryFiles(db, [run.persona_id]);
   } catch (e) {
     return transition(db, run.id, "failed", { error: (e as Error).message, finished_at: nowIso(), log_path: logPath });
+  }
+
+  // ingatan.md dimuat CLAUDE.md tetapi tidak ada di git: tulis ulang dari database supaya isi titipan tidak terbawa.
+  try {
+    renderMemoryFiles(db, [run.persona_id]);
+  } catch (e) {
+    log.warn({ err: (e as Error).message }, "ingatan.md tidak bisa ditulis ulang");
   }
 
   // Profil login yang dibutuhkan job harus aktif; bila kedaluwarsa run diblokir, bukan gagal.

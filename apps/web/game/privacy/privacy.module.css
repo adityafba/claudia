@@ -1,0 +1,163 @@
+/* Penjelasan privasi: dipakai di gerbang sekali-tampil, Pengaturan → Keamanan, dan Setup & Doctor. */
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--color-text-primary);
+}
+
+.intro {
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-hairline);
+  border-radius: var(--radius-md);
+  background: var(--panel-surface-subtle);
+}
+
+.group[data-kind="sent"] {
+  border-color: color-mix(in srgb, var(--color-gold-500) 40%, transparent);
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.group[data-kind="stays"] .groupTitle {
+  color: var(--color-teal-300);
+}
+
+.group[data-kind="sent"] .groupTitle {
+  color: var(--color-gold-300);
+}
+
+.list {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.warn {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-status-warn) 45%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-status-warn) 10%, var(--color-space-1));
+  color: var(--color-gold-300);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+/* ---------- Gerbang sekali-tampil ---------- */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-toast);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(5, 7, 13, 0.82);
+}
+
+.dialog {
+  width: min(860px, 100%);
+  max-height: calc(100dvh - 2 * var(--space-4));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-space-2);
+  box-shadow: var(--panel-shadow);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.dialogHead {
+  padding: var(--space-5) var(--space-5) var(--space-3);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  color: var(--color-text-primary);
+}
+
+.dialogBody {
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-5) var(--space-4);
+}
+
+.dialogBody:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: -2px;
+}
+
+.dialogFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-line-faint);
+}
+
+.footNote {
+  margin: 0;
+  flex: 1 1 240px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-status-bad);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 640px) {
+  .dialogHead,
+  .dialogBody,
+  .dialogFoot {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+  .dialogTitle {
+    font-size: var(--font-size-lg);
+  }
+}

@@ -184,9 +184,9 @@ export function guardPersona(db: DB, id: string, ctx: GuardContext): GuardResult
     const where = ctx.when === "end" && ctx.runId ? `saat run #${ctx.runId} berjalan` : "di luar Claudia";
     void notifier.owner(
       `⚠️ Berkas aturan persona "${id}" berubah ${where} (${list}). ` +
-        "Claudia mengembalikannya ke versi terakhir yang Anda simpan dan tidak memakai perubahan itu." +
+        "Claudia mengembalikannya ke versi terakhir yang kamu simpan dan tidak memakai perubahan itu." +
         (quarantine ? ` Salinan perubahannya ada di ${quarantine}.` : "") +
-        " Jika perubahan itu memang dari Anda, ulangi lewat halaman Persona.",
+        " Jika perubahan itu memang dari kamu, ulangi lewat halaman Persona.",
     );
   }
   return { verified: true, changed, quarantine: changed.length ? quarantine : undefined };

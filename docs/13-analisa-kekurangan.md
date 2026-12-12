@@ -131,6 +131,18 @@ Prioritas: **P0** = memblokir pemakaian oleh orang awam atau merusak janji inti;
 | I5 | README bagian Keamanan (`README.md:237-244`) tidak menyebut bahwa isi dokumen, halaman situs, dan chat dikirim ke layanan Claude untuk diproses. Semua jaminan yang ditulis bersifat lokal (127.0.0.1, Keychain). | Dosen dan pemilik usaha memegang data pribadi orang lain (UU PDP) dan tidak diberi tahu ke mana data itu pergi. | P1 | Satu layar jujur saat penyiapan: apa yang tetap di Mac, apa yang dikirim ke Claude, dan cara mengecualikan dokumen. |
 | I6 | Sesi WhatsApp disimpan sebagai berkas di `~/claudia/whatsapp-auth` (`whatsapp.ts:27`), bukan Keychain. Cadangan memuat `config.json` beserta token tanpa enkripsi dan berada di disk yang sama (`core/backup.ts:19`). Rotasi token codex-multi-auth masih terbuka (`docs/11-rencana-produk.md:48`). | Risiko kecil pada mesin satu orang, tetapi cadangan tidak menolong bila disk rusak. | P2 | Cadangan terenkripsi ke lokasi kedua; selesaikan rotasi token. |
 
+**Status bagian I setelah Fase S (2026-12-12, [ADR-15](09-keputusan.md)).** Tabel di atas dibiarkan sebagai catatan
+temuan; nomor barisnya merujuk kode sebelum perbaikan.
+
+| # | Status | Yang dikerjakan | Yang tersisa |
+| --- | --- | --- | --- |
+| I1 | Diperbaiki, belum diuji dengan Claude asli | Izin dihitung dari commit tepercaya (`core/persona/guard.ts`); berkas aturan yang berubah dikarantina, dikembalikan, dicatat `persona.tampered`, pemilik diberi tahu; aturan tolak `Edit(...)` di semua fase dan di `.claude/settings.json`; Bash ditolak bawaan; persona tanpa git ditolak. | Uji nyata bahwa Claude Code menolak `Edit`/`Write` ke berkas aturan. Persona dengan pola Bash hanya dilindungi penjaga persona. |
+| I2 | Dikurangi, bukan ditutup | `private_data` per misi (kosong + profil sensitif = pribadi) mematikan `WebFetch`/`WebSearch`; `--allowed-origins` untuk profil sensitif; `allowed_domains` di skema profil; ADR-15 mencabut klaim ADR-11. | Redirect server tidak diperiksa Playwright MCP; navigasi GET di domain stasiun tetap tanpa approval; obrolan tanpa misi tidak dianggap pribadi. |
+| I3 | Diperbaiki, belum diuji dengan Claude asli | Aturan tolak `Read(...)` untuk konfigurasi, rahasia, database, log, cadangan, akun, sesi WhatsApp, profil browser, persona lain, wawancara; blokir baca/tulis di luar folder kerja; pagar yang sama untuk sesi wawancara; doctor `pagar-sesi`, `pagar-folder`, `izin-berkas`. | Uji nyata; Claude Code < 2.1.314 mengabaikan blokir folder kerja (doctor memperingatkan). |
+| I4 | Diperbaiki | Daftar putih per tool dari `tools/list` versi 0.0.87; tes gagal bila ada tool tak tergolong; `browser_run_code_unsafe` selalu ditutup; `browser_network_request` digerbang. | Cocokkan fixture dengan `tools/list` di Mac mini saat versi dinaikkan. |
+| I5 | Diperbaiki | Layar privasi satu sumber (`core/privacy.ts`): gerbang sekali-tampil di web, langkah di asisten penyiapan Mac, Pengaturan → Keamanan, README. Tanda Arsip "Jangan kirim ke AI" (folder `knowledge/pribadi/`, tidak diindeks, ditolak file tool). | Belum ada tanda "data pribadi" per misi di layar; nilainya otomatis dari profil sensitif. |
+| I6 | Diperbaiki sebagian | `claudia backup --sandi` (AES-256-GCM, scrypt, sandi tidak disimpan), `--ke` lokasi kedua, `restore --sandi`; folder data dan `whatsapp-auth` `0700`. | Cadangan harian otomatis (database saja) tetap tidak terkunci karena sandi tidak disimpan; sesi WhatsApp tetap berkas, bukan Keychain; rotasi token codex-multi-auth. |
+
 ### J. Biaya dan kuota
 
 | # | Masalah konkret (bukti) | Dampak bagi pemilik | Prio | Usulan singkat |
@@ -220,7 +232,7 @@ Gabungan dari `docs/08-pengujian.md:234-281`, `docs/bukti/e2e-akhir.md:192-194`,
 - `--allowedTools` tingkat server dan `--disallowedTools` per tool benar-benar memblokir; `--strict-mcp-config` mengabaikan `.mcp.json`.
 - Id plugin dan marketplace (`claude-mem@thedotmack`, superpowers, caveman); `enabledPlugins` per persona dihormati.
 - Event kuota (`rate_limit_event`, `error: rate_limit`, 429) benar muncul dan `resetsAt` sesuai.
-- ★ Agent bisa atau tidak menulis `persona.yaml` dan `.claude/settings.json` (I1) serta membaca `~/claudia/config.json` dan persona lain (I3).
+- ★ Agent bisa atau tidak menulis `persona.yaml` dan `.claude/settings.json` (I1) serta membaca `~/claudia/config.json` dan persona lain (I3). Setelah Fase S pagar ini ada; buktinya dengan Claude asli ada di `docs/08-pengujian.md`, bagian "Pagar keamanan (Fase S)".
 - ★ Mutu wawancara dan ekstraksi dengan Claude asli: belum pernah ada satu persona pun yang lahir dari Claude asli.
 
 **Browser dan situs**

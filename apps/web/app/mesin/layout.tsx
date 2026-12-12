@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { isAuthed } from "@/lib/server";
 import Nav from "@/components/Nav";
 import { Footer } from "@/game/ui/Footer";
+import { PrivacyGate } from "@/game/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {children}
         <Footer />
       </main>
+      <PrivacyGate />
     </div>
   );
 }
