@@ -40,3 +40,4 @@ export * from "./update.js";
 export * from "./update-trial.js";
 export * from "./install-manifest.js";
 export * from "./uninstall.js";
+export * from "./gen/mission-form.js";

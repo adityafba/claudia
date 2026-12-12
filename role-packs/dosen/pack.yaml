@@ -7,6 +7,9 @@ automation_ideas:
   - Hitung nilai akhir sesuai bobot lalu input ke sistem akademik (dengan approval)
   - Pengingat mahasiswa bimbingan yang lama tidak bimbingan
   - Draf RPS, soal, atau laporan kinerja dari templat kampus
+limitations:
+  - Klik dan isi formulir di SIAKAD/e-learning dikunci demi keamanan; input nilai hanya setelah kamu setujui dan bisa jadi tetap perlu kamu lakukan sendiri.
+  - Hitungan nilai tetap ditampilkan untuk kamu periksa sebelum dipakai.
 roles:
   - id: asisten-akademik
     title: Asisten akademik
@@ -117,9 +120,30 @@ defaults:
       agent: pemeriksa-tugas
       prompt: Rekap tugas yang masuk minggu lalu per kelas (masuk, belum, terlambat), lalu kirim ringkasannya ke pemilik.
       approval: policy
+      contract:
+        sources: ["sistem e-learning/akademik kampus yang disebut di persona (profil browser login)", "knowledge/ daftar kelas"]
+        steps:
+          - "Buka daftar tugas minggu lalu per kelas"
+          - "Tandai mahasiswa yang sudah, belum, dan terlambat mengumpulkan"
+          - "Susun tabel per kelas"
+        output: "Tabel per kelas (kelas, tugas, masuk, belum, terlambat) dan CSV di hasil/rekap-tugas-<tanggal>.csv"
+        recipient: "pemilik"
+        approval_points: []
+        on_failure: "Laporkan kelas yang tidak bisa dibuka dan alasannya; jangan menebak angka"
     - id: input-nilai
       title: Input nilai
       trigger: manual
       agent: asisten-nilai
       prompt: Siapkan nilai akhir kelas yang diminta dan input ke sistem akademik setelah disetujui.
       approval: required
+      contract:
+        sources: ["CSV komponen nilai di knowledge/ atau hasil/", "bobot nilai di knowledge/"]
+        steps:
+          - "Hitung nilai akhir sesuai bobot dan tunjukkan rumusnya"
+          - "Siapkan tabel NIM, nama, komponen, akhir, huruf"
+          - "Minta approval dengan pratinjau tabel"
+          - "Input ke sistem akademik hanya setelah disetujui"
+        output: "Tabel nilai + laporan baris yang berhasil/gagal diinput"
+        recipient: "pemilik"
+        approval_points: ["input atau ubah nilai di sistem akademik"]
+        on_failure: "Berhenti, simpan tabel di hasil/, dan laporkan baris yang gagal"

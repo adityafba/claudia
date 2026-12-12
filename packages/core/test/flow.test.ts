@@ -388,21 +388,25 @@ describe("interview → persona", () => {
     const t1 = await interviewTurn({ db, config, runClaudeImpl: async () => okResult({ resultText: "Halo! Ceritakan usahamu." }) }, iv.id, "mulai");
     expect(t1.stage).toBe(1);
     const t2 = await interviewTurn(
-      { db, config, runClaudeImpl: async () => okResult({ resultText: "<ringkasan>Kedai kopi, 2 karyawan</ringkasan>\n[[BABAK_SELESAI:1]]\nSekarang ceritakan harimu." }) },
+      { db, config, runClaudeImpl: async () => okResult({ resultText: "Sekarang ceritakan harimu.\n[[SLOT:siapa_dilayani=terisi|pekerja kantor sekitar]]\n[[SLOT:konteks_usaha=terisi|kedai kopi, 2 karyawan]]\n<ringkasan>Kedai kopi, 2 karyawan</ringkasan>\n[[BABAK_SELESAI:1]]" }) },
       iv.id,
       "Kedai kopi kecil",
     );
     expect(t2.stage).toBe(2);
     expect(t2.reply).not.toContain("BABAK_SELESAI");
 
+    const contract = (approval_points: string[] = []) => ({
+      sources: ["ekspor pesanan di knowledge/pesanan.csv"], steps: ["Buka daftar pesanan", "Rangkum"], output: "Tabel ringkas",
+      recipient: "pemilik", approval_points, on_failure: "Laporkan ke pemilik",
+    });
     const json = {
       name: "Toko Kopi",
       summary: "Kedai kopi kecil",
       browser_profiles: [{ id: "seller", label: "Seller center", login_url: "https://seller.example.com/login" }],
       jobs: [
-        { id: "rekap-harian", title: "Rekap harian", trigger: "schedule", schedule: "setiap hari 21:00", agent: "rekap-penjualan", prompt: "rekap", requires_profiles: ["seller"] },
-        { id: "balas", title: "Balas pelanggan", trigger: "manual", agent: "layanan-pelanggan", prompt: "balas", approval: "required" },
-        { id: "pesanan-masuk", title: "Pesanan masuk", trigger: "event", event: { source: "webhook", max_per_hour: 20 }, prompt: "Rangkum pesanan masuk", approval: "required" },
+        { id: "rekap-harian", title: "Rekap harian", trigger: "schedule", schedule: "setiap hari 21:00", agent: "rekap-penjualan", prompt: "rekap", requires_profiles: ["seller"], contract: contract() },
+        { id: "balas", title: "Balas pelanggan", trigger: "manual", agent: "layanan-pelanggan", prompt: "balas", approval: "required", contract: contract(["kirim balasan"]) },
+        { id: "pesanan-masuk", title: "Pesanan masuk", trigger: "event", event: { source: "webhook", max_per_hour: 20 }, prompt: "Rangkum pesanan masuk", approval: "required", contract: contract() },
       ],
     };
     let calls = 0;

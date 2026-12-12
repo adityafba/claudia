@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import Handlebars from "handlebars";
 import YAML from "yaml";
 import { paths, writeFileAtomic } from "../paths.js";
-import { PersonaSpecSchema, formatZodError, type PersonaSpec } from "../persona/schema.js";
+import { PersonaSpecSchema, formatZodError, jobRunPrompt, type PersonaSpec } from "../persona/schema.js";
 import { personaDir, syncPersonaToDb } from "../persona/store.js";
 import { templatePath, type RolePack } from "./rolepacks.js";
 import { enabledPluginsFor } from "../plugins.js";
@@ -241,7 +241,7 @@ export function enqueueDryRuns(db: DB, spec: PersonaSpec): number[] {
           jobId: j.id,
           source: "manual",
           phase: "dry",
-          prompt: `[DRY-RUN] ${j.agent ? `Gunakan agent "${j.agent}". ` : ""}${j.prompt}\n\nIni uji kering: baca dan rangkum apa yang AKAN kamu lakukan, tanpa aksi keluar.`,
+          prompt: `[DRY-RUN] ${jobRunPrompt(j)}\n\nIni uji kering: baca dan rangkum apa yang AKAN kamu lakukan, tanpa aksi keluar.`,
           priority: 60,
           maxRetries: 0,
         }).id,

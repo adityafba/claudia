@@ -27,6 +27,20 @@ export const SkillSpecSchema = z.object({
   body: z.string(),
 });
 
+/**
+ * Kontrak misi: apa yang harus diketahui agar misi bisa jalan tanpa ditunggui.
+ * Wajib untuk misi hasil wawancara (ditegakkan di generator); opsional di skema agar persona lama tetap valid.
+ */
+export const MissionContractSchema = z.object({
+  sources: z.array(z.string().min(3)).min(1, "sebutkan minimal satu sumber data"),
+  steps: z.array(z.string().min(3)).min(2, "minimal dua langkah"),
+  output: z.string().min(3, "bentuk keluaran wajib diisi"),
+  recipient: z.string().min(2, "penerima hasil wajib diisi"),
+  approval_points: z.array(z.string()).default([]),
+  on_failure: z.string().min(3, "langkah bila gagal wajib diisi"),
+});
+export type MissionContract = z.infer<typeof MissionContractSchema>;
+
 export const JobSpecSchema = z.object({
   id,
   title: z.string(),
@@ -43,6 +57,7 @@ export const JobSpecSchema = z.object({
   }).optional(),
   agent: id.optional(),
   prompt: z.string().min(1),
+  contract: MissionContractSchema.optional(),
   approval: z.enum(["policy", "none", "required"]).default("policy"),
   timeout_sec: z.number().int().min(30).max(7200).optional(),
   retryable: z.boolean().default(true),
@@ -135,4 +150,21 @@ export type WorkingHours = z.infer<typeof WorkingHoursSchema>;
 /** Ringkas error zod menjadi pesan berbahasa Indonesia yang bisa dibaca. */
 export function formatZodError(e: z.ZodError): string {
   return e.issues.map((i) => `- ${i.path.join(".") || "(akar)"}: ${i.message}`).join("\n");
+}
+
+/** Prompt yang benar-benar dijalankan untuk sebuah job: agent, tujuan, lalu kontrak misi bila ada. */
+export function jobRunPrompt(job: { agent?: string; prompt: string; contract?: MissionContract }): string {
+  const head = `${job.agent ? `Gunakan agent "${job.agent}". ` : ""}${job.prompt}`;
+  const c = job.contract;
+  if (!c) return head;
+  return `${head}
+
+Kontrak misi:
+Sumber data: ${c.sources.join("; ")}
+Langkah:
+${c.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}
+Keluaran: ${c.output}
+Laporkan ke: ${c.recipient}
+Minta izin dulu sebelum: ${c.approval_points.length ? c.approval_points.join("; ") : "(tidak ada aksi keluar)"}
+Bila gagal: ${c.on_failure}`;
 }

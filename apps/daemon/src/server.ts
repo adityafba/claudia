@@ -15,7 +15,7 @@ import {
   listProfiles, openLoginWindow, checkSession,
   listAddonManifests, getAddonRow, configureAddon, testAddon, disableAddon, addonLoginCommand,
   runDoctor, summarize, backup, notifier, activeChannels, secrets, secretKeys, describeCron, resyncPersonas,
-  PAUSE_KEY, logger, paths, stepsFromLog,
+  PAUSE_KEY, logger, paths, stepsFromLog, jobRunPrompt,
 } from "@claudia/core";
 import type { Ctx } from "./context.js";
 import { registerSse, type SseOptions } from "./routes/sse.js";
@@ -224,8 +224,8 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       source: "manual",
       phase: dry ? "dry" : "normal",
       prompt: dry
-        ? `[DRY-RUN] ${job.agent ? `Gunakan agent "${job.agent}". ` : ""}${job.prompt}\n\nUji kering: rangkum apa yang AKAN dilakukan, tanpa aksi keluar.`
-        : `${job.agent ? `Gunakan agent "${job.agent}". ` : ""}${job.prompt}`,
+        ? `[DRY-RUN] ${jobRunPrompt(job)}\n\nUji kering: rangkum apa yang AKAN dilakukan, tanpa aksi keluar.`
+        : jobRunPrompt(job),
       priority: 70,
       maxRetries: dry ? 0 : ctx.config().runs.maxRetries,
     });

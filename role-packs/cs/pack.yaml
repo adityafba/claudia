@@ -7,6 +7,9 @@ automation_ideas:
   - Daftar percakapan yang belum dibalas melewati batas waktu
   - Ringkasan komplain yang perlu dieskalasi ke pemilik
   - Rekap tiket terbuka dan yang sudah selesai setiap sore
+limitations:
+  - Claudia belum tersambung ke WhatsApp atau Instagram pelangganmu; Claudia menyiapkan draf yang kamu kirim sendiri.
+  - Riwayat chat pelanggan perlu kamu ekspor atau lampirkan; Claudia belum bisa membacanya langsung.
 roles:
   - id: cs-whatsapp
     title: CS WhatsApp
@@ -104,3 +107,12 @@ defaults:
         Keluaran: tabel topik, jumlah, contoh pertanyaan, dan usulan tambahan FAQ.
         Laporkan ke pemilik. Jangan mengirim pesan ke pelanggan.
       approval: policy
+      contract:
+        sources: ["ekspor percakapan dan tiket minggu ini di knowledge/"]
+        steps:
+          - "Kelompokkan pertanyaan berdasarkan topik dan hitung jumlahnya"
+          - "Tandai pertanyaan yang belum ada jawabannya di FAQ"
+        output: "Tabel topik, jumlah, contoh pertanyaan, dan usulan tambahan FAQ"
+        recipient: "pemilik"
+        approval_points: ["kirim pesan ke pelanggan"]
+        on_failure: "Bila belum ada ekspor percakapan, minta pemilik melampirkannya"

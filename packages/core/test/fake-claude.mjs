@@ -96,7 +96,7 @@ if ((mode === "success" || mode === "interview") && fs.existsSync(metaFile) && f
       }));
     }
     if (prompt.startsWith("Perbaiki job berikut")) {
-      const json = prompt.split("JOB SAAT INI (JSON):\n")[1].split("\n\nSetiap prompt job")[0];
+      const json = prompt.split("JOB SAAT INI (JSON):\n")[1].split("\n\nSetiap job wajib")[0];
       const jobs = JSON.parse(json).map((j) => {
         const recurring = /pantau|rekap|harian|setiap|ringkasan|tiap/i.test(`${j.title} ${j.prompt}`);
         const risky = /kirim|balas|ubah|posting|publikasi/i.test(j.prompt);
@@ -105,7 +105,15 @@ if ((mode === "success" || mode === "interview") && fs.existsSync(metaFile) && f
           trigger: recurring ? "schedule" : j.trigger,
           schedule: recurring ? "setiap hari 08:00" : j.schedule,
           approval: risky ? "required" : j.approval === "none" ? "policy" : j.approval,
-          prompt: `Masukan: catatan kerja dan sumber data yang disebut pemilik di wawancara.\nLangkah:\n1. ${j.title}.\n2. Periksa hasilnya dan tandai hal yang perlu keputusan pemilik.\nKeluaran: ringkasan singkat dan tabel di hasil/${j.id}.csv.\nLaporkan ke pemilik. Kirim atau ubah apa pun hanya setelah disetujui (approval).`,
+          prompt: `${j.title}.`,
+          contract: {
+            sources: ["knowledge/contoh-data.csv dari lampiran pemilik"],
+            steps: [`${j.title}`, "Periksa hasilnya dan tandai hal yang perlu keputusan pemilik"],
+            output: `Ringkasan singkat dan tabel di hasil/${j.id}.csv`,
+            recipient: "pemilik",
+            approval_points: risky ? ["sebelum mengirim atau mengubah apa pun"] : [],
+            on_failure: "Laporkan ke pemilik sumber yang tidak terbaca, jangan menebak",
+          },
         };
       });
       okResult(JSON.stringify({ jobs }));
@@ -147,7 +155,7 @@ if ((mode === "success" || mode === "interview") && fs.existsSync(metaFile) && f
         ? `Baik, aku catat. ${next.hint}\n[[TANYA:${next.id}]]\n[[CAKUPAN:${pct}]]`
         : `Bab ${title.toLowerCase()} sudah cukup jelas. Ada yang mau ditambahkan?\n[[CAKUPAN:100]]`);
     }
-    const marks = open.map((x) => `[[SLOT:${x.id}=terisi]]`).join("\n");
+    const marks = open.map((x) => `[[SLOT:${x.id}=terisi|catatan latihan untuk ${x.id.replace(/_/g, " ")}]]`).join("\n");
     const roles = n === Number(stages[0][1])
       ? `\n<peran>${JSON.stringify([
           { id: "manajer-marketplace", title: "Manajer marketplace", summary: "Pantau toko online, pesanan, chat, dan stok setiap hari.", missions: ["Pantau pesanan Shopee dan Tokopedia setiap pagi", "Siapkan draf balasan chat pembeli", "Rekap stok harian dan stok menipis"], approvals: ["kirim balasan ke pembeli", "ubah harga atau stok"], pack: "marketplace" },

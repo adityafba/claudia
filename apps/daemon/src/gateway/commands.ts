@@ -1,6 +1,6 @@
 import {
   type DB, type Config, enqueueRun, listRuns, listApprovals, decideApproval, listPersonaIds, loadPersona,
-  STATUS_LABEL, kvGet, PAUSE_KEY, nowIso, audit, describeCron,
+  STATUS_LABEL, kvGet, PAUSE_KEY, nowIso, audit, describeCron, jobRunPrompt,
 } from "@claudia/core";
 import type { Worker } from "@claudia/core";
 
@@ -106,7 +106,7 @@ export function handleMessage(deps: ChatDeps, channel: string, sender: string, t
         personaId: pid,
         jobId: job.id,
         source: "chat",
-        prompt: `${job.agent ? `Gunakan agent "${job.agent}". ` : ""}${job.prompt}`,
+        prompt: jobRunPrompt(job),
         priority: 80,
         chatRef: `${channel}:${sender}`,
         maxRetries: deps.config().runs.maxRetries,

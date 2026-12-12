@@ -38,6 +38,8 @@ export const RolePackSchema = z.object({
   defaults: PersonaSpecSchema.partial().omit({ id: true, name: true }).default({}),
   /** gagasan otomasi yang boleh diusulkan bila relevan */
   automation_ideas: z.array(z.string()).default([]),
+  /** hal yang jujur belum bisa dikerjakan Claudia untuk profesi ini (disebut di wawancara, bukan dijanjikan) */
+  limitations: z.array(z.string()).default([]),
   /** contoh peran Claudia yang cocok untuk profesi ini (bahan usulan peran) */
   roles: z.array(RoleTemplateSchema).default([]),
 }).superRefine((p, ctx) => {

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { paths, assertId } from "../paths.js";
-import { PersonaSpecSchema, formatZodError, type PersonaSpec } from "./schema.js";
+import { PersonaSpecSchema, formatZodError, jobRunPrompt, type PersonaSpec } from "./schema.js";
 import type { DB } from "../db.js";
 
 export function personaDir(id: string): string {
@@ -54,7 +54,7 @@ export function syncPersonaToDb(db: DB, spec: PersonaSpec, cronOf: (schedule: st
     seen.add(j.id);
     const isScheduled = j.trigger === "schedule" && !!j.schedule;
     const cron = isScheduled ? cronOf(j.schedule!) : null;
-    const prompt = j.agent ? `Gunakan agent "${j.agent}". ${j.prompt}` : j.prompt;
+    const prompt = jobRunPrompt(j);
     db.prepare(
       `INSERT INTO jobs(id, persona_id, kind, cron, schedule_text, agent, prompt, approval_mode, timeout_sec, retryable,
          skip_if_missed, respect_working_hours, priority, requires_profiles, enabled)

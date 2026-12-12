@@ -5,6 +5,8 @@ automation_ideas:
   - Laporan harian perubahan repo dan PR terbuka
   - Review PR otomatis sebelum merge
   - Pecah PRD menjadi rencana kerja bertahap
+limitations:
+  - Push, merge, dan deploy selalu menunggu izinmu.
 roles:
   - id: penjaga-repo
     title: Penjaga repo
@@ -80,3 +82,13 @@ defaults:
       schedule: hari kerja 17:00
       prompt: Rangkum perubahan repo hari ini, PR terbuka, dan tes yang gagal. Kirim ke pemilik.
       approval: policy
+      contract:
+        sources: ["repo git di folder kerja persona", "PR terbuka di GitHub/GitLab yang disebut di persona"]
+        steps:
+          - "Rangkum commit hari ini"
+          - "Daftar PR terbuka dan statusnya"
+          - "Catat tes yang gagal"
+        output: "Ringkasan harian berpoin"
+        recipient: "pemilik"
+        approval_points: []
+        on_failure: "Laporkan sumber yang tidak bisa dibaca"

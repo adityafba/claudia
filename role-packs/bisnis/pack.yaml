@@ -7,6 +7,9 @@ automation_ideas:
   - Draf balasan pertanyaan pelanggan dari knowledge produk
   - Draf konten promosi mingguan
   - Analisis keputusan harga/promo dengan data penjualan
+limitations:
+  - Claudia belum tersambung langsung ke marketplace atau WhatsApp; data diambil dari berkas yang kamu berikan atau browser yang kamu loginkan.
+  - Tidak ada posting atau balasan ke pelanggan tanpa izinmu.
 roles:
   - id: admin-konten
     title: Admin konten
@@ -108,6 +111,16 @@ defaults:
       agent: rekap-penjualan
       prompt: Rekap pesanan dan omzet hari ini, lalu kirim ringkasannya ke pemilik.
       approval: policy
+      contract:
+        sources: ["kanal penjualan yang disebut di persona (seller center lewat profil browser, atau ekspor pesanan di knowledge/)"]
+        steps:
+          - "Kumpulkan pesanan hari ini dari tiap kanal"
+          - "Hitung jumlah pesanan, omzet, dan produk terlaris"
+          - "Catat anomali (pembatalan, retur, lonjakan)"
+        output: "Ringkasan singkat + CSV di hasil/rekap-<tanggal>.csv"
+        recipient: "pemilik"
+        approval_points: []
+        on_failure: "Laporkan kanal yang tidak terbaca; jangan mengisi angka yang tidak ditemukan"
       respect_working_hours: false
     - id: laporan-mingguan
       title: Laporan mingguan
@@ -116,4 +129,15 @@ defaults:
       agent: rekap-penjualan
       prompt: Buat laporan minggu ini - tren omzet, produk terlaris, stok menipis, dan tiga usulan tindakan.
       approval: policy
+      contract:
+        sources: ["CSV rekap harian di hasil/", "catatan stok pemilik di knowledge/"]
+        steps:
+          - "Gabungkan rekap harian minggu ini"
+          - "Hitung tren omzet dan produk terlaris"
+          - "Tandai stok menipis"
+          - "Tulis tiga usulan tindakan"
+        output: "Laporan mingguan singkat dengan tabel tren"
+        recipient: "pemilik"
+        approval_points: []
+        on_failure: "Sebutkan hari yang datanya hilang dan buat laporan dari data yang ada"
       respect_working_hours: false

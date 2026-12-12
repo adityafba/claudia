@@ -1,6 +1,6 @@
 /**
  * Pemeriksaan mutu job hasil ekstraksi wawancara: apakah prompt cukup konkret untuk dijalankan tanpa ditunggui
- * (masukan, langkah, format keluaran, tujuan laporan, titik approval), jadwal untuk tugas berulang,
+ * (kontrak misi: sumber, langkah, keluaran, penerima, titik izin, bila gagal), jadwal untuk tugas berulang,
  * dan profil browser untuk pekerjaan di situs berlogin. Murni heuristik — tidak memanggil Claude.
  */
 import type { PersonaSpec } from "../persona/schema.js";
@@ -12,19 +12,9 @@ export interface JobIssue {
   issues: string[];
 }
 
-export const MIN_PROMPT_CHARS = 160;
-
-const STEPS_RE = /(^|\n)\s*(\d+[.)]|[-•*])\s+\S/g;
-const INPUT_RE = /(masukan|sumber|ambil dari|dari (seller center|sistem|inbox|folder|spreadsheet|knowledge|email|situs))/i;
-const OUTPUT_RE = /(keluaran|format|tabel|csv|ringkasan|daftar|laporan|draf)/i;
-const REPORT_RE = /(laporkan|kirim(kan)? (ringkasan(nya)? )?ke pemilik|ke pemilik|simpan (di|ke) |hasil\/)/i;
 const RECURRING_RE = /\b(harian|mingguan|bulanan|setiap (hari|pagi|sore|malam|minggu|senin|selasa|rabu|kamis|jumat|sabtu|bulan)|tiap (hari|minggu|bulan|pagi|malam)|rutin)\b/i;
 const RISKY_RE = /\b(kirim|balas|posting|publikasi|unggah|submit|input nilai|ubah harga|ubah stok|hapus|bayar|transfer|batalkan|merge|deploy|push)\b/i;
-const APPROVAL_MENTION_RE = /(approval|persetujuan|disetujui|izin pemilik|setelah disetujui|minta izin)/i;
-
-function steps(prompt: string): number {
-  return [...prompt.matchAll(STEPS_RE)].length;
-}
+const VAGUE_SOURCE_RE = /^(data|sumber( data)?|internet|file|berkas|dokumen|sistem|situs|web|catatan|-)$/i;
 
 /** Daftar masalah per job. `onlyIds` membatasi pemeriksaan (mis. hanya job dari ekstraksi, bukan bawaan pack). */
 export function assessJobs(spec: PersonaSpec, onlyIds?: Set<string>): JobIssue[] {
@@ -37,20 +27,28 @@ export function assessJobs(spec: PersonaSpec, onlyIds?: Set<string>): JobIssue[]
   return out;
 }
 
+/** true bila job sama sekali tidak bisa dijalankan tanpa ditunggui (tanpa kontrak misi). */
+export function lacksContract(issues: string[]): boolean {
+  return issues.some((i) => i.startsWith("kontrak misi belum ada"));
+}
+
 export function assessJob(j: Job, spec: Pick<PersonaSpec, "browser_profiles">): string[] {
-  const p = j.prompt ?? "";
   const issues: string[] = [];
-  if (p.length < MIN_PROMPT_CHARS) issues.push(`prompt terlalu singkat (${p.length} karakter, minimal ${MIN_PROMPT_CHARS})`);
-  if (steps(p) < 2) issues.push("belum ada langkah bernomor");
-  if (!INPUT_RE.test(p)) issues.push("belum menyebut masukan/sumber data");
-  if (!OUTPUT_RE.test(p)) issues.push("belum menyebut format keluaran");
-  if (!REPORT_RE.test(p)) issues.push("belum menyebut ke mana hasil dilaporkan/disimpan");
-  if (j.trigger === "manual" && RECURRING_RE.test(`${j.title} ${p}`)) issues.push("tugas berulang tetapi tanpa jadwal (trigger schedule)");
-  if (RISKY_RE.test(p) && j.approval === "none") issues.push('aksi keluar (kirim/ubah/hapus) tetapi approval "none"');
-  if (RISKY_RE.test(p) && j.approval !== "none" && !APPROVAL_MENTION_RE.test(p)) issues.push("belum menyebut titik approval sebelum aksi keluar");
-  const text = `${j.title} ${p}`.toLowerCase();
+  const c = j.contract;
+  if (!c) {
+    issues.push("kontrak misi belum ada (sumber data, langkah, keluaran, penerima, titik izin, bila gagal)");
+  } else {
+    const vague = c.sources.filter((s) => VAGUE_SOURCE_RE.test(s.trim()) || s.trim().length < 6);
+    if (vague.length) issues.push(`sumber data terlalu umum: ${vague.join(", ")} (sebutkan berkas, folder, atau URL persis)`);
+    if (c.steps.length < 2) issues.push("langkah kurang dari dua");
+  }
+  const text = `${j.title} ${j.prompt} ${c ? [...c.steps, c.output].join(" ") : ""}`;
+  if (j.trigger === "manual" && RECURRING_RE.test(`${j.title} ${j.prompt}`)) issues.push("tugas berulang tetapi tanpa jadwal (trigger schedule)");
+  if (RISKY_RE.test(text) && j.approval === "none") issues.push('aksi keluar (kirim/ubah/hapus) tetapi approval "none"');
+  if (c && RISKY_RE.test(text) && c.approval_points.length === 0) issues.push("ada aksi keluar tetapi titik izin (approval_points) kosong");
+  const lower = `${text} ${c?.sources.join(" ") ?? ""}`.toLowerCase();
   for (const b of spec.browser_profiles) {
-    const mentioned = text.includes(b.id.toLowerCase()) || text.includes(b.label.toLowerCase());
+    const mentioned = lower.includes(b.id.toLowerCase()) || lower.includes(b.label.toLowerCase());
     if (mentioned && !j.requires_profiles.includes(b.id)) issues.push(`menyebut situs "${b.label}" tetapi requires_profiles tidak memuat "${b.id}"`);
   }
   return issues;
@@ -72,12 +70,14 @@ ${weak.map((w) => `- ${w.id}: ${w.issues.join("; ")}`).join("\n")}
 JOB SAAT INI (JSON):
 ${JSON.stringify(jobs, null, 2)}
 
-Setiap prompt job wajib memuat, dalam Bahasa Indonesia yang jelas:
-Masukan: dari mana data diambil.
-Langkah: minimal dua langkah bernomor.
-Keluaran: format hasil (tabel/CSV/ringkasan) dan nama file bila disimpan di hasil/.
-Laporkan ke pemilik (atau tujuan laporan di atas).
-Titik approval: sebutkan bahwa kirim/ubah/hapus hanya setelah disetujui, dan approval "required" untuk aksi keluar.
+Setiap job wajib punya "contract" yang lengkap, dalam Bahasa Indonesia yang jelas:
+{"sources": [berkas/folder/URL persis, mis. "knowledge/rekap-nilai.xlsx" atau "https://seller.shopee.co.id/portal/sale"],
+ "steps": [minimal dua langkah konkret],
+ "output": bentuk keluaran (tabel/CSV/ringkasan, nama file bila disimpan di hasil/),
+ "recipient": penerima hasil (mis. "pemilik lewat Telegram"),
+ "approval_points": [aksi yang wajib izin dulu; kosong hanya bila tidak ada aksi keluar],
+ "on_failure": apa yang dilakukan bila sumber tidak terjangkau atau data kosong}
+"prompt" berisi tujuan misi dalam satu-dua kalimat. Aksi keluar memakai approval "required".
 Tugas berulang memakai trigger "schedule" dengan jadwal seperti "setiap hari 08:00" atau "Senin 07:00".
 Pekerjaan di situs berlogin wajib mencantumkan id profilnya di requires_profiles (hanya id yang ada).
 Jangan mengubah id job. Keluarkan HANYA JSON {"jobs": [...]} berisi job yang diperbaiki.`;

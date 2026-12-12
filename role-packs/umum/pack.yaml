@@ -5,6 +5,8 @@ automation_ideas:
   - Ringkasan pagi dari sumber yang dipantau
   - Draf dokumen berulang dari templat
   - Pengingat tenggat
+limitations:
+  - Claudia bekerja lewat berkas, browser yang kamu loginkan sendiri, dan pesan ke kamu; tidak ada yang dikirim atas namamu tanpa izin.
 roles:
   - id: asisten-administrasi
     title: Asisten administrasi

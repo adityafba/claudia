@@ -15,12 +15,31 @@ export interface RoleChoice {
   approvals: string[];
   /** role pack yang slotnya ikut digali bila peran ini dipilih */
   pack?: string | null;
+  /** hal yang jujur belum bisa dikerjakan Claudia untuk peran ini */
+  limits?: string[];
+}
+
+export interface Attachment {
+  name: string;
+  /** relatif terhadap folder wawancara, mis. "lampiran/rekap.csv" */
+  path: string;
+  bytes: number;
+  at: string;
+  /** sudah diberitahukan ke pewawancara */
+  noted: boolean;
 }
 
 export interface InterviewState {
   /** 2 = wawancara bergaya slot (J2). Wawancara lama tanpa versi tetap memakai alur lama. */
   v?: 2;
   slots: Record<string, SlotStatus>;
+  /** isi singkat tiap slot dari pewawancara — bahan utama ekstraksi persona */
+  notes: Record<string, string>;
+  /** pack babak pembuka (sebelum peran dipilih dan pack berganti) */
+  openingPack?: string | null;
+  attachments: Attachment[];
+  /** wawancara "Ajari lagi" untuk persona yang sudah ada */
+  update?: boolean;
   /** perkiraan kelengkapan 0–100 dari pewawancara, per babak */
   estimates: Record<string, number>;
   /** slot yang sedang ditanyakan (untuk tombol "Lewati pertanyaan ini") */
@@ -49,7 +68,7 @@ export interface StageView {
 }
 
 export function emptyState(v2 = true): InterviewState {
-  return { ...(v2 ? { v: 2 as const } : {}), slots: {}, estimates: {}, asking: null, roles: { status: "belum", proposed: [], chosen: [] }, undo: null };
+  return { ...(v2 ? { v: 2 as const } : {}), slots: {}, notes: {}, attachments: [], estimates: {}, asking: null, roles: { status: "belum", proposed: [], chosen: [] }, undo: null };
 }
 
 export function parseState(json: string | null | undefined): InterviewState {
@@ -64,6 +83,8 @@ export function parseState(json: string | null | undefined): InterviewState {
     ...base,
     ...raw,
     slots: { ...(raw.slots ?? {}) },
+    notes: { ...(raw.notes ?? {}) },
+    attachments: [...(raw.attachments ?? [])],
     estimates: { ...(raw.estimates ?? {}) },
     asking: raw.asking ?? null,
     roles: {
@@ -80,7 +101,7 @@ export function parseState(json: string | null | undefined): InterviewState {
 const STAGE_DONE_RE = /\[\[BABAK_SELESAI:(\d+)\]\]/;
 const SUMMARY_RE = /<ringkasan>([\s\S]*?)<\/ringkasan>/;
 const ROLES_RE = /<peran>([\s\S]*?)<\/peran>/;
-const SLOT_RE = /\[\[SLOT:([a-z0-9_]+)\s*=\s*(terisi|kurang|lewati)\]\]/g;
+const SLOT_RE = /\[\[SLOT:([a-z0-9_]+)\s*=\s*(terisi|kurang|lewati)(?:\s*\|\s*([^\]]{1,600}))?\]\]/g;
 const COVERAGE_RE = /\[\[CAKUPAN:(\d{1,3})\]\]/;
 const ASKING_RE = /\[\[TANYA:([a-z0-9_]+)\]\]/;
 const CHOSEN_RE = /\[\[PERAN:([a-z0-9,\- ]+)\]\]/;
@@ -90,7 +111,7 @@ const BLOCK_RE = /<(ringkasan|peran)>[\s\S]*?<\/\1>/g;
 export interface Trailer {
   stageDone: number | null;
   summary: string | null;
-  slots: { id: string; status: SlotStatus }[];
+  slots: { id: string; status: SlotStatus; note: string | null }[];
   coverage: number | null;
   asking: string | null;
   roles: RoleChoice[] | null;
@@ -107,7 +128,7 @@ export function parseTrailer(raw: string): Trailer {
   return {
     stageDone: done ? Number(done[1]) : null,
     summary: sum ? sum[1]!.trim() : null,
-    slots: [...raw.matchAll(SLOT_RE)].map((m) => ({ id: m[1]!, status: m[2] as SlotStatus })),
+    slots: [...raw.matchAll(SLOT_RE)].map((m) => ({ id: m[1]!, status: m[2] as SlotStatus, note: m[3]?.trim() || null })),
     coverage: cov ? Math.max(0, Math.min(100, Number(cov[1]))) : null,
     asking: ask ? ask[1]! : null,
     roles: rolesBlock ? parseRoles(rolesBlock[1]!) : null,
@@ -181,6 +202,7 @@ export function normalizeRole(input: unknown): RoleChoice | null {
     missions: strList(o.missions ?? o.misi, 6, 200),
     approvals: strList(o.approvals ?? o.izin, 6, 160),
     pack: pack && ROLE_ID_RE.test(pack) ? pack : null,
+    limits: strList(o.limits ?? o.keterbatasan, 4, 200),
   };
 }
 
@@ -207,7 +229,7 @@ export function fallbackRoles(pack: RolePack, all: RolePack[] = listRolePacks())
   for (const p of ordered)
     for (const r of p.roles) {
       if (out.length >= 3) return out;
-      out.push({ id: r.id, title: r.title, summary: r.summary, missions: r.missions.slice(0, 3), approvals: r.approvals, pack: p.id });
+      out.push({ id: r.id, title: r.title, summary: r.summary, missions: r.missions.slice(0, 3), approvals: r.approvals, pack: p.id, limits: p.limitations });
     }
   return out;
 }
@@ -228,9 +250,13 @@ export function effectiveStages(pack: RolePack, state: InterviewState, all: Role
   const extraPacks = state.roles.chosen
     .map((r) => rolePackFor(r, all))
     .filter((p): p is RolePack => !!p && p.id !== pack.id);
+  const opening = state.openingPack && state.openingPack !== pack.id ? all.find((p) => p.id === state.openingPack) : undefined;
+  const firstN = Math.min(...pack.stages.map((s) => s.n));
   return pack.stages.map((s) => {
-    const slots: Slot[] = [...s.slots];
-    for (const ep of extraPacks) {
+    // Babak pembuka sudah digali dengan slot pack pembuka; pack hasil pilihan peran berlaku mulai babak berikutnya.
+    const base = opening && s.n === firstN ? (opening.stages.find((x) => x.n === s.n) ?? s) : s;
+    const slots: Slot[] = [...base.slots];
+    for (const ep of state.openingPack && s.n === firstN ? [] : extraPacks) {
       const same = ep.stages.find((x) => x.n === s.n);
       for (const sl of same?.slots ?? []) if (!slots.some((x) => x.id === sl.id)) slots.push(sl);
     }
@@ -257,6 +283,8 @@ export function applySlotUpdates(state: InterviewState, known: Set<string>, upda
   for (const u of updates) {
     if (!known.has(u.id)) continue;
     state.slots[u.id] = u.status;
+    if (u.note) state.notes[u.id] = u.note.slice(0, 600);
+    else if (u.status === "lewati") delete state.notes[u.id];
     applied.push(u.id);
   }
   return applied;
@@ -269,11 +297,12 @@ function roleLine(r: RoleChoice): string {
   if (r.summary) parts.push(r.summary);
   if (r.missions.length) parts.push(`misi: ${r.missions.join("; ")}`);
   if (r.approvals.length) parts.push(`wajib izin: ${r.approvals.join("; ")}`);
+  if (r.limits?.length) parts.push(`belum bisa: ${r.limits.join("; ")}`);
   return `- ${parts.join(" — ")}`;
 }
 
 export interface StatusNotes {
-  rejectedClose?: { stage: number; missing: string[] };
+  rejectedClose?: { stage: number; missing: string[]; noSummary?: boolean };
   skipped?: { id: string | null; hint: string | null };
   correction?: { previous: string };
 }
@@ -291,7 +320,10 @@ export function statusBlock(stages: StageView[], stageN: number, state: Intervie
   } else {
     lines.push(`Babak aktif: ${cur.n} — ${cur.title} (kelengkapan ${cur.coverage}%). Tujuan: ${cur.goal}`);
     lines.push("Slot babak ini:");
-    for (const s of cur.slots) lines.push(`- ${s.id} [${s.required ? "wajib" : "opsional"}] ${s.status} — ${s.question_hint}`);
+    for (const s of cur.slots) {
+      const note = state.notes[s.id];
+      lines.push(`- ${s.id} [${s.required ? "wajib" : "opsional"}] ${s.status} — ${s.question_hint}${note ? ` | catatan: ${note.slice(0, 160)}` : ""}`);
+    }
     const miss = missingRequired(cur);
     lines.push(
       miss.length
@@ -299,6 +331,7 @@ export function statusBlock(stages: StageView[], stageN: number, state: Intervie
         : "Semua slot wajib sudah terisi atau dilewati; babak boleh ditutup bila jawabannya sudah jelas.",
     );
   }
+  if (state.update) lines.push("Ini wawancara \"Ajari lagi\" untuk persona yang sudah ada: fokus pada misi yang ingin ditambah atau diperbaiki.");
   if (state.roles.status === "dipilih" && state.roles.chosen.length) {
     lines.push("Peran Claudia yang dipilih pemilik (arahkan pertanyaan dan misi ke sini; bila jawaban melenceng, arahkan kembali dengan lembut):");
     for (const r of state.roles.chosen) lines.push(roleLine(r));
@@ -308,9 +341,18 @@ export function statusBlock(stages: StageView[], stageN: number, state: Intervie
   } else if (stageN > 1) {
     lines.push("Belum ada usulan peran. Usulkan 2–3 peran sekarang dengan blok <peran>.");
   }
-  if (notes.rejectedClose)
+  if (notes.rejectedClose?.missing.length)
     lines.push(
       `[Penolakan] Kamu mencoba menutup babak ${notes.rejectedClose.stage}, tetapi slot wajib ini masih kurang: ${notes.rejectedClose.missing.join(", ")}. Jangan tutup babak. Tulis ulang jawabanmu: cerminkan singkat, lalu ajukan SATU pertanyaan untuk slot yang kurang.`,
+    );
+  else if (notes.rejectedClose?.noSummary)
+    lines.push(
+      `[Penolakan] Kamu menutup babak ${notes.rejectedClose.stage} tanpa <ringkasan>. Tulis ulang jawabanmu lengkap dengan <ringkasan>...</ringkasan> dan [[BABAK_SELESAI:${notes.rejectedClose.stage}]].`,
+    );
+  const fresh = state.attachments.filter((a) => !a.noted);
+  if (fresh.length)
+    lines.push(
+      `[Lampiran] Pemilik melampirkan contoh: ${fresh.map((a) => a.path).join(", ")}. Baca dengan tool Read, sebutkan singkat apa isinya, dan pakai untuk mengisi slot sumber data atau bentuk keluaran (sertakan path berkasnya di catatan slot).`,
     );
   if (notes.skipped)
     lines.push(
