@@ -32,6 +32,8 @@ export interface Ctx {
   version: string;
   /** commit pendek kode yang berjalan (untuk /api/health dan verifikasi pembaruan) */
   commit?: string;
+  /** sinkronkan kanal chat sekarang, tanpa menunggu putaran 15 detik (diisi main.ts) */
+  syncChannels?: () => Promise<void>;
   /** hanya untuk pengujian */
   updateDeps?: UpdateRouteDeps;
   sessionDeps?: SessionRouteDeps;

@@ -17,6 +17,14 @@ export interface SettingsDto {
   accounts: { autoSwitch: boolean };
 }
 
+export interface WhatsAppDto {
+  status: "mati" | "menunggu-scan" | "tersambung" | "galat";
+  message: string;
+  qrDataUrl?: string;
+  expiresAt?: string;
+  paired: boolean;
+}
+
 export interface ClaudeAccountDto {
   id: string;
   label: string;

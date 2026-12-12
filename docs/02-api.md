@@ -228,6 +228,9 @@ Jadwal tidak dikenali → 400; persona tidak ada → 404.
 | --- | --- | --- |
 | GET/PUT | `/api/settings` | lihat `server.ts`; PUT menerima ownerName, defaultPersona, timezone, concurrency, energyBudget24h, defaultTimeoutSec, approvalTtlHours, telegram/whatsapp enabled + allowlist, `accounts: {autoSwitch}`; GET memuat `energyBudget24h` dan `accounts: {autoSwitch}` |
 | POST | `/api/settings/telegram-token` | `{token}` → Keychain |
+| GET | `/api/channels/whatsapp/qr` | `{status: "mati"\|"menunggu-scan"\|"tersambung"\|"galat", message, paired, qrDataUrl?, expiresAt?}`. QR berupa PNG data URL, `cache-control: no-store`, tidak pernah dicatat ke log |
+| POST | `/api/channels/whatsapp/connect` | `{}` → mengaktifkan kanal dan memulai sambungan baru (kode QR baru); balasan seperti GET |
+| POST | `/api/channels/whatsapp/logout` | `{}` → `{ok, unlinked}`: lepas perangkat di HP, nonaktifkan kanal, hapus `whatsapp-auth/`. `unlinked: false` bila HP tidak bisa dihubungi |
 | POST | `/api/auth/set-pin` | `{pin, oldPin?}` (hanya dari server web, bukan proxy) |
 | POST | `/api/auth/verify-pin` | `{pin}` → `{ok, sessionSecret?}` |
 | POST | `/api/auth/local-session` (server **web**, bukan daemon) | `{token}` atau form `token=` → cookie sesi. Token sekali pakai dari `$CLAUDIA_HOME/.local-session` (0600, umur ≤ 30 detik, dihapus saat dibaca) yang ditulis Claudia.app |
@@ -349,6 +352,7 @@ Mengganti polling. Proxy web harus meneruskan stream tanpa buffering.
 | `approval.decided` | `{id, status}` | Kartu hilang |
 | `profile.session` | `{id, status}` | Stasiun menyala/redup |
 | `worker.paused` / `worker.resumed` | `{reason?}` | Banner HUD |
+| `channel.whatsapp` | `{status}` (tanpa isi QR) | Panel Sambungkan WhatsApp memuat ulang `/api/channels/whatsapp/qr` |
 | `heartbeat` | `{now}` setiap 15 detik | Deteksi putus |
 
 Implementasi: `EventEmitter` di core (`events.ts`), dipancarkan dari `transition()`, `requestApproval()`, `decideApproval()`,

@@ -21,7 +21,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | C8 | Kru, Arsip (cari teks penuh), Log misi + penggeser waktu | Selesai |
 | C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Selesai (aksesibilitas 100 di semua rute; belum diuji pembaca layar oleh manusia atau di HP asli) |
 | C10 | Suara (mati bawaan) | Selesai |
-| C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, impor, tampilan, PIN) | Sebagian: WhatsApp belum bisa disambungkan (tampilan QR belum ada) |
+| C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, impor, tampilan, PIN) | Selesai; penyambungan WhatsApp belum diuji dengan HP asli |
 | Desain | Design pass seluruh layar (web + app Mac) oleh Antigravity gemini-4-neon, material ala Apple, Ruang mesin bertema gelap | Selesai (angka kontras 33/33 ≥ 4.5:1 dicatat saat pengerjaan; buktinya tidak disimpan di repo) |
 | Merek | Logo bintang + orbit, favicon, footer "Claudia by a.f.b.a" di semua layar, ikon app Mac | Selesai |
 | Fase E | Multi-akun Claude (pola Orca), pindah akun saat kuota habis | Belum diuji nyata (hanya claude palsu) |
@@ -48,7 +48,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 
 ## Butuh tindakan pemilik
 
-- Fase A di Mac mini sungguhan: bot Telegram, login Claude, `tailscale funnel` untuk `/hooks/` (lihat `08-pengujian.md`). QR WhatsApp menunggu tampilannya dibuat.
+- Fase A di Mac mini sungguhan: bot Telegram, login Claude, `tailscale funnel` untuk `/hooks/` (lihat `08-pengujian.md`). WhatsApp: pindai QR dengan HP bernomor khusus (checklist di `08-pengujian.md`).
 - Uji wawancara dengan Claude asli: `CLAUDIA_UJI_CLAUDE_ASLI=1 node scripts/uji-wawancara.mjs` (memakai kuota).
 - Akun Apple Developer (USD 99/tahun) bila ingin `.dmg` tanpa peringatan Gatekeeper; tanpa itu tetap bisa dipasang.
 - ~~Repo git jarak jauh~~ — selesai: `github.com/adityafba/claudia` (privat), rilis `v0.1.0` dengan `Claudia.dmg`.

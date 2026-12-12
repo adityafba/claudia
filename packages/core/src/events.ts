@@ -11,6 +11,7 @@ export type ClaudiaEvent =
   | { type: "approval.created"; data: { id: number; personaId: string; action: string; expiresAt: string } }
   | { type: "approval.decided"; data: { id: number; status: string } }
   | { type: "profile.session"; data: { id: string; status: string } }
+  | { type: "channel.whatsapp"; data: { status: string } }
   | { type: "worker.paused"; data: { reason?: string } }
   | { type: "worker.resumed"; data: { reason?: string } };
 

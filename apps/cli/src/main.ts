@@ -561,9 +561,11 @@ channel
   .description("Pasang paket WhatsApp (Baileys) — opsional")
   .action(run(async () => {
     const p = await resolvePnpm(appRoot());
-    const r = spawnSync(p.cmd, [...p.prefix, "--filter", "@claudia/daemon", "add", "@whiskeysockets/baileys@^6.7.18"], { cwd: appRoot(), stdio: "inherit" });
+    // Jangan turunkan: di bawah 6.7.22 pesan masuk bisa dipalsukan (GHSA-qvv5-jq5g-4cgg), termasuk balasan "setuju".
+    // Pakai ~, karena ^ juga mencakup 6.17.x yang rentan.
+    const r = spawnSync(p.cmd, [...p.prefix, "--filter", "@claudia/daemon", "add", "@whiskeysockets/baileys@~6.7.22"], { cwd: appRoot(), stdio: "inherit" });
     if (r.status !== 0) throw new Error("Pemasangan gagal.");
-    console.log(c.ok("✔ Terpasang. Catatan: tampilan kode QR belum tersedia, jadi nomor belum bisa disambungkan."));
+    console.log(c.ok("✔ Terpasang. Sambungkan nomor di Claudia: Pengaturan → Kanal chat → Sambungkan WhatsApp."));
   }));
 
 /* ---------------- layanan launchd ---------------- */

@@ -1,56 +1,164 @@
+import fs from "node:fs";
 import path from "node:path";
-import { registerChannel, unregisterChannel, logger, clip, kvSet, paths, type Channel } from "@claudia/core";
+import { registerChannel, unregisterChannel, logger, clip, kvGet, kvSet, paths, events, type Channel, type DB } from "@claudia/core";
 import { handleMessage, type ChatDeps } from "./commands.js";
 import { handleVoice } from "./voice.js";
 import { MAX_AUDIO_BYTES, SpeechError } from "@claudia/core";
+import { qrPngDataUrl } from "./qr.js";
+
+export type WhatsAppStatus = "mati" | "menunggu-scan" | "tersambung" | "galat";
+
+/** Disimpan di kv; `qr` adalah kode pairing mentah, jadi tidak pernah dicatat ke log. */
+interface StoredState {
+  status: WhatsAppStatus;
+  message: string;
+  qr?: string;
+  expiresAt?: string;
+}
+
+/** Jawaban `GET /api/channels/whatsapp/qr`. */
+export interface WhatsAppView {
+  status: WhatsAppStatus;
+  message: string;
+  qrDataUrl?: string;
+  expiresAt?: string;
+  /** ada sesi tersimpan di Mac ini (bisa diputus) */
+  paired: boolean;
+}
+
+const STATE_KEY = "whatsapp.state";
+
+export const whatsAppAuthDir = (): string => path.join(paths().home, "whatsapp-auth");
+
+/** Simpan status lalu kabari UI lewat SSE. Event sengaja tidak membawa kode QR. */
+export function setWhatsAppState(db: DB, state: StoredState): void {
+  kvSet(db, STATE_KEY, JSON.stringify(state));
+  events.emit({ type: "channel.whatsapp", data: { status: state.status } });
+}
+
+function isPaired(): boolean {
+  try {
+    return !!JSON.parse(fs.readFileSync(path.join(whatsAppAuthDir(), "creds.json"), "utf8")).me;
+  } catch {
+    return false;
+  }
+}
+
+export function removeWhatsAppAuth(): void {
+  fs.rmSync(whatsAppAuthDir(), { recursive: true, force: true });
+}
+
+export function whatsAppView(db: DB, enabled: boolean, now = Date.now()): WhatsAppView {
+  const paired = isPaired();
+  if (!enabled) return { status: "mati", message: "WhatsApp belum diaktifkan.", paired };
+  const raw = kvGet(db, STATE_KEY);
+  if (!raw) return { status: "mati", message: "WhatsApp belum berjalan. Tekan Sambungkan WhatsApp.", paired };
+  const { status, message, qr, expiresAt } = JSON.parse(raw) as StoredState;
+  if (!qr) return { status, message, paired };
+  if (!expiresAt || Date.parse(expiresAt) <= now) return { status, message: "Menunggu kode baru…", paired };
+  return { status, message, qrDataUrl: qrPngDataUrl(qr), expiresAt, paired };
+}
+
+let unlinkActive: (() => Promise<boolean>) | null = null;
+
+/** Lepas "Perangkat tertaut" di HP dan hentikan sambungan. false bila WhatsApp tidak bisa dihubungi. */
+export async function unlinkWhatsApp(): Promise<boolean> {
+  return unlinkActive ? unlinkActive() : false;
+}
 
 /**
  * Kanal WhatsApp lewat Baileys (WhatsApp Web, tidak resmi). Opsional:
  * paket @whiskeysockets/baileys dimuat dinamis; bila tidak terpasang, kanal ini dilewati.
  * Disarankan memakai NOMOR KHUSUS karena ada risiko pemblokiran.
- * Kode QR pairing disimpan ke kv "whatsapp.qr" agar bisa ditampilkan di web UI.
+ * Kode QR pairing tampil di Pengaturan lewat `GET /api/channels/whatsapp/qr`.
+ * `load` bisa diganti di tes.
  */
-export async function startWhatsApp(deps: ChatDeps): Promise<() => Promise<void>> {
+export async function startWhatsApp(
+  deps: ChatDeps,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  load: () => Promise<any> = () => {
+    const modName = "@whiskeysockets/baileys";
+    return import(modName);
+  },
+): Promise<() => Promise<void>> {
   const cfg = deps.config();
   if (!cfg.channels.whatsapp.enabled) return async () => {};
   const log = logger().child({ channel: "whatsapp" });
+  const show = (status: WhatsAppStatus, message: string) => setWhatsAppState(deps.db, { status, message });
+  show("menunggu-scan", "Menyiapkan sambungan…");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let baileys: any;
-  const modName = "@whiskeysockets/baileys";
   try {
-    baileys = await import(modName);
+    baileys = await load();
   } catch {
     log.warn("paket @whiskeysockets/baileys belum terpasang; jalankan `claudia channel whatsapp-install`. Kanal WhatsApp dilewati.");
-    kvSet(deps.db, "whatsapp.status", "paket belum terpasang");
+    show("galat", "Paket WhatsApp belum dipasang di Mac ini. Jalankan di Terminal: claudia channel whatsapp-install, lalu tekan Sambungkan WhatsApp.");
     return async () => {};
   }
+  // Bentuk modul berbeda antar versi: ESM (6.7.24) memberi fungsi di `default`; CommonJS lama (6.7.18) memberi objek modul.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const makeWASocket: (opts: unknown) => any = baileys.default ?? baileys.makeWASocket;
-  const { state, saveCreds } = await baileys.useMultiFileAuthState(path.join(paths().home, "whatsapp-auth"));
+  const makeWASocket: (opts: unknown) => any = typeof baileys.default === "function" ? baileys.default : baileys.makeWASocket;
+  const dir = whatsAppAuthDir();
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(dir, 0o700);
+  const failed = (e: unknown): never => {
+    show("galat", "WhatsApp gagal dimulai. Tekan Sambungkan WhatsApp untuk mencoba lagi.");
+    throw e;
+  };
+  const { state, saveCreds } = await baileys.useMultiFileAuthState(dir).catch(failed);
   let stopped = false;
+  let discarded = false; // sesi dibuang: jangan tulis ulang kredensial
+  let retry: NodeJS.Timeout | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let sock: any;
   const allowed = () => new Set(deps.config().channels.whatsapp.allowlist);
   const jidOf = (num: string) => `${num}@s.whatsapp.net`;
+  const halt = () => {
+    stopped = true;
+    clearTimeout(retry);
+  };
 
   const connect = () => {
-    sock = makeWASocket({ auth: state, printQRInTerminal: false, browser: ["Claudia", "Chrome", "1.0"] });
-    sock.ev.on("creds.update", saveCreds);
+    if (stopped) return;
+    let codes = 0;
+    // level "warn": log debug Baileys bisa memuat isi stanza pairing
+    sock = makeWASocket({ auth: state, printQRInTerminal: false, browser: ["Claudia", "Chrome", "1.0"], logger: log.child({}, { level: "warn" }) });
+    sock.ev.on("creds.update", () => {
+      if (!discarded) void saveCreds();
+    });
     sock.ev.on("connection.update", (u: any) => {
+      if (stopped) return;
       if (u.qr) {
-        kvSet(deps.db, "whatsapp.qr", u.qr);
-        log.info("WhatsApp meminta pindai QR; tampilan QR belum ada (docs/07-roadmap-tiket.md A6)");
+        // Baileys memberi kode pertama 60 detik, lalu berganti tiap 20 detik.
+        const expiresAt = new Date(Date.now() + (codes++ === 0 ? 60_000 : 20_000)).toISOString();
+        setWhatsAppState(deps.db, { status: "menunggu-scan", message: "Menunggu dipindai dari HP.", qr: u.qr, expiresAt });
+        if (codes === 1) log.info("WhatsApp menunggu kode QR dipindai");
       }
+      if (u.isNewLogin) show("menunggu-scan", "Kode terpindai. Menyelesaikan penyambungan…");
       if (u.connection === "open") {
-        kvSet(deps.db, "whatsapp.qr", "");
-        kvSet(deps.db, "whatsapp.status", "terhubung");
+        show("tersambung", "WhatsApp tersambung.");
         log.info("WhatsApp terhubung");
       }
-      if (u.connection === "close" && !stopped) {
+      if (u.connection === "close") {
         const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
-        const loggedOut = code === baileys.DisconnectReason.loggedOut;
-        kvSet(deps.db, "whatsapp.status", loggedOut ? "keluar — scan QR ulang" : "terputus, menyambung ulang");
-        if (!loggedOut) setTimeout(connect, 5_000);
+        const reason = baileys.DisconnectReason;
+        if (code === reason.loggedOut) {
+          // Sesi sudah tidak berlaku; dibuang agar penyambungan berikutnya mendapat kode baru.
+          halt();
+          discarded = true;
+          removeWhatsAppAuth();
+          show("galat", "Sambungan diputus dari HP. Tekan Sambungkan WhatsApp untuk kode baru.");
+        } else if (code === reason.timedOut && !state.creds?.me) {
+          halt();
+          show("galat", "Kode sudah habis waktu. Tekan Sambungkan WhatsApp untuk kode baru.");
+        } else if (code === reason.restartRequired) {
+          // normal tepat setelah kode dipindai
+          show("menunggu-scan", "Menyelesaikan penyambungan…");
+          retry = setTimeout(connect, 1_000);
+        } else {
+          show("galat", "Sambungan ke WhatsApp terputus. Mencoba lagi…");
+          retry = setTimeout(connect, 5_000);
+        }
       }
     });
     sock.ev.on("messages.upsert", async ({ messages }: { messages: any[] }) => {
@@ -91,7 +199,11 @@ export async function startWhatsApp(deps: ChatDeps): Promise<() => Promise<void>
       }
     });
   };
-  connect();
+  try {
+    connect();
+  } catch (e) {
+    failed(e);
+  }
 
   const channel: Channel = {
     name: "whatsapp",
@@ -115,9 +227,25 @@ export async function startWhatsApp(deps: ChatDeps): Promise<() => Promise<void>
     },
   };
   registerChannel(channel);
+  unlinkActive = async () => {
+    halt();
+    discarded = true;
+    try {
+      // Tanpa batas waktu, logout bisa menggantung saat internet mati.
+      await Promise.race([
+        sock.logout(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("batas waktu")), 5_000).unref()),
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   return async () => {
-    stopped = true;
+    halt();
+    unlinkActive = null;
     unregisterChannel("whatsapp");
     sock?.end(undefined);
+    show("mati", "WhatsApp dihentikan.");
   };
 }

@@ -295,7 +295,13 @@ Fase I (jangan dijalankan otomatis oleh tes):
 - [ ] `tailscale serve --bg --https=443 http://127.0.0.1:3737` bisa dibuka dari HP
 - [ ] Pemicu di Mac mini: `tailscale funnel --bg --set-path=/hooks/ http://127.0.0.1:3738/hooks/`; kiriman HMAC dari internet diterima, duplikat tidak menambah run, hasil diberitahukan ke Telegram pemilik. Periksa `tailscale funnel status`: hanya `/hooks/` terbuka; `/api/`, `/internal/`, dan `/` tidak terpetakan, tanpa penerusan TCP seluruh port; Keychain tetap terbaca oleh launchd setelah reboot.
 - [ ] Telegram: allowlist, perintah, tombol approval
-- [ ] WhatsApp (Baileys): QR, pesan, "setuju 12"
+- [ ] WhatsApp (Baileys ≥ 6.7.22), pakai nomor khusus:
+  - [ ] `claudia channel whatsapp-install` berhasil di instalasi terpasang
+  - [ ] Pengaturan → Sambungkan WhatsApp menampilkan QR yang bisa dipindai; QR berganti sendiri; status jadi Tersambung
+  - [ ] Pesan dari nomor di daftar izin dibalas (termasuk bila WhatsApp mengirim alamat `@lid`, bukan nomor); nomor lain diabaikan
+  - [ ] "setuju 12" / "tolak 12 alasan" memutuskan izin; pemberitahuan sampai
+  - [ ] Tetap tersambung setelah daemon di-restart; "Putuskan" menghilangkan perangkat di HP
+  - [ ] Putuskan dari HP → Claudia menampilkan "diputus" dan bisa disambungkan lagi
 - [ ] Add-on pendapat kedua: `codex exec` / `gemini -p` dengan akun Pro
 - [ ] Keychain: rahasia tersimpan dan terbaca oleh daemon dari launchd
 - [ ] Multi-akun: `claudia akun tambah` → `claude auth login --claudeai` dengan `CLAUDE_CONFIG_DIR=<akun>/home` menulis
