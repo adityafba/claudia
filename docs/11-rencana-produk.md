@@ -9,7 +9,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | --- | --- | --- |
 | Fase B — API Rasi | Event bus, SSE `/api/events` + stream run, `/api/galaxy`, energi | Selesai |
 | C1–C2 | Fondasi web (3D, token, font, Ruang mesin), store + SSE + kit UI | Selesai |
-| C3–C4 | Layar judul, peta galaksi 3D, HUD, tampilan daftar | Dikerjakan |
+| C3–C4 | Layar judul, peta galaksi 3D, HUD, tampilan daftar | Selesai |
 | C5 | Momen keputusan (approval) | Selesai |
 | C6 | Planet: misi, kru, arsip, stasiun, aturan | Dikerjakan |
 | C7 | Pembuatan persona (interview bergaya game) | Selesai |
@@ -17,7 +17,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Antre |
 | C10 | Suara (mati bawaan) | Antre |
 | C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, tampilan, PIN) | Antre |
-| Desain | Design pass seluruh layar oleh Antigravity gemini-4-neon, material ala Apple, Ruang mesin bertema gelap | Antre (setelah C3–C4) |
+| Desain | Design pass seluruh layar (web + app Mac) oleh Antigravity gemini-4-neon, material ala Apple, Ruang mesin bertema gelap | Dikerjakan |
 | Merek | Logo bintang + orbit, favicon, footer "Claudia by a.f.b.a" di semua layar, ikon app Mac | Selesai (ikon app di Fase D) |
 | Fase E | Multi-akun Claude (pola Orca), pindah akun saat kuota habis | Selesai |
 | Fase F | Bot: pemicu webhook (F1–F2); antena di peta (F3) | F1–F2 selesai, F3 antre |
