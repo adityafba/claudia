@@ -139,25 +139,35 @@
 }
 
 .transmission {
+  --tx-accent: var(--color-teal-500);
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border-left: 3px solid var(--color-teal-500);
+  padding: var(--space-3);
   pointer-events: auto;
   animation: transmissionIn var(--motion-base) var(--motion-ease-out) both;
 }
+/* Titik sinyal kecil (bukan garis aksen tebal) — warnanya menandai jenis transmisi. */
+.transmission::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 0.5em;
+  border-radius: 50%;
+  background: var(--tx-accent);
+}
 .transmission[data-kind="ok"] {
-  border-left-color: var(--color-status-ok);
+  --tx-accent: var(--color-status-ok);
 }
 .transmission[data-kind="warn"] {
-  border-left-color: var(--color-status-warn);
+  --tx-accent: var(--color-status-warn);
 }
 .transmission[data-kind="bad"] {
-  border-left-color: var(--color-status-bad);
+  --tx-accent: var(--color-status-bad);
 }
 .transmission[data-kind="decision"] {
-  border-left-color: var(--color-gold-500);
+  --tx-accent: var(--color-gold-500);
 }
 
 .transmissionText {
