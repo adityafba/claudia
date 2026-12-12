@@ -89,9 +89,17 @@ NODE_BIN="$(fnm exec --using="$NODE_MAJOR" which node)"
 export PATH="$(dirname "$NODE_BIN"):$PATH"
 ok "Node $(node -v)"
 
-corepack enable >/dev/null 2>&1 || npm i -g pnpm@10 >/dev/null
-command -v pnpm >/dev/null || npm i -g pnpm@10 >/dev/null
-ok "pnpm $(pnpm -v)"
+# pnpm dikunci ke versi di package.json ("packageManager"). Jangan memakai pnpm global apa adanya:
+# versi lain bisa menolak atau menulis ulang pnpm-lock.yaml.
+PNPM_VERSION="10.28.0"
+pnpm_run() {
+  if command -v corepack >/dev/null 2>&1; then
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm "$@"
+  else
+    npx -y "pnpm@$PNPM_VERSION" "$@"
+  fi
+}
+ok "pnpm siap (versi dikunci per proyek lewat corepack)"
 
 if [[ ! -d "/Applications/Google Chrome.app" ]]; then
   brew install --cask google-chrome
@@ -139,8 +147,9 @@ else
   git clone --quiet --branch "$CLAUDIA_REF" "$CLAUDIA_REPO" "$APP"
 fi
 cd "$APP"
-pnpm install --frozen-lockfile 2>/dev/null || pnpm install
-pnpm build
+PNPM_VERSION="$(node -p "(require('./package.json').packageManager||'pnpm@$PNPM_VERSION').split('@')[1]")"
+pnpm_run install --frozen-lockfile
+pnpm_run build
 ok "Claudia $(node -p "require('./package.json').version") dibangun"
 
 # Shim perintah `claudia` di PATH
