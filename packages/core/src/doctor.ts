@@ -12,6 +12,7 @@ import { PLUGINS } from "./plugins.js";
 import { secrets, secretKeys } from "./secrets.js";
 import { PAUSE_KEY } from "./runner/execute.js";
 import { reindexAll } from "./knowledge.js";
+import { listAccounts, readOauthIdentity, type ClaudeAccount } from "./accounts.js";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skip";
 
@@ -99,7 +100,14 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
     add({ id: "claude", title: `Claude Code ≥ ${MIN_CLAUDE.join(".")}`, status: ok ? "ok" : "warn", detail: cv.out.split("\n")[0]!, fix: ok ? undefined : "claude update" });
     const credFile = path.join(os.homedir(), ".claude", ".credentials.json");
     const loggedIn = fs.existsSync(credFile) || (isMac && sh("security", ["find-generic-password", "-s", "Claude Code-credentials"]).ok);
-    add({ id: "claude-login", title: "Login akun Claude", status: loggedIn ? "ok" : "warn", detail: loggedIn ? "kredensial ditemukan" : "kredensial tidak terdeteksi", fix: "Jalankan `claude` di Terminal Mac mini lalu ikuti login." });
+    const managed = db ? listAccounts(db).length > 0 : false;
+    add({
+      id: "claude-login",
+      title: "Login akun Claude",
+      status: loggedIn ? "ok" : managed ? "skip" : "warn",
+      detail: loggedIn ? "kredensial ditemukan" : managed ? "memakai akun Claude terkelola" : "kredensial tidak terdeteksi",
+      fix: "Jalankan `claude` di Terminal Mac mini lalu ikuti login.",
+    });
     if (!opts.quick) {
       const list = sh(bin, ["plugin", "list"], 30_000);
       for (const pl of PLUGINS) {
@@ -115,6 +123,8 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
       }
     }
   }
+
+  if (db) for (const a of listAccounts(db)) add(accountCheck(a));
 
   // 4. Browser & remote
   const chrome = fs.existsSync("/Applications/Google Chrome.app") || !!process.env.CLAUDIA_CHROME;
@@ -174,6 +184,29 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
   const mcpBuilt = fs.existsSync(path.join(appRoot(), "packages", "mcp", "dist", "main.js"));
   add({ id: "mcp-claudia", title: "Server MCP Claudia", status: mcpBuilt ? "ok" : "fail", detail: mcpBuilt ? "siap" : "belum dibangun", fix: "cd ~/claudia/app && pnpm build" });
   return checks;
+}
+
+/** Satu pemeriksaan per akun Claude terkelola. Email tidak ditampilkan. */
+export function accountCheck(a: ClaudeAccount): Check {
+  const base = { id: `akun-${a.id}`, title: `Akun Claude ${a.label}` };
+  const login = `claudia akun login ${a.label}`;
+  let mode: number | null = null;
+  try {
+    mode = fs.statSync(a.home).mode & 0o777;
+  } catch {
+    mode = null;
+  }
+  if (mode === null) return { ...base, status: "fail", detail: "folder akun tidak ada", fix: `claudia akun hapus ${a.label} lalu claudia akun tambah` };
+  if (mode !== 0o700) {
+    return { ...base, status: "warn", detail: `izin folder ${mode.toString(8)} (seharusnya 700)`, fix: `chmod 700 "${a.home}"`, autofix: () => (fs.chmodSync(a.home, 0o700), "izin folder 700") };
+  }
+  if (!readOauthIdentity(a.home)) return { ...base, status: "fail", detail: "belum login", fix: login };
+  if (a.signed_out_at) return { ...base, status: "fail", detail: `login keluar sejak ${a.signed_out_at}`, fix: login };
+  const notes = [
+    a.paused ? "dijeda" : "",
+    a.cooldown_until && new Date(a.cooldown_until) > new Date() ? `kuota habis sampai ${a.cooldown_until}` : "",
+  ].filter(Boolean);
+  return { ...base, status: notes.length ? "warn" : "ok", detail: notes.join(", ") || "siap", fix: a.paused ? `claudia akun lanjut ${a.label}` : undefined };
 }
 
 function diskFreeGb(dir: string): number | null {

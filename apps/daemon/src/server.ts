@@ -18,6 +18,7 @@ import {
   PAUSE_KEY, logger, paths, stepsFromLog,
 } from "@claudia/core";
 import type { Ctx } from "./context.js";
+import { registerAccountRoutes } from "./routes/accounts.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -53,6 +54,8 @@ export function buildServer(ctx: Ctx): FastifyInstance {
       reply.status(401).send({ error: "Token tidak valid." });
     }
   });
+
+  registerAccountRoutes(app, ctx);
 
   /* ---------------- kesehatan & ringkasan ---------------- */
 
@@ -397,6 +400,7 @@ export function buildServer(ctx: Ctx): FastifyInstance {
       pinSet: !!c.web.pinHash,
       secretStore: secrets().kind,
       personas: listPersonaIds(),
+      accounts: { autoSwitch: c.accounts.autoSwitch },
     };
   });
 
@@ -413,6 +417,7 @@ export function buildServer(ctx: Ctx): FastifyInstance {
         telegramEnabled: z.boolean().optional(),
         whatsappAllowlist: z.array(z.string().regex(/^\d{8,15}$/)).optional(),
         whatsappEnabled: z.boolean().optional(),
+        accounts: z.object({ autoSwitch: z.boolean() }).optional(),
       }),
       req.body,
     );
@@ -434,6 +439,7 @@ export function buildServer(ctx: Ctx): FastifyInstance {
       if (b.telegramEnabled !== undefined) c.channels.telegram.enabled = b.telegramEnabled;
       if (b.whatsappAllowlist) c.channels.whatsapp.allowlist = b.whatsappAllowlist;
       if (b.whatsappEnabled !== undefined) c.channels.whatsapp.enabled = b.whatsappEnabled;
+      if (b.accounts) c.accounts.autoSwitch = b.accounts.autoSwitch;
     });
     audit(db, "owner", "settings.update", undefined, Object.keys(b));
     return { ok: true, restartGateway: b.telegramEnabled !== undefined || b.whatsappEnabled !== undefined };

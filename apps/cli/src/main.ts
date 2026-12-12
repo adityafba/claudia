@@ -8,7 +8,9 @@ import { Command } from "commander";
 import {
   initHome, loadConfig, paths, appRoot, runDoctor, summarize, backup, restore, openDb,
   listPersonaIds, loadPersona, hashPin, updateConfig, secrets, secretKeys, kvSet, PAUSE_KEY, PLUGINS,
-  type Check,
+  listAccounts, findAccount, activeAccount, busyAccountIds, addAccount, reloginAccount, removeAccount,
+  setAccountPaused, setAccountOrder, setActiveAccount, maskEmail,
+  type Check, type ClaudeAccount,
 } from "@claudia/core";
 
 const program = new Command();
@@ -224,6 +226,107 @@ program.command("resume").description("Lanjutkan otomasi yang dijeda").action(ru
     kvSet(db, PAUSE_KEY, "");
   }
   console.log(c.ok("✔ Otomasi dilanjutkan."));
+}));
+
+/* ---------------- akun Claude (ADR-10) ---------------- */
+
+function accountStatus(a: ClaudeAccount, busy: Set<string>): string {
+  if (a.signed_out_at) return c.fail("keluar — perlu login ulang");
+  if (a.paused) return c.warn("dijeda");
+  if (a.cooldown_until && new Date(a.cooldown_until) > new Date()) {
+    return c.warn(`kuota habis s/d ${new Date(a.cooldown_until).toLocaleString("id-ID")}`);
+  }
+  return busy.has(a.id) ? c.ok("sedang dipakai") : c.ok("siap");
+}
+
+const akun = program.command("akun").description("Kelola akun langganan Claude yang dipakai Claudia");
+
+akun
+  .command("tambah")
+  .description("Tambah akun Claude: login manual lewat `claude auth login` di folder akun baru")
+  .option("--label <label>", "nama akun, mis. kantor")
+  .action(run(async (o: { label?: string }) => {
+    const cfg = loadConfig();
+    const db = openDb();
+    if (listAccounts(db).length > 0) {
+      console.log(c.warn("! Untuk akun kedua dan seterusnya, buka tautan login di jendela browser private/incognito"));
+      console.log(c.warn("  supaya browser tidak otomatis memakai akun Claude yang sudah login."));
+    }
+    console.log(c.dim("Claudia tidak melihat atau menyimpan password maupun token; login ditangani Claude Code.\n"));
+    const a = await addAccount(db, { bin: cfg.claudeBin, label: o.label });
+    console.log(c.ok(`✔ Akun "${a.label}" ditambahkan (${maskEmail(a.email)}).`));
+    if (!cfg.accounts.autoSwitch && listAccounts(db).length > 1) {
+      console.log(c.dim("  Pindah akun otomatis masih mati. Nyalakan di Ruang mesin → Pengaturan bila diinginkan."));
+    }
+  }));
+
+akun
+  .command("daftar")
+  .description("Daftar akun Claude dan statusnya")
+  .action(run(() => {
+    const db = openDb();
+    const list = listAccounts(db);
+    if (!list.length) return console.log("Belum ada akun terkelola; Claudia memakai login Claude bawaan Mac ini (~/.claude).");
+    const active = activeAccount(db)?.id;
+    const busy = busyAccountIds(db);
+    for (const a of list) {
+      const mark = a.id === active ? c.b("●") : " ";
+      console.log(`${mark} ${a.order_idx + 1}. ${c.b(a.label)}  ${maskEmail(a.email) ?? "-"}  ${accountStatus(a, busy)}  ${c.dim(a.id)}`);
+    }
+    console.log(c.dim(`\n● = akun aktif. Pindah otomatis: ${loadConfig().accounts.autoSwitch ? "menyala" : "mati"}.`));
+  }));
+
+akun
+  .command("login <akun>")
+  .description("Login ulang akun (id atau label), mis. setelah login-nya keluar")
+  .action(run(async (ref: string) => {
+    const db = openDb();
+    const a = await reloginAccount(db, ref, { bin: loadConfig().claudeBin });
+    console.log(c.ok(`✔ Akun "${a.label}" sudah login.`) + c.dim(" Bila otomasi dijeda, lanjutkan dengan: claudia resume"));
+  }));
+
+akun.command("jeda <akun>").description("Jangan pakai akun ini sementara").action(run((ref: string) => {
+  const db = openDb();
+  const a = findAccount(db, ref);
+  setAccountPaused(db, a.id, true);
+  console.log(c.ok(`✔ Akun "${a.label}" dijeda.`));
+  if (activeAccount(db)?.id === a.id && !loadConfig().accounts.autoSwitch) {
+    console.log(c.warn("! Ini akun aktif dan pindah otomatis mati: run menunggu sampai akun dilanjutkan atau akun aktif diganti (claudia akun aktif <akun>)."));
+  }
+}));
+
+akun.command("lanjut <akun>").description("Pakai lagi akun yang dijeda").action(run((ref: string) => {
+  const db = openDb();
+  const a = findAccount(db, ref);
+  setAccountPaused(db, a.id, false);
+  console.log(c.ok(`✔ Akun "${a.label}" dipakai lagi.`));
+}));
+
+akun
+  .command("hapus <akun>")
+  .description("Hapus akun dari Claudia")
+  .option("--hapus-folder", "hapus juga folder akun (riwayat sesi Claude akun ini)")
+  .action(run((ref: string, o: { hapusFolder?: boolean }) => {
+    const db = openDb();
+    const a = removeAccount(db, ref, { deleteFolder: o.hapusFolder });
+    console.log(c.ok(`✔ Akun "${a.label}" dihapus${o.hapusFolder ? " beserta foldernya" : `; folder tetap di ${a.home}`}.`));
+    console.log(c.dim("  Login akun ini di Keychain dikelola Claude Code dan tidak dihapus oleh Claudia."));
+  }));
+
+akun
+  .command("urutan <akun...>")
+  .description("Atur urutan pemakaian akun (sebutkan semua akun)")
+  .action(run((refs: string[]) => {
+    const db = openDb();
+    setAccountOrder(db, refs.map((r) => findAccount(db, r).id));
+    console.log(c.ok(`✔ Urutan: ${listAccounts(db).map((a) => a.label).join(" → ")}`));
+  }));
+
+akun.command("aktif <akun>").description("Jadikan akun ini akun aktif").action(run((ref: string) => {
+  const db = openDb();
+  const a = findAccount(db, ref);
+  setActiveAccount(db, a.id);
+  console.log(c.ok(`✔ Akun aktif: "${a.label}".`));
 }));
 
 /* ---------------- login browser ---------------- */
