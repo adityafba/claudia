@@ -22,6 +22,7 @@ import {
   type RunStepRow,
 } from "./helpers";
 import { Opinions, PreviewView } from "./PreviewView";
+import { CustomerReplyPreview, parseCustomerReplyPreview } from "./CustomerReplyPreview";
 import styles from "./decision.module.css";
 
 type Load =
@@ -86,6 +87,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
   const [micBusy, setMicBusy] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [customerDirty, setCustomerDirty] = useState(false);
 
   const lock = useRef(createSubmitLock()).current;
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -159,7 +161,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
   }, [guarded]);
   const expired = approval !== null && Number.isFinite(expiresMs) && expiresMs <= now;
   const block = decisionBlock({ openedAtMs: openedAt, nowMs: now, submitting, expired, closed: closing });
-  const blocked = block !== null || micBusy;
+  const blocked = block !== null || micBusy || customerDirty;
 
   // Fokus awal ke judul, bukan tombol keputusan.
   const ready = load.state !== "loading";
@@ -216,6 +218,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
       const res = await api<{ resumeRunId?: number }>("POST", `/approvals/${id}/decide`, {
         decision,
         by: "web",
+        expectedPreview: approval.preview_json,
         ...(withNote ? { note: withNote.trim() } : {}),
       });
       closedRef.current = true;
@@ -241,7 +244,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
 
   /** Cek ulang dengan jam sungguhan saat diklik: tampilan bisa tertinggal sampai satu ketukan jam. */
   const blockedNow = () =>
-    micBusy || decisionBlock({ openedAtMs: openedAt, nowMs: Date.now(), submitting, expired: expired || (approval !== null && Date.parse(approval.expires_at) <= Date.now()), closed: closing }) !== null;
+    micBusy || customerDirty || decisionBlock({ openedAtMs: openedAt, nowMs: Date.now(), submitting, expired: expired || (approval !== null && Date.parse(approval.expires_at) <= Date.now()), closed: closing }) !== null;
 
   const choose = (choice: Choice) => {
     if (blockedNow()) return;
@@ -267,6 +270,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
 
   const preview = useMemo(() => (approval ? previewWithoutOpinions(approval.preview_json) : null), [approval]);
   const model = useMemo(() => parsePreview(preview), [preview]);
+  const customerReply = parseCustomerReplyPreview(approval?.preview_json ?? null);
   const opinions = useMemo(() => (approval ? collectOpinions(approval.preview_json, steps) : []), [approval, steps]);
 
   const persona = approval ? galaxy?.personas.find((p) => p.id === approval.persona_id) : undefined;
@@ -368,7 +372,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
                 </section>
               ) : null}
 
-              {model.kind !== "empty" ? (
+              {customerReply && approval ? <CustomerReplyPreview key={approval.preview_json} approvalId={approval.id} preview={customerReply} pending={!!isPending && !expired} onSaved={refresh} onDirty={setCustomerDirty} /> : model.kind !== "empty" ? (
                 <section className={styles.section} aria-labelledby={`${titleId}-data`}>
                   <h2 id={`${titleId}-data`} className={styles.sectionTitle}>
                     Data lengkap

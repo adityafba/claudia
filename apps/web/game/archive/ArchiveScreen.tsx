@@ -27,6 +27,7 @@ import type {
   ArchiveShelf,
 } from "./types";
 import styles from "./archive.module.css";
+import { OrdersImport } from "./OrdersImport";
 
 interface PersonaOptionDto {
   id: string;
@@ -533,6 +534,7 @@ export function ArchiveScreen() {
 
           <div className={styles.rightColumn}>
             {/* Panel unggah seret & lepas */}
+            {activeShelfId !== "shared" ? <OrdersImport key={activeShelfId} persona={activeShelfId} /> : null}
             <Panel as="section" className={styles.uploadPanel} aria-labelledby="arsip-upload-heading">
               <div className={styles.sectionHeader}>
                 <h2 id="arsip-upload-heading" className={styles.sectionTitle}>
