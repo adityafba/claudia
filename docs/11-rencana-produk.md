@@ -32,7 +32,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Installer Terminal | `install.sh` idempoten (Node via fnm, pnpm terkunci lewat corepack, layanan launchd) | Diperbaiki; diuji ulang di akhir |
 | Installer `.dmg` | `Claudia.app` berisi runtime Node + app; tanpa Developer ID → ditandatangani ad-hoc (klik kanan → Buka) | Build percobaan lulus (100 MB); build final setelah C9–C10 |
 | README | Cara pasang (dmg, Terminal, dan **prompt agent** siap tempel untuk Claude Code/Codex), cara update, cara impor persona | Selesai (alamat repo GitHub menunggu pemilik) |
-| Uji di mesin ini | Impor persona Hermes + subagent Claude ke rumah uji; alur penuh dengan Claude palsu; `/cek` | `/cek` lulus; E2E akhir dikerjakan |
+| Uji di mesin ini | Impor persona Hermes + subagent Claude ke rumah uji; alur penuh dengan Claude palsu; `/cek` | Lulus (`docs/bukti/e2e-akhir.md`); 7 catatan kecil sedang dirapikan |
 
 ## Butuh tindakan pemilik
 
