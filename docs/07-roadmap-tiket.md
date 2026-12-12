@@ -149,6 +149,28 @@ Gerbang: dua akun bisa didaftarkan tanpa menyentuh token; run berpindah akun saa
 
 ---
 
+## Fase F — Bot: pemicu kejadian (ADR-11)
+
+Gerbang: satu job persona bangun dari webhook bertanda tangan, hasilnya sampai ke Telegram pemilik, tanpa melonggarkan invarian.
+
+### F1 — Pemicu webhook
+- Skema job: `trigger: event` + `event: {source: webhook, max_per_hour, filter?}`; tabel `hooks` + `hook_deliveries` (migrasi ditambah).
+- `POST /hooks/:persona/:job` di luar token API, diverifikasi rahasia per pemicu (Keychain); HMAC GitHub atau Bearer; batas 1 MB.
+- Buang pengiriman ganda (id delivery / hash), batas per jam (429), muatan dipagari sebagai data tak tepercaya di prompt.
+- **Terima bila:** tes: tanda tangan salah 401, ganda tidak menambah run, kelebihan 429, run `source=event` terbentuk.
+
+### F2 — Kelola pemicu (CLI, API, Ruang mesin)
+- `claudia pemicu buat|daftar|putar-rahasia|hapus`; rahasia ditampilkan sekali. `GET /api/hooks`, riwayat pengiriman terakhir.
+- Doctor: peringatan bila ada pemicu aktif tapi `tailscale funnel` untuk `/hooks/` belum aktif.
+- Interview/generator boleh mengusulkan job `trigger: event`.
+- **Terima bila:** pemilik bisa membuat pemicu, menyalin URL+rahasia, dan melihat pengiriman terakhir di Ruang mesin.
+
+### F3 — Bot di Rasi
+- Job pemicu tampil sebagai satelit "antena" (diam, menyala saat kejadian masuk); transmisi "Kejadian masuk: <judul>".
+- **Terima bila:** kejadian webhook terlihat di peta dan log misi secara langsung.
+
+---
+
 ## Templat tiket baru
 
 ```

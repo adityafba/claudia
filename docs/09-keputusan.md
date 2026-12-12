@@ -52,3 +52,16 @@ Pindah akun otomatis saat kuota habis **mati bawaan** (`accounts.autoSwitch`), d
 **Konsekuensi:** token tetap dikelola Claude Code (Keychain), memenuhi invarian 5 dan 7. `--resume` wajib memakai akun yang sama.
 Run fase `approved` tetap tidak pernah diulang otomatis, termasuk di akun lain (invarian 2). Perlu diuji di Mac mini: daemon
 LaunchAgent bisa membaca login Keychain.
+
+### ADR-11 — "Bot" Claudia = persona + pemicu kejadian, bukan agent terpisah
+Orca punya *bot*: agent tetap yang punya chat, tool (MCP) sendiri, dan bangun karena kejadian luar (pesan Slack, issue/PR
+GitHub, webhook), lalu membalas di tempat ia dibangunkan. Di Claudia, persona sudah punya chat (Telegram/WhatsApp), tool
+(add-on), dan jadwal; yang kurang hanya **bangun karena kejadian**.
+**Keputusan:** job dengan `trigger: event` dihubungkan ke **pemicu** webhook `POST /hooks/:persona/:job`. Pemicu diverifikasi
+dengan rahasia per pemicu (HMAC `X-Hub-Signature-256` gaya GitHub, atau `Authorization: Bearer`), disimpan di Keychain.
+Muatan kejadian masuk ke prompt sebagai **data tak tepercaya** (dipagari, dipotong). Pengiriman ganda dibuang (id delivery),
+dibatasi per jam. Hasil dikirim ke kanal pemilik (`report_to`); membalas ke sumber (komentar GitHub, dsb.) hanya lewat
+add-on dan tunduk pada approval seperti aksi tulis lain.
+**Konsekuensi:** daemon tetap hanya di `127.0.0.1` (invarian 8); pengirim di internet butuh `tailscale funnel` yang
+dinyalakan pemilik secara sadar untuk path `/hooks/` saja. Prompt injection dari muatan tidak bisa melewati approval karena
+approval ditegakkan lewat daftar tool (invarian 1).
