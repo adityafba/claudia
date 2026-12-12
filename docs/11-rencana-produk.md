@@ -22,7 +22,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Fase E | Multi-akun Claude (pola Orca), pindah akun saat kuota habis | Selesai |
 | Fase F | Bot: pemicu webhook (F1–F2); antena di peta (F3) | F1–F2 selesai, F3 antre |
 | Fase G | Pembaruan satu klik: cek harian, notifikasi, pasang aman + rollback | Dikerjakan |
-| Fase H | Impor persona dari Hermes, OpenClaw, subagent Claude Code | Dikerjakan |
+| Fase H | Impor persona dari Hermes, OpenClaw, subagent Claude Code | Selesai (diuji nyata: Hermes + 4 agent Claude) |
 | Fase D | Claudia.app (SwiftPM): menu bar, notifikasi approval, setup assistant, jendela utama, launch agent | Selesai (Developer ID, notarisasi, Sparkle menunggu akun Apple) |
 
 ## Rilis

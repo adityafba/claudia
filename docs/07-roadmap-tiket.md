@@ -171,6 +171,20 @@ Gerbang: satu job persona bangun dari webhook bertanda tangan, hasilnya sampai k
 
 ---
 
+## Fase H — Impor persona dari aplikasi lain
+
+Gerbang: pemilik yang sudah memakai Hermes, OpenClaw, atau subagent Claude Code bisa membawa personanya tanpa rahasia ikut terbawa.
+
+### H1 — Pembaca + penyunting rahasia
+- `packages/core/src/importers/`: deteksi sumber, pembaca per sumber, `redactSecrets` untuk setiap teks, batas ukuran.
+### H2 — Rencana + terapkan
+- `planImport` → `PersonaSpec` (gaya kerja → aturan, agent → kru, cron → misi **mati**), `applyImport` lewat `writePersona()` + commit git.
+### H3 — CLI, API, Ruang mesin
+- `claudia persona impor …`, `GET /api/import/sources`, `POST /api/import/preview|apply`, halaman `/mesin/impor`.
+- **Terima bila:** impor nyata dari Hermes + `~/.claude/agents` ke rumah uji berhasil, sumber tidak berubah, tidak ada pola rahasia.
+
+---
+
 ## Templat tiket baru
 
 ```
