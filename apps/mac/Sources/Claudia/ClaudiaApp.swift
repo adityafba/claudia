@@ -17,6 +17,7 @@ struct ClaudiaApp: App {
             Button(model.paused ? "Lanjutkan otomasi" : "Jeda otomasi") { model.toggleAutomation() }
                 .disabled(!model.connected || model.changingAutomation)
             Button("Pemeriksaan sistem") { model.openMain("/mesin/setup") }
+            Button("Panduan awal") { model.openSetup() }
             Toggle("Beri tahu saat misi selesai", isOn: $notifyMissionFinished)
             Divider()
             Button("Keluar") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")

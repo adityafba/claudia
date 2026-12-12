@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
     @Published var changingAutomation = false
     private var streamTask: Task<Void, Never>?
     private var mainWindow: MainWindow?
+    private var setupWindow: SetupAssistant?
 
     var status: String {
         connected ? "\(activeIDs.count) misi berjalan · \(pending.count) menunggu keputusanmu" : "Daemon tidak berjalan"
@@ -22,6 +23,10 @@ final class AppModel: ObservableObject {
         Notifications.shared.model = self
         Notifications.shared.configure()
         streamTask = Task { await listen() }
+        if !UserDefaults.standard.bool(forKey: "setupAssistantShown") {
+            UserDefaults.standard.set(true, forKey: "setupAssistantShown")
+            openSetup()
+        }
     }
 
     func refresh() async throws {
@@ -124,5 +129,16 @@ final class AppModel: ObservableObject {
     func openMain(_ path: String = "/") {
         if mainWindow == nil { mainWindow = MainWindow() }
         mainWindow?.open(path: path)
+    }
+
+    func openSetup() {
+        if setupWindow == nil { setupWindow = SetupAssistant(model: self) }
+        setupWindow?.present()
+    }
+
+    func finishSetup(openPersona: Bool) {
+        UserDefaults.standard.set(true, forKey: "setupAssistantCompleted")
+        setupWindow?.close()
+        if openPersona { openMain("/persona-baru") }
     }
 }
