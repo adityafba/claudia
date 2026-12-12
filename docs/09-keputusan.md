@@ -81,6 +81,32 @@ akun sistem setelah status akun host dipastikan. Kegagalan balasan launch Orca t
 hanya membaca layanan dan memberi petunjuk izin; tidak mengaktifkan Screen Sharing/Tailscale. Fakta, batas versi,
 ketidakpastian dan kontrak peluncur dicatat di [dokumen 12](12-sesi-interaktif.md).
 
+### ADR-13 — Ingatan pemilik, ingatan persona, dan jejak misi disimpan di SQLite + berkas `ingatan.md` tanpa git
+
+Konteks persona sebelum Fase K hanya terdiri atas spesifikasi persona (`persona.yaml`, `CLAUDE.md`, `rules/aturan.md`)
+dan dokumen Knowledge; tidak ada lapisan ingatan terstruktur lintas sesi yang bisa dilihat, disematkan, atau dilupakan
+pemilik. Plugin `claude-mem` bersifat pasif (MCP-nya terblokir oleh `--strict-mcp-config` pada run headless, dan akun
+terkelola tidak otomatis memiliki `plugins/`), sedangkan menyimpan ingatan di git persona membuat perintah "lupakan"
+tetap menyisakan teks di riwayat commit. Fakta dan pengukuran lengkap dicatat di [dokumen 14](14-konteks-ingatan.md).
+
+**Keputusan:** sumber kebenaran ingatan adalah tabel `memories` + indeks `memories_fts` (migrasi 4) — terpisah dari
+spesifikasi persona (invarian 4 tetap untuk persona). Ingatan memiliki dua cakupan (`owner` untuk semua persona,
+`persona` untuk satu persona), empat jenis (`fakta`, `preferensi`, `keputusan`, `jejak`), dan status `aktif` atau
+`usulan`. Ingatan yang disematkan dirender ke `personas/<id>/ingatan.md` (dimuat lewat `@ingatan.md` di `CLAUDE.md`
+sehingga hadir di sesi headless maupun interaktif) dan `shared/INGATAN.md`; kedua berkas dimasukkan ke `.gitignore`
+agar perintah "lupakan" benar-benar menghapus isi. Pada run headless baru, ringkasan ingatan non-sematan dan jejak misi
+terbaru (maks 20 per job) disuntikkan ke prompt sistem dalam anggaran karakter `memory.digestChars`; pada sesi chat
+lanjutan (jendela `memory.chatResumeHours`), ingatan baru disisipkan di awal pesan untuk menghindari `--system-prompt-snapshot`.
+Agent hanya dapat mencari/menambah lewat tool MCP `memory_search` dan `memory_add` (`memory_add` diblokir pada dry-run;
+usulan cakupan pemilik berstatus `usulan` sampai disetujui pemilik). Masukan berisi pola password/PIN/OTP/token ditolak
+dan jejak disunting otomatis; log audit tidak menyimpan teks ingatan. Perintah "lupakan" mengosongkan kolom `text`,
+menghapus dari FTS, mencatat `forgotten_at`, dan merender ulang `ingatan.md`.
+
+**Konsekuensi:** pemilik mendapat kendali penuh (tambah, ubah, sematkan, setujui/tolak usulan, lupakan satu atau per
+frasa, ekspor JSON) di Planet → Ingatan, Pengaturan → Ingatan pemilik, dan Ruang mesin `/mesin/ingatan` tanpa melanggar
+invarian 5 atau 6. `claude-mem` tetap pelengkap pasif (akun terkelola mendapat symlink `~/.claude/plugins`) dan Claudia
+tidak bergantung padanya. Riwayat perubahan ingatan sengaja tidak di-versioning di git demi jaminan penghapusan permanen.
+
 ### ADR-14 — Orca opsional di balik Claudia; delegasi memakai pagar alat yang terverifikasi
 
 PRD menyebut Orca kokpit. Pemilik memperjelas bahwa orang awam tetap berinteraksi seluruhnya di Claudia; nama mesin hanya
