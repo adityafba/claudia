@@ -266,7 +266,6 @@
 .opinion {
   padding: var(--space-4);
   border: 1px solid var(--color-line-soft);
-  border-left: 3px solid var(--color-teal-500);
   border-radius: var(--radius-md);
   background: var(--color-space-1);
 }
@@ -308,20 +307,20 @@
   gap: var(--space-1);
   padding: var(--space-4);
   border: 1px solid var(--color-line-soft);
-  border-left: 3px solid var(--color-text-secondary);
   border-radius: var(--radius-md);
   background: var(--color-space-1);
 }
-.final[data-status="approved"],
-.final[data-status="executed"] {
-  border-left-color: var(--color-status-ok);
+/* Status dibawa oleh warna teks status (bukan garis tepi), tetap terbaca tanpa warna lewat labelnya. */
+.final[data-status="approved"] .finalState,
+.final[data-status="executed"] .finalState {
+  color: var(--color-status-ok);
 }
-.final[data-status="rejected"] {
-  border-left-color: var(--color-status-bad);
+.final[data-status="rejected"] .finalState {
+  color: var(--color-status-bad);
 }
-.final[data-status="expired"],
-.final[data-status="uncertain"] {
-  border-left-color: var(--color-status-warn);
+.final[data-status="expired"] .finalState,
+.final[data-status="uncertain"] .finalState {
+  color: var(--color-status-warn);
 }
 .final p {
   margin: 0;
