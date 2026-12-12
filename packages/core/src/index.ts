@@ -36,3 +36,5 @@ export * from "./hooks.js";
 export * from "./importers/index.js";
 export * from "./update.js";
 export * from "./update-trial.js";
+export * from "./install-manifest.js";
+export * from "./uninstall.js";

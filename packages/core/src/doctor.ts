@@ -9,6 +9,7 @@ import { listPersonaIds, loadPersona } from "./persona/store.js";
 import { listAddonManifests } from "./addons.js";
 import { listProfiles } from "./browser.js";
 import { PLUGINS } from "./plugins.js";
+import { readManifest, manifestPath } from "./install-manifest.js";
 import { secrets, secretKeys } from "./secrets.js";
 import { PAUSE_KEY } from "./runner/execute.js";
 import { reindexAll } from "./knowledge.js";
@@ -77,6 +78,17 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
     add({ id: "config", title: "Konfigurasi", status: "ok", detail: p.config });
   } catch (e) {
     add({ id: "config", title: "Konfigurasi", status: "fail", detail: (e as Error).message, fix: "claudia init" });
+  }
+  try {
+    const m = readManifest(manifestPath(p.home));
+    add({
+      id: "install-manifest",
+      title: "Manifest instalasi",
+      status: m ? "ok" : "skip",
+      detail: m ? `${m.length} perubahan tercatat; claudia uninstall --bersih memakainya` : "tidak ada (pemasangan lama atau mode pengembangan); uninstall --bersih memakai cara lama",
+    });
+  } catch (e) {
+    add({ id: "install-manifest", title: "Manifest instalasi", status: "warn", detail: (e as Error).message, fix: `Periksa ${manifestPath(p.home)}` });
   }
   let db = opts.db;
   try {

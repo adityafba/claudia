@@ -2,7 +2,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { paths, writeFileAtomic } from "./paths.js";
 
-const SERVICE = "dev.claudia";
+/** Satu-satunya nama layanan Keychain milik Claudia (akun: channel.telegram.token, addon.<id>.<kunci>, hook.<persona>.<job>). */
+export const KEYCHAIN_SERVICE = "dev.claudia";
+const SERVICE = KEYCHAIN_SERVICE;
 
 /**
  * Penyimpanan rahasia. Di macOS memakai Keychain (perintah `security`).
