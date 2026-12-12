@@ -16,6 +16,7 @@ import {
   detectSources, readSource, planImport, applyImport, summarizePlan, isImportSource, IMPORT_SOURCES, type ImportPlan,
   checkAndStore, applyUpdate, rollback as rollbackUpdate, setUpdateSource, getUpdateSource, releaseLabel, runTrial, resolvePnpm,
   SERVICE_LABELS, UpdateError, type CheckResult, type UpdateChannel,
+  installClaudePlugins, addManifestEntry, manifestPath, cleanUninstall, type UninstallReport,
 } from "@claudia/core";
 
 const program = new Command();
@@ -583,6 +584,11 @@ service.command("install").description("Pasang dan jalankan layanan").action(run
     fs.writeFileSync(file, plist(l));
     const r = spawnSync("launchctl", ["bootstrap", `gui/${uid()}`, file], { encoding: "utf8" });
     if (r.status !== 0) throw new Error(`Gagal memasang ${l}: ${r.stderr}`);
+    try {
+      addManifestEntry({ kind: "launch_agent", value: l, file });
+    } catch (e) {
+      console.log(c.warn(`! ${(e as Error).message}`));
+    }
     console.log(c.ok(`✔ ${l}`));
   }
 }));
@@ -617,10 +623,6 @@ program
     restore(path.resolve(file));
     console.log(c.ok("✔ Dipulihkan. Jalankan: claudia service install"));
   }));
-
-function sh(cmd: string, args: string[], cwd = appRoot()): boolean {
-  return spawnSync(cmd, args, { cwd, stdio: "inherit" }).status === 0;
-}
 
 async function confirm(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) throw new Error("Perlu konfirmasi, tetapi ini bukan terminal interaktif. Tambahkan --ya untuk melanjutkan.");
@@ -741,31 +743,73 @@ program
   .description("Pasang/perbarui plugin Claude Code yang dipakai Claudia")
   .action(run(() => {
     const cfg = loadConfig();
-    for (const p of PLUGINS) {
-      if (p.marketplace) sh(cfg.claudeBin, ["plugin", "marketplace", "add", p.marketplace], os.homedir());
-      const ok = sh(cfg.claudeBin, ["plugin", "install", p.installId], os.homedir());
-      console.log(ok ? c.ok(`✔ ${p.key}`) : c.warn(`! ${p.key} gagal dipasang — coba manual: claude plugin install ${p.installId}`));
+    // Hanya plugin/marketplace yang benar-benar baru dicatat di manifest (dicopot oleh uninstall --bersih).
+    for (const r of installClaudePlugins({ claudeBin: cfg.claudeBin, home: os.homedir(), manifestFile: manifestPath() })) {
+      const p = PLUGINS.find((x) => x.key === r.key)!;
+      console.log(r.ok ? c.ok(`✔ ${p.key}`) : c.warn(`! ${p.key} gagal dipasang — coba manual: claude plugin install ${p.installId}`));
     }
   }));
 
+function printUninstallReport(r: UninstallReport) {
+  console.log(`\n${c.b("Ringkasan pencopotan")}${r.manifest ? "" : c.dim(" (tanpa manifest — instalasi lama)")}`);
+  if (r.removed.length) {
+    console.log(c.ok("Dicopot:"));
+    for (const x of r.removed) console.log(`  ✔ ${x}`);
+  } else console.log(c.dim("Tidak ada yang dicopot."));
+  if (r.left.length) {
+    console.log(c.warn(r.manifest ? "Tersisa:" : "Mungkin tersisa (periksa sendiri):"));
+    for (const x of r.left) {
+      console.log(`  ! ${x.item} ${c.dim(`— ${x.reason}`)}`);
+      if (x.command) console.log(`      ${c.dim("perintah:")} ${x.command}`);
+    }
+  } else console.log(c.ok("Tidak ada yang tersisa. Mac kembali seperti sebelum Claudia."));
+}
+
 program
   .command("uninstall")
-  .option("--purge", "hapus juga semua data di ~/claudia")
-  .action(run(async (o: { purge?: boolean }) => {
-    if (process.platform === "darwin") {
-      for (const l of LABELS) {
-        spawnSync("launchctl", ["bootout", `gui/${uid()}/${l}`], { stdio: "ignore" });
-        fs.rmSync(path.join(agentsDir(), `${l}.plist`), { force: true });
+  .description("Copot Claudia. Tanpa opsi: hanya layanan, data tetap. --bersih: kembalikan Mac seperti sebelum Claudia")
+  .option("--bersih", "copot semua yang ditambahkan installer (dari manifest instalasi), lalu data ~/claudia")
+  .option("--purge", "sama dengan --bersih (termasuk menghapus data)")
+  .option("--ya", "setujui semua langkah tanpa bertanya (termasuk menghapus data)")
+  .action(run(async (o: { bersih?: boolean; purge?: boolean; ya?: boolean }) => {
+    if (!o.bersih && !o.purge) {
+      if (process.platform === "darwin") {
+        for (const l of LABELS) {
+          spawnSync("launchctl", ["bootout", `gui/${uid()}/${l}`], { stdio: "ignore" });
+          fs.rmSync(path.join(agentsDir(), `${l}.plist`), { force: true });
+        }
       }
+      return console.log(c.ok(`✔ Layanan Claudia dicopot; data tetap di ${paths().home}. Copot bersih: claudia uninstall --bersih`));
     }
-    if (o.purge) {
-      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      const a = await rl.question(`Ketik HAPUS untuk menghapus ${paths().home} beserta semua persona: `);
-      rl.close();
-      if (a.trim() !== "HAPUS") return console.log("Dibatalkan.");
-      fs.rmSync(paths().home, { recursive: true, force: true });
+    if (!o.ya && !process.stdin.isTTY) throw new Error("Copot bersih perlu konfirmasi, tetapi ini bukan terminal interaktif. Tambahkan --ya untuk menyetujui semua langkah.");
+    const rl = o.ya ? undefined : readline.createInterface({ input: process.stdin, output: process.stdout });
+    let claudeBin = "claude";
+    try {
+      claudeBin = loadConfig().claudeBin;
+    } catch { /* konfigurasi tidak terbaca: pakai claude di PATH */ }
+    try {
+      const report = await cleanUninstall({
+        home: os.homedir(),
+        claudiaHome: paths().home,
+        appsDir: process.env.CLAUDIA_APPS_DIR || "/Applications",
+        claudeBin,
+        confirm: async (title, lines) => {
+          console.log(`\n${c.b(title)}`);
+          for (const l of lines) console.log(`  - ${l}`);
+          if (!rl) return true;
+          const a = (await rl.question("Copot kelompok ini? (y/N) ")).trim().toLowerCase();
+          return a === "y" || a === "ya";
+        },
+        confirmDeleteData: async (dir) => {
+          console.log(`\n${c.b("Data Claudia")}\n  - ${dir} (persona, database, log, cadangan)`);
+          if (!rl) return true;
+          return (await rl.question(`Ketik HAPUS untuk menghapus ${dir} beserta semua persona: `)).trim() === "HAPUS";
+        },
+      });
+      printUninstallReport(report);
+    } finally {
+      rl?.close();
     }
-    console.log(c.ok(`✔ Claudia dicopot${o.purge ? " beserta datanya" : "; data tetap di " + paths().home}.`));
   }));
 
 program.parseAsync().catch(die);
