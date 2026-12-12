@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useApi, api } from "@/lib/client";
 import { PageHeader, ErrorNote, ActionButton, Badge } from "@/components/ui";
+import UpdateCard from "./UpdateCard";
 
 interface Settings {
   owner: { name: string; defaultPersona?: string };
@@ -153,6 +154,8 @@ export default function Pengaturan() {
         </div>
         <div style={{ marginTop: 12 }}><button className="primary" onClick={() => save()}>Simpan</button></div>
       </div>
+
+      <UpdateCard />
 
       <AkunClaude onToggle={async (on) => { await api("PUT", "/settings", { accounts: { autoSwitch: on } }); setMsg(on ? "Pindah akun otomatis menyala." : "Pindah akun otomatis mati."); }} />
 
