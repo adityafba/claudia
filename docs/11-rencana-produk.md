@@ -23,6 +23,8 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Fase F | Bot: pemicu webhook (F1–F2); antena di peta (F3) | Selesai |
 | Fase G | Pembaruan satu klik: cek harian, notifikasi, pasang aman + rollback; layar Rasi + menu app Mac | Selesai |
 | Fase H | Impor persona dari Hermes, OpenClaw, subagent Claude Code | Selesai (diuji nyata: Hermes + 4 agent Claude) |
+| Fase I | Sesi interaktif (Terminal/Orca), computer use untuk aplikasi desktop (hanya sesi interaktif, daftar aplikasi diizinkan), cek remote (Screen Sharing, Tailscale) | Dikerjakan |
+| Copot bersih | Manifest instalasi, `claudia uninstall --bersih`, mode coba `CLAUDIA_COBA=1` | Dikerjakan |
 | Fase D | Claudia.app (SwiftPM): menu bar, notifikasi approval, setup assistant, jendela utama, launch agent | Selesai (Developer ID, notarisasi, Sparkle menunggu akun Apple) |
 
 ## Rilis
