@@ -8,6 +8,7 @@ struct ClaudiaApp: App {
     var body: some Scene {
         MenuBarExtra {
             Text(model.status)
+            if let update = model.updateStatus { Text(update) }
             if let error = model.errorMessage { Text(error) }
             Divider()
             Button("Keputusan menunggu (\(model.pending.count))") {
@@ -17,6 +18,9 @@ struct ClaudiaApp: App {
             Button(model.paused ? "Lanjutkan otomasi" : "Jeda otomasi") { model.toggleAutomation() }
                 .disabled(!model.connected || model.changingAutomation)
             Button("Pemeriksaan sistem") { model.openMain("/mesin/setup") }
+            Button(model.checkingUpdate ? "Memeriksa pembaruan…" : "Periksa pembaruan") { model.checkForUpdates() }
+                .disabled(!model.connected || model.checkingUpdate)
+            Button("Perbarui sekarang…") { model.openMain("/pengaturan#pembaruan") }
             Button("Panduan awal") { model.openSetup() }
             Toggle("Beri tahu saat misi selesai", isOn: $notifyMissionFinished)
             Menu("Layanan latar belakang") {

@@ -5,6 +5,7 @@ import { computeLayout } from "../layout";
 import { MAX_LABELS, MOBILE_STATION_RADIUS, SCENE_COLORS, STARFIELD_COUNT } from "./colors";
 import { beaconPosition, bezierPath, bezierPoint, fitDistance, fitLayout, pulse, stationLabelBudget } from "./math";
 import { mockGalaxy } from "./mock";
+import { ANTENNA_FLASH_MS, antennaFlashIntensity, maxAntennaFlashRemainingMs } from "./Satellite";
 
 const tokens = JSON.parse(readFileSync(resolve(__dirname, "../../../../docs/design-tokens.json"), "utf8"));
 
@@ -74,5 +75,29 @@ describe("math", () => {
     const st = phone.stations.find((s) => s.id === c.targetStationId)!;
     expect(c.to[0]).toBeCloseTo(st.position[0]);
     expect(c.to[2]).toBeCloseTo(st.position[2]);
+  });
+
+  it("antennaFlashIntensity: menyala singkat lalu padam; kurangi gerakan = sorotan statis", () => {
+    const t0 = Date.parse("2026-12-11T06:00:00Z");
+    const iso = new Date(t0).toISOString();
+    expect(antennaFlashIntensity(null, t0, false)).toBe(0);
+    expect(antennaFlashIntensity(iso, t0, false)).toBeGreaterThan(0.9);
+    expect(antennaFlashIntensity(iso, t0 + ANTENNA_FLASH_MS / 2, false)).toBeGreaterThan(0.2);
+    expect(antennaFlashIntensity(iso, t0 + ANTENNA_FLASH_MS, false)).toBe(0);
+    // Kurangi gerakan: statis penuh sepanjang jendela, lalu 0
+    expect(antennaFlashIntensity(iso, t0 + ANTENNA_FLASH_MS - 10, true)).toBe(1);
+    expect(antennaFlashIntensity(iso, t0 + ANTENNA_FLASH_MS, true)).toBe(0);
+
+    const g = mockGalaxy(t0);
+    g.personas[0]!.jobs[0] = {
+      ...g.personas[0]!.jobs[0]!,
+      trigger: "event",
+      cron: null,
+      label: "Pemicu: webhook",
+      lastEventAt: iso,
+    };
+    const layout = computeLayout(g, { now: t0 });
+    expect(maxAntennaFlashRemainingMs(layout.satellites, t0 + 1000)).toBe(ANTENNA_FLASH_MS - 1000);
+    expect(maxAntennaFlashRemainingMs(layout.satellites, t0 + ANTENNA_FLASH_MS + 10)).toBe(0);
   });
 });

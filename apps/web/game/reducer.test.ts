@@ -30,6 +30,31 @@ describe("applyEvent", () => {
     expect(g.activeRuns).toHaveLength(1); // tidak memutasi masukan
   });
 
+  it("run.started dengan source event mencatat lastEventAt pada job terkait", () => {
+    const g = galaxyFixture();
+    g.personas[0]!.jobs.push({
+      id: "isu-github",
+      title: "Rangkum isu GitHub",
+      enabled: true,
+      trigger: "event",
+      label: "Pemicu: webhook",
+    });
+    const next = applyEvent(
+      g,
+      { type: "run.started", data: { id: 43, personaId: "dosen", jobId: "isu-github", stationIds: [], source: "event" } },
+      { now: NOW },
+    )!;
+    expect(next.personas[0]!.jobs.find((j) => j.id === "isu-github")!.lastEventAt).toBe(NOW);
+    expect(next.personas[1]).toBe(g.personas[1]);
+    // run.started non-event tidak mengubah lastEventAt
+    const manual = applyEvent(
+      g,
+      { type: "run.started", data: { id: 44, personaId: "dosen", jobId: "isu-github", stationIds: [], source: "manual" } },
+      { now: NOW },
+    )!;
+    expect(manual.personas[0]!.jobs.find((j) => j.id === "isu-github")!.lastEventAt).toBeUndefined();
+  });
+
   it("run.started untuk id yang sama tidak menggandakan", () => {
     const ev: GalaxyEvent = { type: "run.started", data: { id: 41, personaId: "dosen", jobId: "rekap", stationIds: [] } };
     expect(applyEvent(galaxyFixture(), ev, { now: NOW })!.activeRuns).toHaveLength(1);
@@ -139,6 +164,18 @@ describe("describeEvent", () => {
       "Stasiun SIAKAD terkunci — perlu masuk ulang",
     );
     expect(describeEvent(g, { type: "worker.resumed", data: {} })?.text).toBe("Misi berjalan lagi");
+    expect(
+      describeEvent(g, {
+        type: "run.started",
+        data: { id: 55, personaId: "dosen", jobId: "rekap", source: "event" },
+      }),
+    ).toEqual({ text: "Kejadian masuk: Rekap tugas mingguan", kind: "info" });
+    expect(
+      describeEvent(g, {
+        type: "run.started",
+        data: { id: 56, personaId: "dosen", jobId: "rekap", source: "manual" },
+      }),
+    ).toBeNull();
   });
 
   it("tanpa transmisi untuk langkah, heartbeat, menunggu keputusan, dan sesi aktif", () => {

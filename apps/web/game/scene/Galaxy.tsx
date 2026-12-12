@@ -10,7 +10,7 @@ import { Comet } from "./Comet";
 import { fitDistance, fitLayout, stationLabelBudget } from "./math";
 import { Orbits } from "./Orbit";
 import { Planet } from "./Planet";
-import { Satellites } from "./Satellite";
+import { maxAntennaFlashRemainingMs, Satellites } from "./Satellite";
 import styles from "./scene.module.css";
 import { Star } from "./Star";
 import { Starfield } from "./Starfield";
@@ -102,12 +102,20 @@ function Scene({
     return m;
   }, [galaxy]);
 
+  const flashRemaining = maxAntennaFlashRemainingMs(layout.satellites, layoutAt);
+  // Jadwalkan satu render ulang tepat saat nyala antena selesai agar Ticker kembali diam (atau sorotan statis padam).
+  useEffect(() => {
+    if (flashRemaining <= 0) return;
+    const t = setTimeout(() => setTick((n) => n + 1), flashRemaining + 60);
+    return () => clearTimeout(t);
+  }, [flashRemaining]);
+
   // Setiap perubahan data / fokus → satu frame baru (frameloop "demand").
   useEffect(() => {
     invalidate();
   }, [layout, focused, reducedMotion, invalidate]);
 
-  const animating = !reducedMotion && (layout.comets.length > 0 || layout.beacons.length > 0);
+  const animating = !reducedMotion && (layout.comets.length > 0 || layout.beacons.length > 0 || flashRemaining > 0);
   // HP: label stasiun disembunyikan (bertabrakan dengan label planet di layar sempit); tetap ada di tampilan daftar.
   const stationLabels = mobile
     ? 0
@@ -151,7 +159,7 @@ function Scene({
           onActivate={activate}
         />
       ))}
-      <Satellites satellites={layout.satellites} />
+      <Satellites satellites={layout.satellites} reducedMotion={reducedMotion} />
       {layout.stations.map((s, i) => (
         <Station key={s.id} station={s} showLabel={i < stationLabels} />
       ))}

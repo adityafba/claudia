@@ -4,6 +4,7 @@ import {
   CLASS_COLORS,
   COMET_PROGRESS_CAP,
   DEFAULT_MEDIAN_DURATION_MS,
+  EVENT_SATELLITE_ANGLE,
   MANUAL_SATELLITE_ANGLE,
   PLANET_ORBIT_RADIUS_DESKTOP,
   PLANET_ORBIT_RADIUS_MOBILE,
@@ -451,5 +452,33 @@ describe("computeLayout", () => {
     // Dapat diserialisasi penuh ke JSON tanpa kehilangan data
     const roundTrip = JSON.parse(JSON.stringify(layout));
     expect(roundTrip).toEqual(layout);
+  });
+
+  it("job trigger event menandai antenna=true, manual=false, sudut +π/2, dan meneruskan lastEventAt", () => {
+    const now = new Date("2026-12-11T06:00:00.000Z");
+    const lastEventAt = "2026-12-11T05:59:58.000Z";
+    const eventJob: GalaxyJob = {
+      id: "bot-isu",
+      title: "Rangkum isu masuk",
+      enabled: true,
+      trigger: "event",
+      cron: null,
+      label: "Pemicu: webhook",
+      nextAt: null,
+      prevAt: null,
+      lastEventAt,
+    };
+    expect(satelliteAngle(eventJob, now)).toBe(EVENT_SATELLITE_ANGLE);
+    expect(EVENT_SATELLITE_ANGLE).toBeCloseTo(Math.PI / 2, 10);
+
+    const layout = computeLayout(
+      makeGalaxy({ personas: [makePersona({ id: "dev", rolePack: "developer", jobs: [eventJob] })] }),
+      { now },
+    );
+    const sat = layout.satellites[0]!;
+    expect(sat.antenna).toBe(true);
+    expect(sat.manual).toBe(false);
+    expect(sat.angle).toBe(EVENT_SATELLITE_ANGLE);
+    expect(sat.lastEventAt).toBe(lastEventAt);
   });
 });

@@ -11,6 +11,9 @@ final class AppModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var changingAutomation = false
     @Published var changingServices = false
+    @Published var checkingUpdate = false
+    @Published var updateAvailable = false
+    @Published var updateStatus: String?
     @Published var serviceStatus = "Layanan aplikasi belum diaktifkan."
     private var streamTask: Task<Void, Never>?
     private var mainWindow: MainWindow?
@@ -38,6 +41,11 @@ final class AppModel: ObservableObject {
         pending = galaxy.pendingApprovals.sorted { $0.id < $1.id }
         paused = galaxy.paused != nil
         connected = true
+        if let info: UpdateCheckPayload = try? await DaemonClient.get("api/update"), info.available {
+            let summary = UpdateSummary.format(info)
+            updateAvailable = summary.available
+            updateStatus = summary.statusLine
+        }
     }
 
     private func listen() async {
@@ -126,6 +134,28 @@ final class AppModel: ObservableObject {
                 try await refresh()
                 errorMessage = nil
             } catch { errorMessage = "Otomasi belum berubah. Periksa sambungan dan coba lagi." }
+        }
+    }
+
+    func checkForUpdates() {
+        guard !checkingUpdate else { return }
+        checkingUpdate = true
+        updateStatus = "Memeriksa pembaruan…"
+        Task {
+            defer { checkingUpdate = false }
+            do {
+                let payload: UpdateCheckPayload = try await DaemonClient.post("api/update/check", timeout: 65)
+                let summary = UpdateSummary.format(payload)
+                updateAvailable = summary.available
+                updateStatus = summary.statusLine
+                await Notifications.shared.updateResult(
+                    title: summary.notificationTitle,
+                    body: summary.notificationBody,
+                    openSettings: summary.available
+                )
+            } catch {
+                updateStatus = "Pemeriksaan pembaruan gagal. Periksa sambungan daemon."
+            }
         }
     }
 

@@ -18,6 +18,7 @@ export const PLANET_ORBIT_RADIUS_MOBILE = 9;
 export const STATION_ORBIT_RADIUS = 24;
 export const BEACON_CENTER_RADIUS = 2.4;
 export const MANUAL_SATELLITE_ANGLE = -Math.PI / 2;
+export const EVENT_SATELLITE_ANGLE = Math.PI / 2;
 export const COMET_PROGRESS_CAP = 0.95;
 export const DEFAULT_MEDIAN_DURATION_MS = 60_000;
 export const APPROVAL_PULSE_MS = 1800;
@@ -43,9 +44,11 @@ export interface SatelliteLayout {
   title: string;
   enabled: boolean;
   manual: boolean;
+  antenna: boolean;
   cron: string | null;
   label: string;
   lastStatus: string | null;
+  lastEventAt: string | null;
   failed: boolean;
   orbitIndex: number;
   orbitRadius: number;
@@ -216,7 +219,12 @@ export function planetRadius(activeJobs: number): number {
   return 0.9 + 0.12 * Math.min(safeCount, 8);
 }
 
-function isManualJob(job: Pick<GalaxyJob, "cron" | "nextAt">): boolean {
+function isEventJob(job: Pick<GalaxyJob, "trigger">): boolean {
+  return job.trigger === "event";
+}
+
+function isManualJob(job: Pick<GalaxyJob, "trigger" | "cron" | "nextAt">): boolean {
+  if (isEventJob(job)) return false;
   const hasCron = typeof job.cron === "string" && job.cron.trim().length > 0;
   const hasNextAt = typeof job.nextAt === "string" && job.nextAt.trim().length > 0;
   return !hasCron || !hasNextAt;
@@ -224,14 +232,16 @@ function isManualJob(job: Pick<GalaxyJob, "cron" | "nextAt">): boolean {
 
 /**
  * Sudut satelit terhadap planetnya:
+ * - Job pemicu kejadian (`trigger: "event"`): tetap `+π/2` (dermaga antena terpisah).
  * - Job manual (tanpa `cron` atau tanpa `nextAt`): tetap `-π/2` (di dermaga).
  * - Job terjadwal: `2π · clamp((now - prevAt) / (nextAt - prevAt), 0, 1)`.
  * - Menjaga tanggal tidak valid atau `nextAt <= prevAt` agar tidak pernah menghasilkan `NaN`.
  */
 export function satelliteAngle(
-  job: Pick<GalaxyJob, "cron" | "prevAt" | "nextAt">,
+  job: Pick<GalaxyJob, "trigger" | "cron" | "prevAt" | "nextAt">,
   now: Date | number,
 ): number {
+  if (isEventJob(job)) return EVENT_SATELLITE_ANGLE;
   if (isManualJob(job)) return MANUAL_SATELLITE_ANGLE;
 
   const nowMs = toMs(now);
@@ -425,9 +435,11 @@ export function computeLayout(galaxy: Galaxy, opts: LayoutOptions): GalaxyLayout
         title: job.title,
         enabled: job.enabled,
         manual: isManualJob(job),
+        antenna: isEventJob(job),
         cron: job.cron ?? null,
         label: job.label,
         lastStatus: job.lastStatus ?? null,
+        lastEventAt: job.lastEventAt ?? null,
         failed: job.lastStatus === "failed",
         orbitIndex: k,
         orbitRadius: orbitR,

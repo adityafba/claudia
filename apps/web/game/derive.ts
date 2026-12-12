@@ -31,7 +31,7 @@ export const TITLE_MENU: readonly MenuItem[] = [
   { key: "persona-baru", label: "Persona baru", href: "/persona-baru" },
   { key: "kru", label: "Kru", href: "/kru" },
   { key: "arsip", label: "Arsip", href: "/arsip" },
-  { key: "pengaturan", label: "Pengaturan", href: "/mesin/pengaturan" },
+  { key: "pengaturan", label: "Pengaturan", href: "/pengaturan" },
 ];
 
 /**
@@ -230,11 +230,18 @@ export function shortTime(iso: string | null | undefined): string | null {
   return `${DAY[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()]} ${hh}.${mm}`;
 }
 
-/** Jadwal misi untuk daftar: "Setiap Senin · berikutnya Sen 14 Des 08.00" atau "Manual". */
-export function jobSchedule(job: Pick<GalaxyJob, "label" | "nextAt" | "enabled">): string {
-  if (!job.enabled) return `${job.label} · nonaktif`;
+/** Jadwal misi untuk daftar: "Setiap Senin · berikutnya Sen 14 Des 08.00", "Pemicu: webhook · terakhir …", atau "Manual". */
+export function jobSchedule(
+  job: Pick<GalaxyJob, "label" | "nextAt" | "enabled" | "trigger" | "lastEventAt">,
+): string {
+  const base = job.trigger === "event" ? job.label || "Pemicu: webhook" : job.label;
+  if (!job.enabled) return `${base} · nonaktif`;
+  if (job.trigger === "event") {
+    const last = shortTime(job.lastEventAt);
+    return last ? `${base} · terakhir ${last}` : base;
+  }
   const next = shortTime(job.nextAt);
-  return next ? `${job.label} · berikutnya ${next}` : job.label;
+  return next ? `${base} · berikutnya ${next}` : base;
 }
 
 /** "berjalan 3 menit" dari `startedAt`. */

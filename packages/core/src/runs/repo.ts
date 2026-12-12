@@ -119,7 +119,7 @@ export function stationIdsFor(db: DB, run: Pick<RunRow, "persona_id" | "job_id">
  */
 function emitTransition(db: DB, from: RunStatus, run: RunRow): void {
   if (run.status === "running" && from !== "running") {
-    const data = { id: run.id, personaId: run.persona_id, jobId: run.job_id, stationIds: stationIdsFor(db, run) };
+    const data = { id: run.id, personaId: run.persona_id, jobId: run.job_id, stationIds: stationIdsFor(db, run), source: run.source };
     afterCommit(db, () => events.emit({ type: "run.started", data }));
   } else if (from === "running" || TERMINAL.has(run.status)) {
     const data = { id: run.id, status: run.status, personaId: run.persona_id };

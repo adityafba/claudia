@@ -193,7 +193,7 @@ describe("event bus", () => {
         "run.started", "run.step", "approval.created", "run.finished",
         "approval.decided", "run.finished", "run.started", "run.finished",
       ]);
-      expect(seen[0]!.data).toEqual({ id, personaId: "dosen", jobId: "input-nilai", stationIds: ["siakad"] });
+      expect(seen[0]!.data).toEqual({ id, personaId: "dosen", jobId: "input-nilai", stationIds: ["siakad"], source: "manual" });
       expect(seen[1]!.data).toEqual({ id, kind: "teks", text: "Membuka SIAKAD" });
       expect(seen[3]!.data).toEqual({ id, status: "waiting_approval", personaId: "dosen" });
       expect(seen[4]!.data).toEqual({ id: a.id, status: "approved" });

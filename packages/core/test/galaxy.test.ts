@@ -86,6 +86,7 @@ describe("buildGalaxy", () => {
 
     const weekly = dosen.jobs.find((j) => j.id === "rekap-tugas-mingguan")!;
     expect(weekly).toMatchObject({
+      trigger: "schedule",
       cron: "0 7 * * 1",
       label: "Senin pukul 07:00",
       enabled: true,
@@ -98,7 +99,7 @@ describe("buildGalaxy", () => {
     expect(NOW.getTime()).toBeLessThan(Date.parse(weekly.nextAt!));
 
     const manual = dosen.jobs.find((j) => j.id === "input-nilai")!;
-    expect(manual).toMatchObject({ cron: null, nextAt: null, prevAt: null, label: "Manual", lastStatus: null });
+    expect(manual).toMatchObject({ trigger: "manual", cron: null, nextAt: null, prevAt: null, label: "Manual", lastStatus: null });
   });
 
   it("prevAt memakai zona waktu konfigurasi dan tepat pada kemunculan", () => {

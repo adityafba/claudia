@@ -8,7 +8,7 @@ export type StepKind = "teks" | "tool" | "hasil" | "error" | "sistem";
 
 /** Event dari daemon. Bentuk `data` mengikuti tabel event di `docs/02-api.md`. */
 export type GalaxyEvent =
-  | { type: "run.started"; data: { id: number; personaId: string; jobId?: string | null; stationIds?: string[] } }
+  | { type: "run.started"; data: { id: number; personaId: string; jobId?: string | null; stationIds?: string[]; source?: string } }
   | { type: "run.step"; data: { id: number; kind: StepKind | string; text: string } }
   | { type: "run.finished"; data: { id: number; status: string; personaId: string } }
   | { type: "approval.created"; data: { id: number; personaId: string; action: string; expiresAt: string } }
@@ -70,7 +70,15 @@ export function applyEvent(galaxy: Galaxy | null, event: GalaxyEvent, ctx: Apply
         phase: "normal",
         medianDurationMs: job?.medianDurationMs ?? null,
       };
-      return { ...galaxy, activeRuns: [...galaxy.activeRuns.filter((r) => r.id !== d.id), run] };
+      const personas =
+        d.source === "event" && jobId && job
+          ? galaxy.personas.map((p) =>
+              p.id !== d.personaId
+                ? p
+                : { ...p, jobs: p.jobs.map((j) => (j.id === jobId ? { ...j, lastEventAt: now } : j)) },
+            )
+          : galaxy.personas;
+      return { ...galaxy, personas, activeRuns: [...galaxy.activeRuns.filter((r) => r.id !== d.id), run] };
     }
 
     case "run.finished": {
@@ -162,6 +170,12 @@ const RUN_FINISHED: Record<string, { verb: string; kind: TransmissionKind }> = {
  */
 export function describeEvent(galaxy: Galaxy | null, event: GalaxyEvent, ctx: ApplyContext = {}): TransmissionDraft | null {
   switch (event.type) {
+    case "run.started": {
+      const d = event.data;
+      if (d.source !== "event") return null;
+      const jobTitle = galaxy && d.jobId ? findJob(galaxy, d.personaId, d.jobId)?.title : undefined;
+      return { text: `Kejadian masuk: ${jobTitle || d.jobId || personaName(galaxy, d.personaId)}`, kind: "info" };
+    }
     case "run.finished": {
       const d = event.data;
       const entry = RUN_FINISHED[d.status];

@@ -72,7 +72,7 @@ Kunci deduplikasi: `X-GitHub-Delivery`, lalu `X-Claudia-Delivery`, lalu hash SHA
 
 Status riwayat: `accepted`, `duplicate`, `rejected`, `limited`, `filtered`. Hanya accepted menghitung batas per jam.
 Muatan dan header autentikasi tidak masuk audit; audit `hook.received` hanya berisi job dan nomor run.
-Pada `/api/galaxy`, job event selalu memiliki `cron:null`, `label:"Pemicu: webhook"`, `nextAt:null`, `prevAt:null`.
+Pada `/api/galaxy`, job event selalu memiliki `trigger:"event"`, `cron:null`, `label:"Pemicu: webhook"`, `nextAt:null`, `prevAt:null`.
 
 ### Impor persona (Fase H) — `apps/daemon/src/routes/import.ts`
 | Metode | Path | Body / hasil |
@@ -205,7 +205,7 @@ Satu panggilan berisi semua yang dibutuhkan untuk menggambar peta. Ringan (< 20 
       "agents": [{ "id": "asisten-nilai", "name": "Asisten nilai" }],
       "jobs": [
         { "id": "rekap-tugas-mingguan", "title": "Rekap tugas mingguan", "enabled": true,
-          "cron": "0 7 * * 1", "label": "Senin pukul 07:00",
+          "trigger": "schedule", "cron": "0 7 * * 1", "label": "Senin pukul 07:00",
           "nextAt": "2026-12-14T00:00:00.000Z", "prevAt": "2026-12-07T00:00:00.000Z",
           "lastStatus": "succeeded", "medianDurationMs": 184000 }
       ],
@@ -230,7 +230,7 @@ Mengganti polling. Proxy web harus meneruskan stream tanpa buffering.
 
 | event | data | Dipakai untuk |
 | --- | --- | --- |
-| `run.started` | `{id, personaId, jobId, stationIds[]}` | Komet berangkat |
+| `run.started` | `{id, personaId, jobId, stationIds[], source}` | Komet berangkat (`source:"event"` menyalakan antena bot) |
 | `run.step` | `{id, kind, text}` (dibatasi 1/detik/run) | Jejak komet, log misi langsung |
 | `run.finished` | `{id, status, personaId}` | Kilatan / debu merah |
 | `approval.created` | `{id, personaId, action, expiresAt}` | Cahaya emas, transmisi |

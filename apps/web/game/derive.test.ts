@@ -72,12 +72,12 @@ describe("titleMenu", () => {
     expect(menu.filter((m) => m.gold)).toHaveLength(1);
   });
 
-  it("tanpa keputusan: menu biasa, Pengaturan ke Ruang mesin", () => {
+  it("tanpa keputusan: menu biasa, Pengaturan ke Pengaturan mudah", () => {
     const g = galaxyFixture();
     g.pendingApprovals = [];
     const menu = titleMenu(g);
     expect(menu[0]!.href).toBe("/peta");
-    expect(menu.at(-1)!.href).toBe("/mesin/pengaturan");
+    expect(menu.at(-1)!.href).toBe("/pengaturan");
     expect(titleMenu(null)).toHaveLength(5);
   });
 });
@@ -208,6 +208,16 @@ describe("ringkasan", () => {
     expect(jobSchedule({ label: "Senin", enabled: true, nextAt: "2026-12-14T01:00:00Z" })).toMatch(
       /^Senin · berikutnya \w{3} \d{1,2} \w{3} \d{2}\.\d{2}$/,
     );
+    expect(jobSchedule({ trigger: "event", label: "Pemicu: webhook", enabled: true })).toBe("Pemicu: webhook");
+    expect(
+      jobSchedule({
+        trigger: "event",
+        label: "Pemicu: webhook",
+        enabled: true,
+        lastEventAt: "2026-12-14T01:00:00Z",
+      }),
+    ).toMatch(/^Pemicu: webhook · terakhir \w{3} \d{1,2} \w{3} \d{2}\.\d{2}$/);
+    expect(jobSchedule({ trigger: "event", label: "Pemicu: webhook", enabled: false })).toBe("Pemicu: webhook · nonaktif");
   });
 });
 
