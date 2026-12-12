@@ -1,0 +1,282 @@
+/* Kit UI bersama layar game. Hanya token dari styles/tokens.css; durasi gerak jadi 0 saat "Kurangi gerakan"
+   (token --motion-* ditimpa di app/globals.css). */
+
+/* ---------- Panel: kaca gelap ---------- */
+.panel {
+  background: var(--panel-background);
+  -webkit-backdrop-filter: blur(var(--panel-blur));
+  backdrop-filter: blur(var(--panel-blur));
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--panel-shadow);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel {
+    background: var(--color-space-2);
+  }
+}
+
+/* ---------- Button ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out),
+    box-shadow var(--motion-fast) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 3px;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.primary {
+  background: var(--color-teal-500);
+  color: var(--color-space-0);
+}
+.primary:hover:not(:disabled) {
+  background: var(--color-teal-300);
+  box-shadow: 0 0 24px var(--color-teal-glow);
+}
+
+.gold {
+  background: var(--color-gold-500);
+  color: var(--color-text-on-gold);
+}
+.gold:hover:not(:disabled) {
+  background: var(--color-gold-300);
+  box-shadow: 0 0 24px var(--color-gold-glow);
+}
+.gold:focus-visible {
+  outline-color: var(--color-gold-300);
+}
+
+.ghost {
+  background: transparent;
+  border-color: var(--color-line-soft);
+  color: var(--color-text-primary);
+}
+.ghost:hover:not(:disabled) {
+  border-color: var(--color-line-strong);
+  background: var(--color-line-faint);
+}
+
+.small {
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+/* ---------- ConnectionIndicator ---------- */
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line-faint);
+  border-radius: var(--radius-pill);
+  background: var(--panel-background);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-label);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  transition: background-color var(--motion-base) var(--motion-ease-out);
+}
+.dot[data-state="tersambung"] {
+  background: var(--color-status-ok);
+}
+.dot[data-state="menyambung"] {
+  background: var(--color-status-warn);
+}
+.dot[data-state="terputus"] {
+  background: var(--color-status-bad);
+}
+
+/* ---------- Transmissions ---------- */
+.transmissions {
+  position: fixed;
+  top: var(--space-5);
+  right: var(--space-5);
+  z-index: var(--layer-transmission);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(360px, calc(100vw - 2 * var(--space-5)));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  pointer-events: none;
+}
+
+.transmission {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-teal-500);
+  pointer-events: auto;
+  animation: transmissionIn var(--motion-base) var(--motion-ease-out) both;
+}
+.transmission[data-kind="ok"] {
+  border-left-color: var(--color-status-ok);
+}
+.transmission[data-kind="warn"] {
+  border-left-color: var(--color-status-warn);
+}
+.transmission[data-kind="bad"] {
+  border-left-color: var(--color-status-bad);
+}
+.transmission[data-kind="decision"] {
+  border-left-color: var(--color-gold-500);
+}
+
+.transmissionText {
+  flex: 1;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.transmissionActions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--motion-ease-out),
+    border-color var(--motion-fast) var(--motion-ease-out);
+}
+.iconButton:hover:not(:disabled) {
+  color: var(--color-text-primary);
+  border-color: var(--color-line-soft);
+}
+.iconButton:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+.iconButton[aria-pressed="true"] {
+  color: var(--color-gold-300);
+  border-color: var(--color-gold-glow);
+}
+
+@keyframes transmissionIn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-4));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* HP: transmisi jadi toast atas selebar layar. */
+@media (max-width: 640px) {
+  .transmissions {
+    top: var(--space-3);
+    right: var(--space-3);
+    left: var(--space-3);
+    width: auto;
+  }
+}
+
+/* ---------- ReducedMotionToggle ---------- */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--motion-ease-out);
+}
+.toggle:hover:not(:disabled) {
+  border-color: var(--color-line-strong);
+  color: var(--color-text-primary);
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+.switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-space-3);
+  transition: background-color var(--motion-fast) var(--motion-ease-out);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-secondary);
+  transition: transform var(--motion-fast) var(--motion-ease-out);
+}
+.toggle[aria-pressed="true"] .switch {
+  background: var(--color-teal-500);
+}
+.toggle[aria-pressed="true"] .switch::after {
+  transform: translateX(12px);
+  background: var(--color-space-0);
+}
+
+/* Bila "Kurangi gerakan" aktif, animasi masuk ikut berhenti (token durasi sudah 0, ini pengaman). */
+:global(:root[data-reduced-motion="true"]) .transmission {
+  animation: none;
+}
