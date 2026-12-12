@@ -32,6 +32,10 @@ Web produksi (setelah build, dari akar repo):
 Build web menyalin aset `.next/static` dan `public` ke sebelah server standalone, juga untuk bundel Mac.
 Layanan CLI memakai server ini jika ada, atau `next start -p 3737 -H 127.0.0.1` sebagai cadangan.
 
+Peringatan konsol `THREE.Clock deprecated` berasal dari `@react-three/fiber/dist/events-*.js`
+(`clock: new THREE.Clock()`), bukan scene Claudia. Dipertahankan sampai dependensi mendukung Timer;
+jangan mengganti clock internal atau menaikkan dependensi hanya untuk menyembunyikan peringatan ini.
+
 ## Peta kode
 
 | Lokasi | Isi |
