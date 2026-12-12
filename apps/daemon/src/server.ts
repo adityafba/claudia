@@ -18,6 +18,7 @@ import {
   PAUSE_KEY, logger, paths, stepsFromLog,
 } from "@claudia/core";
 import type { Ctx } from "./context.js";
+import { registerSse, type SseOptions } from "./routes/sse.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -34,7 +35,7 @@ function parse<T extends z.ZodTypeAny>(schema: T, data: unknown): z.infer<T> {
   return r.data;
 }
 
-export function buildServer(ctx: Ctx): FastifyInstance {
+export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: 60 * 1024 * 1024 });
   const { db } = ctx;
 
@@ -53,6 +54,8 @@ export function buildServer(ctx: Ctx): FastifyInstance {
       reply.status(401).send({ error: "Token tidak valid." });
     }
   });
+
+  registerSse(app, ctx, sseOptions);
 
   /* ---------------- kesehatan & ringkasan ---------------- */
 
