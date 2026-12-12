@@ -70,8 +70,22 @@ describe("webhook daemon", () => {
     expect((await send('{"issue":{"state":"open"},"items":[{"id":1}],"active":true}', headers, "filter")).json().runId).toBeTypeOf("number");
   });
   it("menolak body >1 MB sebelum memverifikasi; API JSON tetap berfungsi", async () => {
-    expect((await send("x".repeat(1024 * 1024 + 1), { authorization: `Bearer ${secret}` })).statusCode).toBe(413);
+    const large = await send("x".repeat(1024 * 1024 + 1), { authorization: `Bearer ${secret}` });
+    expect(large.statusCode).toBe(413);
+    expect(large.json().error).toBe("Muatan webhook terlalu besar. Maksimal 1 MB.");
     expect((await app.inject({ method: "POST", url: "/api/runs", headers: auth, payload: { persona: "bot", prompt: "tes API" } })).statusCode).toBe(200);
+  });
+  it("memakai hash body bila id delivery tidak ada, terpisah per job", async () => {
+    const created = await app.inject({ method: "POST", url: "/api/hooks/bot/filter/rotate", headers: auth });
+    const headers = { authorization: `Bearer ${created.json().secret}`, "content-type": "text/plain", "x-github-event": "issues" };
+    const payload = '{"issue":{"state":"open"},"items":[{"id":1}],"active":true,"note":"hash"}';
+    const before = runs();
+    const request = () => app.inject({ method: "POST", url: "/hooks/bot/filter", headers, payload });
+    expect((await request()).statusCode).toBe(202);
+    const duplicate = await request();
+    expect(duplicate.statusCode).toBe(200);
+    expect(duplicate.json()).toEqual({ duplicate: true });
+    expect(runs()).toBe(before + 1);
   });
   it("API dan internal tetap butuh token, path palsu tidak membypass autentikasi", async () => {
     for (const url of ["/api/runs", "/api/hooks", "/hooks/../api/overview", "/hooks/..%2Fapi/overview", "/hooks/%2e%2e/api/overview", "/hooks//api/overview", "/internal/knowledge/search"]) {

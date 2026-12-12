@@ -183,7 +183,7 @@ function settle(
       }
       if (run.phase === "approved") finalizeApprovedPhase(db, run);
       const done = transition(db, run.id, "succeeded", { ...base, finished_at: nowIso(), error: null });
-      if (done.chat_ref?.startsWith("hook:")) {
+      if (done.source === "event" || done.chat_ref?.startsWith("hook:")) {
         void notifier.owner(`✅ ${labelOf(done)} selesai. Lihat laporan run #${done.id} di Aktivitas.`);
       } else if (done.chat_ref) {
         if (done.session_id) {
@@ -335,7 +335,7 @@ export function retryOrFail(
 function fail(deps: ExecuteDeps, run: RunRow, base: Partial<RunRow>, error: string, fromTemp = false): RunRow {
   const out = transition(deps.db, run.id, "failed", { ...base, finished_at: nowIso(), error });
   const msg = `❌ ${labelOf(out)} gagal${fromTemp ? ` setelah ${out.attempt} percobaan` : ""}: ${error}`;
-  if (out.chat_ref?.startsWith("hook:")) void notifier.owner(`❌ ${labelOf(out)} gagal. Lihat laporan run #${out.id} di Aktivitas.`);
+  if (out.source === "event" || out.chat_ref?.startsWith("hook:")) void notifier.owner(`❌ ${labelOf(out)} gagal. Lihat laporan run #${out.id} di Aktivitas.`);
   else if (out.chat_ref) void notifier.reply(out.chat_ref, clip(msg));
   else void notifier.owner(clip(msg));
   return out;

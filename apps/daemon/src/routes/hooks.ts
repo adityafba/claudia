@@ -36,6 +36,10 @@ export function registerHookRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   // Encapsulation menjaga parser JSON API tetap biasa; webhook selalu byte asli.
   void app.register(async (hooks) => {
+    hooks.setErrorHandler((error, _req, reply) => {
+      if (error instanceof Error && "statusCode" in error && error.statusCode === 413) return reply.code(413).send({ error: "Muatan webhook terlalu besar. Maksimal 1 MB." });
+      throw error;
+    });
     hooks.removeAllContentTypeParsers();
     hooks.addContentTypeParser("*", { parseAs: "buffer", bodyLimit: 1024 * 1024 }, (_req, body, done) => done(null, body));
     hooks.post("/hooks/:persona/:job", { bodyLimit: 1024 * 1024 }, async (req, reply) => {
