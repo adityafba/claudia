@@ -1,3 +1,4 @@
+import { registerPrereqRoutes } from "./routes/prereqs.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -68,6 +69,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   registerSse(app, ctx, sseOptions);
   registerAccountRoutes(app, ctx);
+  registerPrereqRoutes(app, ctx);
 
   /* ---------------- kesehatan & ringkasan ---------------- */
 

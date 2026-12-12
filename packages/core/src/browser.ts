@@ -3,6 +3,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { paths, assertId } from "./paths.js";
 import { type DB, nowIso, audit } from "./db.js";
+import { prereqEnvironment } from "./prereqs.js";
 import { events } from "./events.js";
 
 /** Versi Playwright MCP yang sudah diuji. Dinaikkan hanya setelah lolos uji. */
@@ -99,7 +100,7 @@ export function playwrightServer(profile: ProfileNet, opts: { headless?: boolean
   const args = ["-y", `@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}`, "--browser", "chrome", "--user-data-dir", dir, "--no-webmcp"];
   if (opts.restrict ?? profile.sensitive) args.push("--allowed-origins", allowedHosts(profile).join(";"));
   if (opts.headless) args.push("--headless");
-  return { command: "npx", args, env: {} as Record<string, string> };
+  return { command: "npx", args, env: { npm_config_cache: prereqEnvironment().npm_config_cache!, PATH: prereqEnvironment().PATH! } };
 }
 
 /** Lokasi Google Chrome di macOS (atau override lewat CLAUDIA_CHROME). */

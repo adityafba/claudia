@@ -37,6 +37,12 @@ export const PLUGINS: PluginDef[] = [
   },
 ];
 
+/** Shared array plan; callers choose their process runner, never an interpolated shell. */
+export function pluginInstallCommands(plugin: PluginDef, claudeBin: string): [string, ...string[]][] {
+  return [...(plugin.marketplace ? [[claudeBin, "plugin", "marketplace", "add", plugin.marketplace] as [string, ...string[]]] : []),
+    [claudeBin, "plugin", "install", plugin.installId]];
+}
+
 /** enabledPlugins untuk .claude/settings.json persona. */
 export function enabledPluginsFor(p: { "claude-mem": string; superpowers: string; caveman: string }): Record<string, boolean> {
   const out: Record<string, boolean> = {};
@@ -93,15 +99,16 @@ export function installClaudePlugins(opts: {
   const out: PluginInstallResult[] = [];
   for (const p of PLUGINS) {
     const recorded: string[] = [];
+    const commands = pluginInstallCommands(p, opts.claudeBin).map((command) => command.slice(1));
     if (p.marketplace) {
       const name = p.installId.split("@")[1]!;
       const had = !markets.ok || markets.text.includes(name) || markets.text.includes(p.marketplace);
-      const added = run(["plugin", "marketplace", "add", p.marketplace], opts.stdio ?? "inherit").ok;
+      const added = run(commands[0]!, opts.stdio ?? "inherit").ok;
       if (added && !had && record({ kind: "claude_marketplace", value: name, source: p.marketplace })) recorded.push(`marketplace ${name}`);
     }
     const name = p.installId.split("@")[0]!;
     const had = !plugins.ok || plugins.text.includes(name);
-    const ok = run(["plugin", "install", p.installId], opts.stdio ?? "inherit").ok;
+    const ok = run(commands.at(-1)!, opts.stdio ?? "inherit").ok;
     if (ok && !had && record({ kind: "claude_plugin", value: p.installId })) recorded.push(`plugin ${p.installId}`);
     out.push({ key: p.key, ok, recorded });
   }

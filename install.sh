@@ -157,7 +157,7 @@ curl -fsS --max-time 10 https://registry.npmjs.org/ > /dev/null || fail "Tidak a
 ok "macOS $MACOS, $ARCH, ${FREE_GB} GB kosong, internet tersedia"
 
 # -----------------------------------------------------------------------------
-step 2 "Fondasi: Xcode CLT, Homebrew, Node, pnpm, git, Chrome"
+step 2 "Fondasi: Xcode CLT, Homebrew, Node, pnpm, git"
 if ! xcode-select -p >/dev/null 2>&1; then
   info "Memasang Xcode Command Line Tools (jendela pemasangan akan muncul)…"
   xcode-select --install || true
@@ -191,7 +191,6 @@ if [[ "$FNM_NEW" == "1" ]]; then
   done
 fi
 brew_need fnm
-brew_need poppler   # pdftotext untuk knowledge
 eval "$(fnm env --shell bash)"
 zprofile_add 'fnm env' 'eval "$(fnm env --use-on-cd --shell zsh)"'
 if ! fnm list 2>/dev/null | grep "v${NODE_MAJOR}\." >/dev/null; then
@@ -220,38 +219,12 @@ pnpm_run() {
 }
 ok "pnpm siap (versi dikunci per proyek lewat corepack)"
 
-cask_need google-chrome "Google Chrome.app"
+# Perlengkapan aplikasi disiapkan setelah core tersedia (langkah 6).
 
 # -----------------------------------------------------------------------------
-step 3 "Claude Code"
+step 3 "Claude Code disiapkan lewat daftar perlengkapan bersama setelah build"
 export PATH="$HOME/.local/bin:$HOME/.claude/local:$PATH"
-if ! command -v claude >/dev/null 2>&1; then
-  info "Memasang Claude Code (installer resmi)…"
-  track_absent new_file "$HOME/.local/bin/claude"
-  track_absent new_cache "$HOME/.local/share/claude"
-  track_absent new_cache "$HOME/.claude"
-  track_absent new_file "$HOME/.claude.json"
-  curl -fsSL https://claude.ai/install.sh | bash
-  export PATH="$HOME/.local/bin:$PATH"
-  manifest_add claude_code native
-fi
-command -v claude >/dev/null || fail "Claude Code tidak ditemukan setelah dipasang."
-ok "$(claude --version 2>/dev/null | head -1)"
-
-# -----------------------------------------------------------------------------
-step 4 "Login akun Claude (langganan Pro/Max)"
-claude_logged_in() {
-  [[ -f "$HOME/.claude/.credentials.json" ]] && return 0
-  security find-generic-password -s "Claude Code-credentials" >/dev/null 2>&1
-}
-if claude_logged_in; then
-  ok "Sudah login"
-else
-  info "Buka jendela Terminal BARU, jalankan:  claude"
-  info "Pilih login dengan akun Claude (Pro/Max), selesaikan di browser, lalu ketik /exit."
-  pause_for "Login Claude Code dengan akun langgananmu."
-  claude_logged_in && ok "Login terdeteksi" || warn "Login belum terdeteksi. Bisa dilanjutkan nanti; doctor akan mengingatkan."
-fi
+step 4 "Login akan dipandu di langkah perlengkapan"
 
 # -----------------------------------------------------------------------------
 step 5 "Kode Claudia"
@@ -306,28 +279,12 @@ claudia init
 ok "Perintah 'claudia' tersedia"
 
 # -----------------------------------------------------------------------------
-step 6 "Plugin Claude Code: claude-mem, Superpowers, Caveman"
-if [[ "$COBA" == "1" || "${CLAUDIA_SKIP_PLUGINS:-0}" == "1" ]]; then
-  warn "Plugin global Claude Code dilewati (mode coba / CLAUDIA_SKIP_PLUGINS). Pasang nanti: claudia plugins"
-else
-  track_absent new_cache "$HOME/.claude"
-  # `claudia plugins` mencatat sendiri plugin/marketplace yang benar-benar baru di manifest
-  claudia plugins || warn "Sebagian plugin gagal. Ulangi nanti: claudia plugins"
-fi
-
-# -----------------------------------------------------------------------------
-step 7 "Playwright MCP (browser untuk agent)"
-NPX_BEFORE=""
-if [[ -d "$HOME/.npm/_npx" ]]; then NPX_BEFORE=$(ls -1 "$HOME/.npm/_npx" 2>/dev/null || true); else track_absent new_cache "$HOME/.npm"; fi
-npx -y @playwright/mcp@0.0.87 --help >/dev/null 2>&1 && ok "Playwright MCP siap (memakai Google Chrome)" || warn "Playwright MCP belum bisa diunduh; dicoba lagi saat run pertama."
-# folder cache npx baru untuk Playwright MCP (bila ~/.npm sendiri baru, seluruhnya sudah tercatat)
-if ! manifest_has new_cache "$HOME/.npm" && [[ -d "$HOME/.npm/_npx" ]]; then
-  for d in $(ls -1 "$HOME/.npm/_npx" 2>/dev/null); do
-    if ! grep -qxF -- "$d" <<<"$NPX_BEFORE" && [[ -d "$HOME/.npm/_npx/$d/node_modules/@playwright/mcp" ]]; then
-      manifest_add new_cache "$HOME/.npm/_npx/$d"
-    fi
-  done
-fi
+step 6 "Siapkan perlengkapan (Claude, plugin, Chrome, PDF, browser)"
+claudia siapkan --ya || warn "Sebagian perlengkapan belum siap. Buka Pengaturan → Perlengkapan untuk melanjutkan."
+pause_for "Jika login Claude belum siap: jalankan claude di Terminal, login di browser, lalu ketik /exit."
+step 7 "Suara dan Tim bantuan AI (pilihan)"
+info "Suara: claudia siapkan --id speech-model --ya (whisper-cpp, ffmpeg, model small 470 MB)."
+info "Tim bantuan AI: claudia siapkan --opsional --ya; login Codex/Gemini sendiri di Terminal."
 
 # -----------------------------------------------------------------------------
 step 8 "Mac sebagai server (tidak tidur, hidup lagi setelah listrik padam)"

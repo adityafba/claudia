@@ -12,7 +12,7 @@ import { fenceRules } from "./policy.js";
 import { writePersona } from "./gen/generate.js";
 import { listAddonManifests } from "./addons.js";
 import { listProfiles } from "./browser.js";
-import { PLUGINS, accountPluginState, linkSystemPlugins, systemClaudeDir } from "./plugins.js";
+import { accountPluginState, linkSystemPlugins, systemClaudeDir } from "./plugins.js";
 import { memoryStats, renderMemoryFiles } from "./memory.js";
 import { readManifest, manifestPath } from "./install-manifest.js";
 import { secrets, secretKeys } from "./secrets.js";
@@ -20,7 +20,7 @@ import { PAUSE_KEY } from "./runner/execute.js";
 import { reindexAll } from "./knowledge.js";
 import { listAccounts, readOauthIdentity, type ClaudeAccount } from "./accounts.js";
 import { remoteStatus } from "./remote.js";
-import { speechModelStatus } from "./speech.js";
+import { checkPrereqs, prereqContext } from "./prereqs.js";
 import { detectOrca } from "./orca/cli.js";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skip";
@@ -35,7 +35,6 @@ export interface Check {
   autofix?: () => string;
 }
 
-const MIN_CLAUDE = [2, 1, 85] as const;
 const isMac = process.platform === "darwin";
 
 function sh(cmd: string, args: string[], timeout = 15_000) {
@@ -220,12 +219,14 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
     detail: orcaAvailable ? `CLI orkestrasi terdeteksi; integrasi ${cfg?.orca.enabled ? "aktif" : "mati"}. Runtime diperiksa di Ruang mesin.` : "CLI tidak terdeteksi. Claudia tetap bekerja tanpa mesin bantuan.",
     fix: "Lihat Ruang mesin → Pengaturan → diagnosis mesin bantuan. Tidak ada bot, akun, atau sambungan yang diubah doctor." });
   const bin = cfg?.claudeBin ?? "claude";
-  const cv = sh(bin, ["--version"]);
-  if (cv.missing || !cv.ok) {
-    add({ id: "claude", title: "Claude Code terpasang", status: "fail", detail: cv.out || "tidak ditemukan", fix: "curl -fsSL https://claude.ai/install.sh | bash" });
-  } else {
-    const ok = versionGte(cv.out, MIN_CLAUDE);
-    add({ id: "claude", title: `Claude Code ≥ ${MIN_CLAUDE.join(".")}`, status: ok ? "ok" : "warn", detail: cv.out.split("\n")[0]!, fix: ok ? undefined : "claude update" });
+  const equipment = prereqContext({ claudeBin: bin, managedLogin: db ? listAccounts(db).length > 0 : false });
+  for (const item of checkPrereqs(equipment)) {
+    add({ id: item.id, title: item.name, status: item.ready ? "ok" : item.required ? "fail" : "warn",
+      detail: `${item.purpose} · ${item.ready ? "siap" : "belum siap"}`, fix: item.ready ? undefined : item.ownerAction ?? `Buka Pengaturan → Perlengkapan, atau jalankan claudia siapkan --id ${item.id} --ya` });
+  }
+  // Reuse the cached version probe from the shared equipment checks for the security fence.
+  const cv = equipment.probe([bin, "--version"]);
+  if (cv.ok) {
     const fence = versionGte(cv.out, MIN_CLAUDE_FENCE);
     add({
       id: "pagar-folder", title: `Pagar folder kerja (Claude Code ≥ ${MIN_CLAUDE_FENCE.join(".")})`, status: fence ? "ok" : "warn",
@@ -234,30 +235,6 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
         : "versi ini belum mengenal blokir baca/tulis di luar folder kerja; yang berlaku hanya aturan tolak per berkas",
       fix: fence ? undefined : "claude update",
     });
-    const credFile = path.join(os.homedir(), ".claude", ".credentials.json");
-    const loggedIn = fs.existsSync(credFile) || (isMac && sh("security", ["find-generic-password", "-s", "Claude Code-credentials"]).ok);
-    const managed = db ? listAccounts(db).length > 0 : false;
-    add({
-      id: "claude-login",
-      title: "Login akun Claude",
-      status: loggedIn ? "ok" : managed ? "skip" : "warn",
-      detail: loggedIn ? "kredensial ditemukan" : managed ? "memakai akun Claude terkelola" : "kredensial tidak terdeteksi",
-      fix: "Jalankan `claude` di Terminal Mac mini lalu ikuti login.",
-    });
-    if (!opts.quick) {
-      const list = sh(bin, ["plugin", "list"], 30_000);
-      for (const pl of PLUGINS) {
-        const name = pl.installId.split("@")[0]!;
-        const has = list.ok && list.out.includes(name);
-        add({
-          id: `plugin-${pl.key}`,
-          title: `Plugin ${pl.key}`,
-          status: has ? "ok" : "warn",
-          detail: has ? "terpasang" : list.ok ? "belum terpasang" : "daftar plugin tidak terbaca",
-          fix: `${pl.marketplace ? `claude plugin marketplace add ${pl.marketplace} && ` : ""}claude plugin install ${pl.installId}`,
-        });
-      }
-    }
   }
 
   if (db) for (const a of listAccounts(db)) add(accountCheck(a));
@@ -273,19 +250,7 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
     if (usesMem) add(claudeMemWorkerCheck());
   }
 
-  const whisper = sh("whisper-cli", ["--help"], 5000);
-  const ffmpeg = sh("ffmpeg", ["-version"], 5000);
-  const model = speechModelStatus(cfg?.speech.model ?? "small");
-  const speechReady = !whisper.missing && whisper.ok && ffmpeg.ok && model.present;
-  add({ id: "speech", title: "Transkripsi suara", status: speechReady ? "ok" : "warn",
-    detail: `whisper-cli: ${whisper.ok ? "tersedia" : "belum tersedia"}; ffmpeg: ${ffmpeg.ok ? "tersedia" : "belum tersedia"}; model ${model.name}: ${model.present ? "tersedia" : "belum diunduh"}${cfg?.speech.engine === "off" ? "; suara nonaktif" : ""}`,
-    fix: speechReady ? undefined : "Pasang whisper.cpp dan ffmpeg lewat Homebrew, lalu unduh model melalui Pengaturan → Suara." });
-
-  // 4. Browser & remote
-  const chrome = fs.existsSync("/Applications/Google Chrome.app") || !!process.env.CLAUDIA_CHROME;
-  add({ id: "chrome", title: "Google Chrome", status: chrome ? "ok" : isMac ? "fail" : "skip", detail: chrome ? "terpasang" : "tidak ditemukan", fix: "brew install --cask google-chrome" });
-  const npx = sh("npx", ["--version"]);
-  add({ id: "npx", title: "npx (untuk Playwright MCP)", status: npx.ok ? "ok" : "fail", detail: npx.out || "tidak ditemukan", fix: "Pasang ulang Node lewat install.sh" });
+  // Perlengkapan browser dan suara diperiksa melalui daftar bersama di atas.
   if (isMac) {
     const ts = sh("tailscale", ["status", "--json"]);
     add({ id: "tailscale", title: "Tailscale (remote)", status: ts.ok ? "ok" : "warn", detail: ts.ok ? "tersambung" : "belum tersambung", fix: "Buka aplikasi Tailscale dan login." });

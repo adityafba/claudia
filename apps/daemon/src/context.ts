@@ -1,3 +1,4 @@
+import type { PrereqRouteDeps } from "./routes/prereqs.js";
 import fs from "node:fs";
 import type { UpdateRouteDeps } from "./routes/update.js";
 import type { SessionRouteDeps } from "./routes/sessions.js";
@@ -37,6 +38,7 @@ export interface Ctx {
   /** hanya untuk pengujian */
   updateDeps?: UpdateRouteDeps;
   sessionDeps?: SessionRouteDeps;
+  prereqDeps?: PrereqRouteDeps;
   speechDeps?: SpeechRouteDeps;
   orcaDeps?: OrcaRouteDeps;
 }
