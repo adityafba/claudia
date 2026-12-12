@@ -84,6 +84,8 @@ export function PersonaCreateWizard() {
   const sendingRef = useRef(false);
   const openingSentRef = useRef<Set<string>>(new Set());
   const confirmedStagesRef = useRef<Set<number>>(new Set());
+  const detailIdRef = useRef<string | null>(null);
+  detailIdRef.current = detail?.interview.id ?? null;
 
   const loadBootstrap = useCallback(async () => {
     setPacksLoading(true);
@@ -146,7 +148,7 @@ export function PersonaCreateWizard() {
   // Pulihkan wawancara dari `?i=<interviewId>` saat halaman dibuka atau dimuat ulang.
   useEffect(() => {
     if (!urlInterviewId) return;
-    if (detail?.interview.id === urlInterviewId) return;
+    if (detailIdRef.current === urlInterviewId) return;
 
     let cancelled = false;
     async function restore(id: string) {
@@ -217,7 +219,9 @@ export function PersonaCreateWizard() {
     return () => {
       cancelled = true;
     };
-  }, [urlInterviewId, detail?.interview.id, sendMessageInternal]);
+    // Jangan bergantung pada detail: setDetail di dalam restore akan membatalkan restore itu sendiri
+    // (sebelum sempat membuka langkah "birth" untuk wawancara berstatus done).
+  }, [urlInterviewId, sendMessageInternal]);
 
   function handleSelectPack(pack: RolePackInfo) {
     setSelectedPack(pack);
