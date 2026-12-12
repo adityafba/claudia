@@ -112,6 +112,14 @@ final class MainWindow: NSWindowController, WKNavigationDelegate, WKUIDelegate, 
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { sessionStarted = false; authenticate() }
 
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let trusted = origin.protocol == "http" && origin.host == "127.0.0.1" && origin.port == webPort
+            && frame.isMainFrame && type == .microphone
+        decisionHandler(trusted ? .grant : .deny)
+    }
+
     private func showError(_ message: String) {
         sessionStarted = false
         let alert = NSAlert()

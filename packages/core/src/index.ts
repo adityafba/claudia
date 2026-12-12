@@ -1,5 +1,6 @@
 export * from "./paths.js";
 export * from "./config.js";
+export * from "./speech.js";
 export * from "./db.js";
 export * from "./log.js";
 export * from "./persona/schema.js";

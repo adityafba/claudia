@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { api, fmtDate } from "@/lib/client";
 import { useGalaxy } from "../store";
 import { Button } from "../ui";
+import { MicButton } from "../ui/MicButton";
+import { appendTranscript } from "../ui/mic-state";
 import {
   FINAL_STATE_LABEL,
   collectOpinions,
@@ -81,6 +83,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
   const [closing, setClosing] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [micBusy, setMicBusy] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -156,7 +159,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
   }, [guarded]);
   const expired = approval !== null && Number.isFinite(expiresMs) && expiresMs <= now;
   const block = decisionBlock({ openedAtMs: openedAt, nowMs: now, submitting, expired, closed: closing });
-  const blocked = block !== null;
+  const blocked = block !== null || micBusy;
 
   // Fokus awal ke judul, bukan tombol keputusan.
   const ready = load.state !== "loading";
@@ -238,7 +241,7 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
 
   /** Cek ulang dengan jam sungguhan saat diklik: tampilan bisa tertinggal sampai satu ketukan jam. */
   const blockedNow = () =>
-    decisionBlock({ openedAtMs: openedAt, nowMs: Date.now(), submitting, expired: expired || (approval !== null && Date.parse(approval.expires_at) <= Date.now()), closed: closing }) !== null;
+    micBusy || decisionBlock({ openedAtMs: openedAt, nowMs: Date.now(), submitting, expired: expired || (approval !== null && Date.parse(approval.expires_at) <= Date.now()), closed: closing }) !== null;
 
   const choose = (choice: Choice) => {
     if (blockedNow()) return;
@@ -415,6 +418,10 @@ export function DecisionScreen({ id, from }: DecisionScreenProps) {
                       </p>
                     ) : null}
                     <div className={styles.noteActions}>
+                      <MicButton disabled={submitting} onBusyChange={setMicBusy} onTranscript={(text) => {
+                        setNote((draft) => appendTranscript(draft, text, 2000));
+                        noteRef.current?.focus();
+                      }} />
                       <Button
                         variant="gold"
                         className={styles.choiceBtn}

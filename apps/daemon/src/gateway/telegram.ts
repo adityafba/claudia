@@ -4,6 +4,7 @@ import {
   type Channel, type ApprovalNotice,
 } from "@claudia/core";
 import { handleMessage, personaForSender, type ChatDeps } from "./commands.js";
+import { handleVoice, readVoiceResponse } from "./voice.js";
 
 /**
  * Kanal Telegram (Bot API resmi, long polling — tidak perlu port terbuka).
@@ -47,7 +48,16 @@ export async function startTelegram(deps: ChatDeps): Promise<() => Promise<void>
   });
 
   bot.on("message:voice", async (ctx) => {
-    await ctx.reply("Pesan suara butuh add-on Transkripsi. Aktifkan di menu Add-on, atau kirim sebagai teks.");
+    const voice = ctx.message.voice;
+    await handleVoice(deps, "telegram", String(ctx.chat.id), {
+      mime: voice.mime_type ?? "audio/ogg", size: voice.file_size, duration: voice.duration,
+      download: async () => {
+        const file = await ctx.getFile();
+        if (!file.file_path) throw new Error("Berkas suara tidak tersedia.");
+        const response = await fetch(`https://api.telegram.org/file/bot${token}/${file.file_path}`, { signal: AbortSignal.timeout(60_000) });
+        return readVoiceResponse(response);
+      },
+    }, (text) => ctx.reply(text));
   });
 
   bot.on("callback_query:data", async (ctx) => {

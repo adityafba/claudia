@@ -15,6 +15,10 @@ export const ConfigSchema = z.object({
   /** Anggaran token per 24 jam untuk perkiraan "energi" di Rasi (lihat docs/05-galaksi-teknis.md). */
   energyBudget24h: z.number().int().positive().default(3_000_000),
   claudeBin: z.string().default("claude"),
+  speech: z.object({
+    engine: z.enum(["whisper-local", "off"]).default("off"),
+    model: z.enum(["base", "small", "large-v3-turbo"]).default("small"),
+  }).default({}),
   claude: z
     .object({
       /**

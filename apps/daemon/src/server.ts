@@ -25,6 +25,7 @@ import { registerHookRoutes } from "./routes/hooks.js";
 import { registerImportRoutes } from "./routes/import.js";
 import { registerUpdateRoutes } from "./routes/update.js";
 import { registerSessionRoutes } from "./routes/sessions.js";
+import { registerSpeechRoutes } from "./routes/speech.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -114,6 +115,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   registerImportRoutes(app, ctx);
   registerUpdateRoutes(app, ctx);
   registerSessionRoutes(app, ctx);
+  registerSpeechRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 

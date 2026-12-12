@@ -5,17 +5,20 @@ import { parseCommand } from "../derive";
 import { useGalaxy } from "../store";
 import type { GalaxyPersona } from "../types";
 import styles from "./hud.module.css";
+import { MicButton } from "../ui/MicButton";
+import { appendTranscript } from "../ui/mic-state";
 
 /** Konsol: "Perintahkan atau tanya Claudia…". Awalan `@persona` mengarahkan ke persona lain. */
 export function Console({ personas, activePersona }: { personas: readonly GalaxyPersona[]; activePersona: string | null }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [micBusy, setMicBusy] = useState(false);
   const transmit = useGalaxy((s) => s.transmit);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (sending) return;
+    if (sending || micBusy) return;
     const cmd = parseCommand(text, personas, activePersona);
     if (!cmd.ok) {
       setError(cmd.error);
@@ -59,7 +62,8 @@ export function Console({ personas, activePersona }: { personas: readonly Galaxy
           aria-invalid={error ? true : undefined}
           aria-describedby="konsol-bantuan"
         />
-        <button type="submit" className={styles.consoleSend} disabled={sending || !text.trim()}>
+        <MicButton disabled={sending} onBusyChange={setMicBusy} onTranscript={(result) => setText((draft) => appendTranscript(draft, result))} />
+        <button type="submit" className={styles.consoleSend} disabled={sending || micBusy || !text.trim()}>
           {sending ? "Mengirim…" : "Kirim"}
         </button>
       </div>

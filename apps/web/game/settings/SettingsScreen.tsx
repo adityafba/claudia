@@ -26,6 +26,7 @@ import { HooksSection } from "./HooksSection";
 import type { ImportSourceDto, SettingsDto } from "./types";
 import { UpdateSection } from "./UpdateSection";
 import { RemoteSection } from "./RemoteSection";
+import { SpeechSection } from "./SpeechSection";
 import styles from "./settings.module.css";
 
 const ANCHORS = [
@@ -33,6 +34,7 @@ const ANCHORS = [
   { id: "energi", label: "Energi" },
   { id: "akun", label: "Akun Claude" },
   { id: "kanal", label: "Kanal chat" },
+  { id: "suara", label: "Suara" },
   { id: "pemicu", label: "Bot & pemicu" },
   { id: "pembaruan", label: "Pembaruan" },
   { id: "impor", label: "Impor" },
@@ -539,6 +541,7 @@ export function SettingsScreen() {
 
           {/* 3. AKUN CLAUDE */}
           <AccountsSection onFeedback={feedback} />
+          <SpeechSection />
 
           {/* 4. KANAL CHAT */}
           <Panel as="section" id="kanal" className={styles.section} aria-labelledby="sec-kanal">

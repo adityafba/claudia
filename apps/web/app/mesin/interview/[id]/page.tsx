@@ -1,4 +1,6 @@
 "use client";
+import { MicButton } from "@/game/ui/MicButton";
+import { appendTranscript } from "@/game/ui/mic-state";
 import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { useApi, api } from "@/lib/client";
@@ -17,6 +19,7 @@ export default function InterviewChat({ params }: { params: Promise<{ id: string
   const { data, error, reload } = useApi<Detail>(`/interviews/${id}`);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [micBusy, setMicBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [gen, setGen] = useState<GenResult | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -32,6 +35,7 @@ export default function InterviewChat({ params }: { params: Promise<{ id: string
   }, [data?.interview.id]);
 
   async function send(msg?: string) {
+    if (busy || micBusy) return;
     const t = (msg ?? text).trim();
     if (!t) return;
     setBusy(true);
@@ -104,6 +108,7 @@ export default function InterviewChat({ params }: { params: Promise<{ id: string
           </div>
           {!done && (
             <div className="row" style={{ marginTop: 12, alignItems: "flex-end" }}>
+              <MicButton disabled={busy} onBusyChange={setMicBusy} onTranscript={(result) => setText((draft) => appendTranscript(draft, result))} />
               <textarea
                 style={{ flex: 1, minHeight: 60 }}
                 value={text}
@@ -114,7 +119,7 @@ export default function InterviewChat({ params }: { params: Promise<{ id: string
                 placeholder="Tulis jawabanmu… (⌘/Ctrl + Enter untuk kirim)"
                 disabled={busy}
               />
-              <button className="primary" disabled={busy || !text.trim()} onClick={() => send()}>Kirim</button>
+              <button className="primary" disabled={busy || micBusy || !text.trim()} onClick={() => send()}>Kirim</button>
             </div>
           )}
         </div>
