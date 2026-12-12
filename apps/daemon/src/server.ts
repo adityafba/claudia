@@ -22,6 +22,7 @@ import { registerSse, type SseOptions } from "./routes/sse.js";
 import { registerGalaxyRoutes } from "./routes/galaxy.js";
 import { registerAccountRoutes } from "./routes/accounts.js";
 import { registerHookRoutes } from "./routes/hooks.js";
+import { registerImportRoutes } from "./routes/import.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -107,6 +108,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   registerGalaxyRoutes(app, ctx);
   registerHookRoutes(app, ctx);
+registerImportRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 
