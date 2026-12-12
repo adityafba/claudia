@@ -4,3 +4,5 @@ dist/
 *.tsbuildinfo
 .claudia-dev/
 coverage/
+apps/mac/.build/
+apps/mac/build/
