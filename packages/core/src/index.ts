@@ -22,6 +22,8 @@ export * from "./secrets.js";
 export * from "./addons.js";
 export * from "./browser.js";
 export * from "./computer-use.js";
+export * from "./interactive.js";
+export * from "./remote.js";
 export * from "./knowledge.js";
 export * from "./gen/rolepacks.js";
 export * from "./gen/generate.js";

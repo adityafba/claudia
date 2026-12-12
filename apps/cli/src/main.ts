@@ -450,6 +450,15 @@ program
 /* ---------------- interview di terminal ---------------- */
 
 program
+  .command("sesi <persona>")
+  .description("Buka sesi Claude interaktif di Mac mini")
+  .option("--orca", "buka di Orca jika akun dan peluncur mendukungnya")
+  .action(run(async (persona: string, options: { orca?: boolean }) => {
+    const result = await api<{ message: string }>("POST", `/api/personas/${encodeURIComponent(persona)}/session`, { via: options.orca ? "orca" : "terminal" });
+    console.log(result.message);
+  }));
+
+program
   .command("interview")
   .description("Interview di terminal (alternatif web UI)")
   .requiredOption("--persona <id>", "id persona baru, mis. dosen")

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import type { UpdateRouteDeps } from "./routes/update.js";
+import type { SessionRouteDeps } from "./routes/sessions.js";
 import { loadConfig, paths, type Config, type DB, type Worker, type Scheduler } from "@claudia/core";
 
 /** Konfigurasi dibaca ulang otomatis bila file berubah (tanpa restart daemon). */
@@ -31,4 +32,5 @@ export interface Ctx {
   commit?: string;
   /** hanya untuk pengujian */
   updateDeps?: UpdateRouteDeps;
+  sessionDeps?: SessionRouteDeps;
 }
