@@ -58,7 +58,7 @@ export function PauseMenu({ onClose }: { onClose(): void }) {
           <button type="button" className={styles.pauseItem} onClick={onClose}>
             Lanjutkan
           </button>
-          <button type="button" className={styles.pauseItem} onClick={() => router.push("/mesin/pengaturan")}>
+          <button type="button" className={styles.pauseItem} onClick={() => router.push("/pengaturan")}>
             Pengaturan
           </button>
           <button type="button" className={styles.pauseItem} onClick={() => router.push("/mesin")}>
