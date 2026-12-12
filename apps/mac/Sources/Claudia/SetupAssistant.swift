@@ -223,8 +223,11 @@ private struct SetupView: View {
             command("tailscale serve --bg \((try? AppConfiguration.load().webPort) ?? 3737)")
         case 8:
             Text("Pilih Telegram atau WhatsApp untuk menerima laporan dan mengambil keputusan dari percakapan.")
-            Text("Sambungkan kanal dan uji kirim pesan dari Pengaturan. Token kanal diisi di ruang kerja, bukan di aplikasi ini.").foregroundStyle(.secondary)
-            action("Atur kanal chat", symbol: "bubble.left.and.bubble.right") { app.openMain("/mesin/pengaturan") }
+            Text("Untuk WhatsApp, siapkan HP dengan nomor khusus lalu pindai kode yang tampil di Claudia. Token Telegram juga diisi di ruang kerja.").foregroundStyle(.secondary)
+            HStack {
+                action("Sambungkan WhatsApp", symbol: "qrcode") { app.openMain("/pengaturan#kanal") }
+                action("Atur Telegram", symbol: "paperplane") { app.openMain("/pengaturan#kanal") }
+            }
         case 9:
             Text("Buat PIN untuk melindungi ruang kerja saat dibuka melalui browser.")
             Text("Jika PIN sudah dibuat, kamu dapat menggantinya di Pengaturan. Aplikasi di Mac ini memakai sesi lokal yang tepercaya.").foregroundStyle(.secondary)

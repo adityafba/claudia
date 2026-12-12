@@ -628,6 +628,49 @@
   color: var(--color-text-primary);
 }
 
+/* ---------- Sambungkan WhatsApp ---------- */
+.waConnect {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.waStatus {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.waPairing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Kode QR wajib hitam di atas putih agar bisa dipindai. */
+.waQr {
+  width: 264px;
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: var(--radius-md);
+  image-rendering: pixelated;
+}
+
+.waSteps {
+  flex: 1 1 220px;
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--color-text-primary);
+}
+
 /* ---------- Baris tombol & tautan ---------- */
 .actions {
   display: flex;

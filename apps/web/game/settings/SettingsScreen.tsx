@@ -29,6 +29,7 @@ import { UpdateSection } from "./UpdateSection";
 import { RemoteSection } from "./RemoteSection";
 import { SpeechSection } from "./SpeechSection";
 import { TeamSection } from "./TeamSection";
+import { WhatsAppConnect } from "./WhatsAppConnect";
 import styles from "./settings.module.css";
 
 const ANCHORS = [
@@ -645,12 +646,18 @@ export function SettingsScreen() {
               <div className={styles.switchGroup}>
                 <SwitchRow
                   label="Aktifkan WhatsApp"
-                  description="Memakai WhatsApp Web (disarankan nomor khusus). Tampilan kode QR belum tersedia, jadi belum bisa disambungkan."
+                  description="Memakai WhatsApp Web (tidak resmi), jadi ada risiko nomor diblokir. Pakai nomor khusus."
                   checked={waEnabled}
                   disabled={loading || waBusy}
                   onChange={(next) => void toggleWhatsapp(next)}
                 />
               </div>
+
+              <WhatsAppConnect
+                enabled={waEnabled}
+                allowlistEmpty={!settings?.channels.whatsapp.allowlist.length}
+                onChanged={loadSettings}
+              />
 
               <form onSubmit={saveWhatsappAllowlist} className={styles.field}>
                 <label htmlFor="wa-allowlist" className={styles.label}>

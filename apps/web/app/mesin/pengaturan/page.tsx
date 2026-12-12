@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useApi, api } from "@/lib/client";
 import { PageHeader, ErrorNote, ActionButton, Badge } from "@/components/ui";
 import UpdateCard from "./UpdateCard";
+import { WhatsAppConnect } from "@/game/settings/WhatsAppConnect";
 import Link from "next/link";
 
 interface Settings {
@@ -178,7 +179,10 @@ export default function Pengaturan() {
 
       <div className="card">
         <h2>WhatsApp</h2>
-        <p className="small muted">Memakai WhatsApp Web (tidak resmi). Gunakan nomor khusus. Pasang dulu dengan <code>claudia channel whatsapp-install</code>, aktifkan. Tampilan kode QR untuk menyambungkan nomor belum tersedia, jadi WhatsApp belum bisa dipakai.</p>
+        <p className="small muted">Memakai WhatsApp Web (tidak resmi), jadi ada risiko nomor diblokir. Gunakan nomor khusus. Pasang sekali lewat Terminal dengan <code>claudia channel whatsapp-install</code>, lalu sambungkan di sini.</p>
+        <div style={{ marginBottom: 12 }}>
+          <WhatsAppConnect enabled={data.channels.whatsapp.enabled} allowlistEmpty={data.channels.whatsapp.allowlist.length === 0} onChanged={reload} />
+        </div>
         <div className="field"><label>Nomor yang diizinkan</label><input value={f.wa ?? ""} onChange={set("wa")} placeholder="mis. 6281234567890" /></div>
         <div className="row" style={{ marginTop: 12 }}>
           <button onClick={() => save({ whatsappEnabled: !data.channels.whatsapp.enabled })}>{data.channels.whatsapp.enabled ? "Nonaktifkan" : "Aktifkan"}</button>
