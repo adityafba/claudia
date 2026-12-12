@@ -633,7 +633,7 @@ export interface ApplyOptions {
   check?: typeof checkForUpdate;
 }
 
-export interface ApplyResult {
+export interface UpdateApplyResult {
   status: "updated" | "uptodate";
   from: ReleaseInfo;
   to: ReleaseInfo;
@@ -696,7 +696,7 @@ function swapBack(appDir: string): void {
  * Perbarui Claudia ke versi terbaru kanal terpilih. Melempar UpdateError (pesan Indonesia) bila gagal;
  * dalam kasus itu versi lama tetap terpasang dan berjalan.
  */
-export async function applyUpdate(opts: ApplyOptions = {}): Promise<ApplyResult> {
+export async function applyUpdate(opts: ApplyOptions = {}): Promise<UpdateApplyResult> {
   const appDir = opts.appDir ?? appRoot();
   const deps: UpdateDeps = { ...defaultDeps(), ...opts.deps };
   const warnings: string[] = [];
