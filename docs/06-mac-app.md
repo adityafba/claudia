@@ -25,6 +25,9 @@ codesign -dv build/Claudia.app
 (`codesign --force --deep -s -`) dan memverifikasi bundle. Info.plist mengatur `LSUIElement` agar aplikasi berawal dari menu bar
 dan `NSUserNotificationAlertStyle=alert`. Pengujian memakai Swift Testing yang tersedia di Command Line Tools Swift 6;
 XCTest tidak diperlukan. Bundle dasar memakai daemon/web yang sudah berjalan.
+Ikon aplikasi dibentuk dari `apps/web/app/icon.svg` memakai `qlmanage`, `sips`, dan `iconutil` yang tersedia di macOS.
+Menu bar tetap memakai SF Symbol `sparkle` agar terbaca pada ukuran kecil; panduan dan panel Tentang memuat kredit
+**Claudia by a.f.b.a**.
 
 Untuk membawa runtime, dari akar repo:
 
@@ -47,8 +50,7 @@ Claudia.app/Contents/
 ├── MacOS/Claudia                 # biner SwiftUI
 ├── Resources/
 │   ├── runtime/node              # Node 22+ arm64 aktif saat bundle dibuat; tidak bergantung fnm
-│   ├── app/                      # salinan repo hasil build (dist + .next standalone + node_modules produksi)
-│   └── app/launch-agent.mjs       # pembuka daemon/web, alamat tetap 127.0.0.1
+│   └── app/                      # dist + .next standalone + node_modules produksi + launch-agent.mjs
 └── Library/LaunchAgents/
     ├── dev.claudia.daemon.plist
     └── dev.claudia.web.plist
@@ -86,8 +88,8 @@ Gerakan mengikuti Reduce Motion. Panduan muncul sekali (UserDefaults), bisa dibu
 | 9 | PIN | buka `/login` untuk setup PIN, atau Pengaturan untuk mengganti PIN | — |
 | 10 | "Ceritakan pekerjaanmu" | buka jendela utama di `/persona-baru` | — |
 
-Setiap layar punya **Lewati untuk sekarang**; item yang dilewati muncul di "Pemeriksaan sistem".
-Pilihan lewati dicatat di UserDefaults; pemeriksaan layanan, login, tidur Mac, Tailscale, kanal, dan persona memakai doctor web
+Setiap layar punya **Lewati untuk sekarang**; pilihan lewati dicatat di UserDefaults.
+Pemeriksaan layanan, login, tidur Mac, Tailscale, kanal, dan persona memakai doctor web
 yang sudah ada di `/mesin/setup`. Panduan tidak menjalankan `sudo`, `pmset`, installer Claude, atau AppleScript administrator.
 Tombol Login membuka Terminal dengan file `.command` sementara (0700) yang hanya menjalankan `claude`; file dibersihkan saat keluar.
 
@@ -115,6 +117,8 @@ Tombol Login membuka Terminal dengan file `.command` sementara (0700) yang hanya
 - Aplikasi membuat 32 byte acak menjadi hex. File sementara dibuat dengan mode 0600 sejak `open(O_CREAT|O_EXCL|O_NOFOLLOW)`,
   lalu diganti atomik lewat rename. WKWebView mengirim form `token=` ke endpoint tersebut; redirect 303 menyimpan cookie di store WKWebView.
   Respons 409 membuka `/login`. Token API tidak dipakai pada permintaan ini.
+- Next dapat membentuk lokasi redirect bootstrap sebagai `http://localhost:<webPort>/`. Aplikasi membatalkan redirect
+  khusus itu dan memuat ulang `/` pada origin `127.0.0.1` yang menyimpan cookie; `localhost` tetap tidak boleh dimuat di webview.
 - Navigasi hanya boleh ke `http://127.0.0.1:<webPort>`; tautan http/https/mailto lain dibuka dengan aplikasi bawaan.
   Skema berbahaya diabaikan. Bridge `window.webkit.messageHandlers.claudia` hanya menerima `{type:"notify",title,body}`
   dari frame utama dengan origin lokal yang tepat, dengan batas ukuran dan validasi tipe. Seret file/Chrome login native belum ditambahkan;
@@ -144,5 +148,5 @@ Tombol Login membuka Terminal dengan file `.command` sementara (0700) yang hanya
   Pendaftaran/persistensi agent dan migrasi pemasangan CLI harus diuji dari `/Applications` pada akun uji sebelum distribusi.
 - Layar bahasa/nama dan pengaturan tidur berupa informasi/petunjuk. Instalasi Claude, konfigurasi Tailscale,
   kanal chat, dan login situs tetap dilakukan pemilik. Tidak ada tindakan administrator otomatis.
-- `/keputusan/<id>` dan `/persona-baru` mengikuti kontrak Rasi fase C. Pada snapshot repo yang hanya berisi placeholder C3,
-  rute ini belum ada; halaman lama `/mesin/approval` dan `/mesin/interview` tetap tersedia di Ruang mesin.
+- `/keputusan/<id>` dan `/persona-baru` memakai halaman Rasi fase C5/C7; halaman lama `/mesin/approval` dan
+  `/mesin/interview` tetap tersedia di Ruang mesin.
