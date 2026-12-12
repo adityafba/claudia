@@ -11,6 +11,7 @@ import {
   listRuns, getRun, runTitle, enqueueRun, countByStatus, usageSince, STATUS_LABEL,
   listApprovals, decideApproval, requestApproval, getApproval, markExecuting, markExecuted,
   startInterview, getInterview, listInterviews, interviewMessages, interviewTurn, updateSummary, generateFromInterview,
+  interviewStateView, chooseRoles, addInterviewAttachment, addMissionFromForm,
   addKnowledge, listKnowledge, removeKnowledge, searchKnowledge,
   listProfiles, openLoginWindow, checkSession,
   listAddonManifests, getAddonRow, configureAddon, testAddon, disableAddon, addonLoginCommand,
@@ -303,28 +304,78 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   /* ---------------- interview ---------------- */
 
-  app.get("/api/rolepacks", async () => listRolePacks().map((p) => ({ id: p.id, name: p.name, description: p.description, stages: p.stages, automationIdeas: p.automation_ideas })));
+  app.get("/api/rolepacks", async () =>
+    listRolePacks().map((p) => ({ id: p.id, name: p.name, description: p.description, stages: p.stages, automationIdeas: p.automation_ideas, roles: p.roles, limitations: p.limitations })),
+  );
   app.get("/api/interviews", async () => listInterviews(db));
 
   app.post("/api/interviews", async (req) => {
     const b = parse(
-      z.object({ personaId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/, "id persona: huruf kecil, angka, minus"), personaName: z.string().min(1), rolePack: z.string() }),
+      z.object({
+        personaId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/, "id persona: huruf kecil, angka, minus"),
+        personaName: z.string().min(1).max(120).optional(),
+        rolePack: z.string().max(40).optional(),
+        update: z.boolean().optional(),
+      }),
       req.body,
     );
-    if (listPersonaIds().includes(b.personaId)) throw bad("Persona dengan id ini sudah ada. Gunakan interview --update dari halaman Persona.");
+    const exists = listPersonaIds().includes(b.personaId);
+    if (b.update && !exists) throw notFound("Persona tidak ditemukan.");
+    if (!b.update && exists) throw bad("Persona dengan id ini sudah ada. Pakai \"Ajari lagi\" di halaman persona.");
+    if (!b.update && !b.personaName) throw bad("Nama peran belum diisi.");
     return startInterview(db, b);
   });
 
-  app.get<{ Params: { id: string } }>("/api/interviews/:id", async (req) => {
-    const iv = getInterview(db, req.params.id);
+  const interviewDetail = (id: string) => {
+    const iv = getInterview(db, id);
     if (!iv) throw notFound("Interview tidak ditemukan.");
-    const pack = getRolePack(iv.role_pack);
-    return { interview: iv, summaries: JSON.parse(iv.summaries_json), messages: interviewMessages(db, iv.id), stages: pack.stages };
+    const state = interviewStateView(iv);
+    return { interview: iv, summaries: JSON.parse(iv.summaries_json), messages: interviewMessages(db, iv.id), stages: state.stages, state };
+  };
+  app.get<{ Params: { id: string } }>("/api/interviews/:id", async (req) => interviewDetail(req.params.id));
+
+  // Satu giliran wawancara. `?stream=1` mengalirkan teks Claudia (text/event-stream: delta, reset, done, error).
+  const MessageBody = z.object({ text: z.string().max(20_000), skip: z.boolean().optional(), editLast: z.boolean().optional() });
+  app.post<{ Params: { id: string }; Querystring: { stream?: string } }>("/api/interviews/:id/message", async (req, reply) => {
+    const b = parse(MessageBody, req.body);
+    const opts = { skip: b.skip, editLast: b.editLast };
+    if (req.query.stream !== "1") return interviewTurn({ db, config: ctx.config() }, req.params.id, b.text, opts);
+    if (!getInterview(db, req.params.id)) throw notFound("Interview tidak ditemukan.");
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+    let open = true;
+    reply.raw.on("close", () => {
+      open = false;
+    });
+    const send = (event: string, data: unknown) => {
+      if (open) reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+    send("start", { at: new Date().toISOString() });
+    // Giliran tetap diselesaikan dan disimpan walau browser terputus; pemilik bisa memuat ulang.
+    try {
+      const r = await interviewTurn({ db, config: ctx.config() }, req.params.id, b.text, { ...opts, onText: (e) => send(e.type, { text: e.text }) });
+      send("done", r);
+    } catch (e) {
+      send("error", { error: (e as Error).message });
+    } finally {
+      if (open) reply.raw.end();
+    }
+    return reply;
   });
 
-  app.post<{ Params: { id: string } }>("/api/interviews/:id/message", async (req) => {
-    const { text } = parse(z.object({ text: z.string().max(20_000) }), req.body);
-    return interviewTurn({ db, config: ctx.config() }, req.params.id, text);
+  app.post<{ Params: { id: string } }>("/api/interviews/:id/roles", async (req) => {
+    const b = parse(z.object({ roles: z.array(z.record(z.unknown())).min(1).max(3) }), req.body);
+    return chooseRoles(db, req.params.id, b.roles);
+  });
+
+  app.post<{ Params: { id: string } }>("/api/interviews/:id/attachments", async (req) => {
+    const b = parse(z.object({ name: z.string().min(1).max(200), dataBase64: z.string().min(1).max(15_000_000) }), req.body);
+    return addInterviewAttachment(db, req.params.id, b.name, Buffer.from(b.dataBase64, "base64"));
   });
 
   app.put<{ Params: { id: string } }>("/api/interviews/:id/summary", async (req) => {
@@ -334,9 +385,31 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   });
 
   app.post<{ Params: { id: string } }>("/api/interviews/:id/generate", async (req) => {
-    const b = parse(z.object({ enableJobs: z.array(z.string()).optional(), dryRun: z.boolean().optional() }), req.body);
+    const b = parse(z.object({ enableJobs: z.array(z.string()).optional(), dryRun: z.boolean().optional(), singleMission: z.boolean().optional() }), req.body);
     const r = await generateFromInterview({ db, config: ctx.config() }, req.params.id, b);
-    return { personaId: r.spec.id, jobs: r.spec.jobs.map((j) => ({ id: j.id, title: j.title, enabled: j.enabled, schedule: j.schedule ?? null })), dryRunIds: r.dryRunIds };
+    return {
+      personaId: r.spec.id,
+      jobs: r.spec.jobs.map((j) => ({ id: j.id, title: j.title, enabled: j.enabled, schedule: j.schedule ?? null })),
+      dryRunIds: r.dryRunIds,
+      quality: r.quality,
+    };
+  });
+
+  // Formulir misi sederhana: apa, kapan, dari mana, perlu izin atau tidak.
+  app.post<{ Params: { persona: string } }>("/api/personas/:persona/missions", async (req) => {
+    const b = parse(
+      z.object({
+        what: z.string().min(5, "Tulis apa yang harus dikerjakan.").max(2000),
+        when: z.string().max(80).optional(),
+        source: z.string().min(3, "Tulis dari mana datanya.").max(500),
+        needsApproval: z.boolean(),
+        title: z.string().max(80).optional(),
+      }),
+      req.body,
+    );
+    if (!listPersonaIds().includes(req.params.persona)) throw notFound("Persona tidak ditemukan.");
+    const job = addMissionFromForm(db, req.params.persona, b);
+    return { id: job.id, title: job.title, enabled: job.enabled, schedule: job.schedule ?? null };
   });
 
   /* ---------------- knowledge ---------------- */
