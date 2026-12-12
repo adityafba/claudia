@@ -51,7 +51,7 @@ export default function Otomasi() {
       <div className="card">
         <h2>Perintah sekali jalan</h2>
         <p className="muted small">Sama seperti mengirim pesan lewat chat, tetapi dari sini.</p>
-        <div className="grid" style={{ gridTemplateColumns: "200px 1fr auto", alignItems: "end" }}>
+        <div className="adhocGrid">
           <div className="field">
             <label>Persona</label>
             <select value={adhoc.persona} onChange={(e) => setAdhoc({ ...adhoc, persona: e.target.value })}>

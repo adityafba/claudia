@@ -99,7 +99,7 @@ export default function Addons() {
                   {a.enabled ? <Badge status={a.lastTestOk === 0 ? "failed" : "ok"} label={a.lastTestOk === 0 ? "koneksi gagal" : "aktif"} /> : <Badge status="" label="nonaktif" />}
                 </div>
                 <p className="muted small" style={{ marginTop: 6 }}>{a.description}</p>
-                {a.cost_note && <p className="small">💰 {a.cost_note}</p>}
+                {a.cost_note && <p className="small muted">Biaya: {a.cost_note}</p>}
                 {a.enabled && <p className="small">Persona: {a.personaIds.join(", ")} · dites {fmtDate(a.lastTestAt)}</p>}
                 <button className="small" onClick={() => setOpen(open === a.id ? null : a.id)}>{open === a.id ? "Tutup" : a.enabled ? "Atur" : "Aktifkan"}</button>
                 {open === a.id && <Configure a={a} personas={personas.data ?? []} onDone={() => void reload()} />}

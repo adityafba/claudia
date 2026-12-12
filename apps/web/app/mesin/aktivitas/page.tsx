@@ -21,11 +21,11 @@ export default function Aktivitas() {
     <div className="stack">
       <PageHeader title="Aktivitas" sub="Setiap run: siapa, kapan, hasil, dan langkah yang diambil agent." />
       <div className="row">
-        <select style={{ width: 200 }} value={persona} onChange={(e) => setPersona(e.target.value)}>
+        <select style={{ width: "min(220px, 100%)" }} value={persona} onChange={(e) => setPersona(e.target.value)}>
           <option value="">Semua persona</option>
           {personas.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <select style={{ width: 200 }} value={status} onChange={(e) => setStatus(e.target.value)}>
+        <select style={{ width: "min(220px, 100%)" }} value={status} onChange={(e) => setStatus(e.target.value)}>
           {STATUSES.map((s) => <option key={s} value={s}>{s || "Semua status"}</option>)}
         </select>
       </div>
