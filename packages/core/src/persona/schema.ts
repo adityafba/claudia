@@ -3,6 +3,8 @@ import { ID_PATTERN } from "../paths.js";
 
 const id = z.string().regex(ID_PATTERN, "gunakan huruf kecil, angka, dan tanda minus");
 
+const DOMAIN_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 export const WorkingHoursSchema = z.object({
@@ -65,6 +67,11 @@ export const JobSpecSchema = z.object({
   respect_working_hours: z.boolean().default(true),
   priority: z.number().int().min(0).max(100).default(50),
   requires_profiles: z.array(id).default([]),
+  /**
+   * Misi menyentuh data pribadi (nilai mahasiswa, data pelanggan): WebFetch dan WebSearch dimatikan dan semua
+   * browser dibatasi ke domain stasiunnya. Kosong = ikut profil: true bila misi memakai profil sensitif.
+   */
+  private_data: z.boolean().optional(),
   enabled: z.boolean().default(true),
 }).superRefine((job, ctx) => {
   if (job.trigger === "event" && !job.event) ctx.addIssue({ code: "custom", path: ["event"], message: "pemicu event wajib memiliki pengaturan event" });
@@ -81,6 +88,14 @@ export const BrowserProfileSpecSchema = z.object({
   logged_out_pattern: z.string().optional(),
   /** true = klik/ketik/isi form di profil ini wajib approval */
   sensitive: z.boolean().default(true),
+  /**
+   * Domain tambahan (beserta subdomainnya) yang boleh dibuka browser profil ini, selain host login_url dan check_url.
+   * Contoh: "univ.ac.id" untuk portal yang login-nya di sso.univ.ac.id. Lihat ADR-15.
+   */
+  allowed_domains: z
+    .array(z.string().trim().toLowerCase().regex(DOMAIN_PATTERN, "tulis nama domain saja, mis. univ.ac.id"))
+    .max(30)
+    .default([]),
 });
 
 export const PolicySchema = z.object({

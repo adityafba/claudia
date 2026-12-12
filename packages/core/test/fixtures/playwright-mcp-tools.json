@@ -1,0 +1,107 @@
+{
+ "package": "@playwright/mcp",
+ "version": "0.0.87",
+ "source": "tools/list lewat stdio, tanpa --caps",
+ "tools": [
+  {
+   "name": "browser_close",
+   "readOnly": false
+  },
+  {
+   "name": "browser_resize",
+   "readOnly": false
+  },
+  {
+   "name": "browser_console_messages",
+   "readOnly": true
+  },
+  {
+   "name": "browser_handle_dialog",
+   "readOnly": false
+  },
+  {
+   "name": "browser_emulate_media",
+   "readOnly": false
+  },
+  {
+   "name": "browser_evaluate",
+   "readOnly": false
+  },
+  {
+   "name": "browser_file_upload",
+   "readOnly": false
+  },
+  {
+   "name": "browser_drop",
+   "readOnly": false
+  },
+  {
+   "name": "browser_find",
+   "readOnly": true
+  },
+  {
+   "name": "browser_fill_form",
+   "readOnly": false
+  },
+  {
+   "name": "browser_press_key",
+   "readOnly": false
+  },
+  {
+   "name": "browser_type",
+   "readOnly": false
+  },
+  {
+   "name": "browser_navigate",
+   "readOnly": false
+  },
+  {
+   "name": "browser_navigate_back",
+   "readOnly": false
+  },
+  {
+   "name": "browser_network_requests",
+   "readOnly": true
+  },
+  {
+   "name": "browser_network_request",
+   "readOnly": true
+  },
+  {
+   "name": "browser_run_code_unsafe",
+   "readOnly": false
+  },
+  {
+   "name": "browser_take_screenshot",
+   "readOnly": true
+  },
+  {
+   "name": "browser_snapshot",
+   "readOnly": true
+  },
+  {
+   "name": "browser_click",
+   "readOnly": false
+  },
+  {
+   "name": "browser_drag",
+   "readOnly": false
+  },
+  {
+   "name": "browser_hover",
+   "readOnly": false
+  },
+  {
+   "name": "browser_select_option",
+   "readOnly": false
+  },
+  {
+   "name": "browser_tabs",
+   "readOnly": false
+  },
+  {
+   "name": "browser_wait_for",
+   "readOnly": true
+  }
+ ]
+}

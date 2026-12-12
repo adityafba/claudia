@@ -7,15 +7,15 @@ import { z } from "zod";
 import {
   tokenEquals, verifyPin, hashPin, updateConfig, newToken, nowIso, audit, kvGet,
   listPersonaIds, loadPersona, personaDir, PersonaSpecSchema, formatZodError, writePersona, mergeWithPack,
-  gitHistory, gitRestore, enqueueDryRuns, getRolePack, listRolePacks,
+  gitHistory, restorePersona, enqueueDryRuns, getRolePack, listRolePacks,
   listRuns, getRun, runTitle, enqueueRun, countByStatus, usageSince, STATUS_LABEL,
   listApprovals, decideApproval, requestApproval, getApproval, markExecuting, markExecuted,
   startInterview, getInterview, listInterviews, interviewMessages, interviewTurn, updateSummary, generateFromInterview,
   interviewStateView, chooseRoles, addInterviewAttachment, addMissionFromForm,
-  addKnowledge, listKnowledge, removeKnowledge, searchKnowledge,
+  addKnowledge, listKnowledge, removeKnowledge, searchKnowledge, setKnowledgePrivate,
   listProfiles, openLoginWindow, checkSession,
   listAddonManifests, getAddonRow, configureAddon, testAddon, disableAddon, addonLoginCommand,
-  runDoctor, summarize, backup, notifier, activeChannels, secrets, secretKeys, describeCron, resyncPersonas,
+  runDoctor, summarize, backupArchive, MIN_PASSPHRASE, privacyStatus, acknowledgePrivacy, notifier, activeChannels, secrets, secretKeys, describeCron, resyncPersonas,
   PAUSE_KEY, logger, paths, stepsFromLog, jobRunPrompt, addMemory, searchMemories,
 } from "@claudia/core";
 import type { Ctx } from "./context.js";
@@ -183,7 +183,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   app.post<{ Params: { id: string } }>("/api/personas/:id/restore", async (req) => {
     const { hash } = parse(z.object({ hash: z.string() }), req.body);
-    gitRestore(personaDir(req.params.id), hash);
+    restorePersona(db, req.params.id, hash);
     const spec = loadPersona(req.params.id);
     writePersona(db, spec, { message: `Sinkron setelah kembali ke ${hash}` });
     return { ok: true };
@@ -430,8 +430,14 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   });
 
   app.post<{ Params: { persona: string } }>("/api/knowledge/:persona", async (req) => {
-    const b = parse(z.object({ name: z.string().min(1), base64: z.string(), note: z.string().max(500).optional() }), req.body);
-    return addKnowledge(db, req.params.persona, b.name, Buffer.from(b.base64, "base64"), b.note);
+    const b = parse(z.object({ name: z.string().min(1), base64: z.string(), note: z.string().max(500).optional(), private: z.boolean().optional() }), req.body);
+    return addKnowledge(db, req.params.persona, b.name, Buffer.from(b.base64, "base64"), b.note, { private: b.private });
+  });
+
+  // Tanda "jangan kirim ke AI": dokumen dipindah ke bagian yang tidak bisa dibaca maupun dicari agent.
+  app.patch<{ Params: { persona: string; name: string } }>("/api/knowledge/:persona/:name", async (req) => {
+    const b = parse(z.object({ private: z.boolean() }), req.body);
+    return setKnowledgePrivate(db, req.params.persona, decodeURIComponent(req.params.name), b.private);
   });
 
   app.delete<{ Params: { persona: string; name: string } }>("/api/knowledge/:persona/:name", async (req) => {
@@ -518,6 +524,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       secretStore: secrets().kind,
       personas: listPersonaIds(),
       accounts: { autoSwitch: c.accounts.autoSwitch },
+      backup: { secondDir: c.backup.secondDir },
     };
   });
 
@@ -540,6 +547,12 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
         whatsappAllowlist: z.array(z.string().regex(/^\d{8,15}$/)).optional(),
         whatsappEnabled: z.boolean().optional(),
         accounts: z.object({ autoSwitch: z.boolean() }).optional(),
+        backupSecondDir: z
+          .string()
+          .trim()
+          .max(500)
+          .refine((v) => v === "" || (path.isAbsolute(v) && !/[\0\r\n]/.test(v)), "tulis alamat folder lengkap, mis. /Volumes/Cadangan/Claudia")
+          .optional(),
       }),
       req.body,
     );
@@ -563,9 +576,21 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       if (b.whatsappAllowlist) c.channels.whatsapp.allowlist = b.whatsappAllowlist;
       if (b.whatsappEnabled !== undefined) c.channels.whatsapp.enabled = b.whatsappEnabled;
       if (b.accounts) c.accounts.autoSwitch = b.accounts.autoSwitch;
+      if (b.backupSecondDir !== undefined) c.backup.secondDir = b.backupSecondDir;
     });
     audit(db, "owner", "settings.update", undefined, Object.keys(b));
     return { ok: true, restartGateway: b.telegramEnabled !== undefined || b.whatsappEnabled !== undefined };
+  });
+
+  /* ---------------- privasi (ADR-15) ---------------- */
+
+  app.get("/api/privacy", async () => privacyStatus(ctx.config()));
+
+  app.post("/api/privacy/ack", async () => {
+    const first = !ctx.config().privacy.acknowledgedAt;
+    const acknowledgedAt = acknowledgePrivacy();
+    if (first) audit(db, "owner", "privacy.acknowledged");
+    return { acknowledgedAt };
   });
 
   app.post("/api/settings/telegram-token", async (req) => {
@@ -635,8 +660,17 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   });
 
   app.post("/api/backup", async (req) => {
-    const { includeBrowserProfiles } = parse(z.object({ includeBrowserProfiles: z.boolean().optional() }), req.body);
-    return { file: backup(db, { includeBrowserProfiles }) };
+    const b = parse(z.object({
+      includeBrowserProfiles: z.boolean().optional(),
+      // Sandi hanya dipakai untuk mengunci arsip ini; tidak disimpan dan tidak dicatat.
+      sandi: z.string().min(MIN_PASSPHRASE, `Sandi cadangan minimal ${MIN_PASSPHRASE} karakter.`).max(256).optional(),
+      keLokasiKedua: z.boolean().optional(),
+    }), req.body);
+    const secondDir = b.keLokasiKedua ? ctx.config().backup.secondDir || undefined : undefined;
+    if (b.keLokasiKedua && !secondDir) throw new Error("Lokasi kedua belum diatur.");
+    const r = backupArchive(db, { includeBrowserProfiles: b.includeBrowserProfiles, passphrase: b.sandi, secondDir });
+    audit(db, "owner", "backup.created", path.basename(r.file), { encrypted: r.encrypted, copies: r.copies.length });
+    return { file: r.file, encrypted: r.encrypted, copies: r.copies };
   });
 
   app.post("/api/resync", async () => resyncPersonas(db));

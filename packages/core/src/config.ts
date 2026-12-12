@@ -91,8 +91,12 @@ export const ConfigSchema = z.object({
   backup: z
     .object({
       keepDays: z.number().int().min(1).default(7),
+      /** folder kedua untuk salinan `claudia backup --sandi` (disk luar atau folder cloud); kosong = tidak ada */
+      secondDir: z.string().default(""),
     })
     .default({}),
+  /** Penjelasan privasi (ADR-15): ditampilkan sekali saat setup sampai pemilik menekan "Saya mengerti". */
+  privacy: z.object({ acknowledgedAt: z.string().nullable().default(null) }).default({}),
   /** Ingatan (docs/14-konteks-ingatan.md, ADR-13). */
   memory: z
     .object({

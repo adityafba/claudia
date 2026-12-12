@@ -32,12 +32,73 @@ export function getProfile(db: DB, id: string): BrowserProfileRow | undefined {
   return db.prepare("SELECT * FROM browser_profiles WHERE id = ?").get(id) as BrowserProfileRow | undefined;
 }
 
-/** Definisi server Playwright MCP untuk satu profil (dipakai di konfigurasi MCP per-run). */
-export function playwrightServer(profileId: string, headless = false) {
-  const dir = profileDir(profileId);
+/** Bagian profil yang menentukan pagar jaringan (dari persona.yaml yang tepercaya). */
+export interface ProfileNet {
+  id: string;
+  login_url: string;
+  check_url?: string | null;
+  allowed_domains?: string[];
+  sensitive: boolean;
+}
+
+/**
+ * CDN aset statis yang boleh diminta browser profil yang dibatasi, supaya halaman stasiun tetap tampil utuh.
+ * Syarat masuk daftar (dua-duanya): (1) isinya katalog tetap milik satu pengelola, orang luar tidak bisa menaruh
+ * berkas di sana; (2) orang luar tidak bisa membaca permintaan yang masuk, jadi alamat berisi data tidak sampai ke
+ * siapa pun. `cdn.jsdelivr.net` dan `unpkg.com` SENGAJA tidak ada: keduanya menyajikan paket npm/GitHub milik siapa
+ * saja (unpkg bahkan sebagai halaman HTML), jadi bisa dipakai menaruh isi titipan. Stasiun yang butuh host lain:
+ * tambahkan lewat `allowed_domains` profilnya. Daftar ini dikunci tes unit.
+ */
+export const STATIC_ASSET_HOSTS = [
+  // Google Hosted Libraries: hanya pustaka pilihan Google (jQuery, dll.), tanpa unggahan pihak luar.
+  "ajax.googleapis.com",
+  // Google Fonts: berkas gaya huruf (CSS) dan berkas hurufnya; katalog tetap milik Google.
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+  // Rilis resmi jQuery saja, dikelola proyek jQuery.
+  "code.jquery.com",
+  // cdnjs: pustaka masuk lewat tinjauan pengelola cdnjs; banyak dipakai portal kampus dan pemerintah.
+  "cdnjs.cloudflare.com",
+  // Rilis resmi DataTables saja (tabel di SIAKAD dan portal sejenis).
+  "cdn.datatables.net",
+] as const;
+
+function hostOf(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).host.toLowerCase() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Host yang boleh diminta browser profil ini: host login_url dan check_url, `allowed_domains` beserta subdomainnya,
+ * dan CDN aset statis. Dipakai untuk `--allowed-origins` Playwright MCP (I2).
+ */
+export function allowedHosts(p: ProfileNet): string[] {
+  const out = new Set<string>();
+  for (const h of [hostOf(p.login_url), hostOf(p.check_url)]) if (h) out.add(h);
+  for (const d of p.allowed_domains ?? []) {
+    out.add(d.toLowerCase());
+    out.add(`*.${d.toLowerCase()}`);
+  }
+  for (const h of STATIC_ASSET_HOSTS) out.add(h);
+  return [...out];
+}
+
+/**
+ * Definisi server Playwright MCP untuk satu profil (konfigurasi MCP per-run dan `.mcp.json` persona).
+ * `restrict` (bawaan: profil sensitif) membatasi permintaan browser ke host stasiun lewat `--allowed-origins`.
+ * Menurut Playwright MCP sendiri flag itu bukan batas keamanan penuh (redirect server tidak ikut diperiksa), jadi
+ * ini pengurang risiko, bukan jaminan; lihat ADR-15. `--no-webmcp`: halaman tidak boleh mendaftarkan tool baru.
+ */
+export function playwrightServer(profile: ProfileNet, opts: { headless?: boolean; restrict?: boolean } = {}) {
+  const dir = profileDir(profile.id);
   fs.mkdirSync(dir, { recursive: true });
-  const args = ["-y", `@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}`, "--browser", "chrome", "--user-data-dir", dir];
-  if (headless) args.push("--headless");
+  const args = ["-y", `@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}`, "--browser", "chrome", "--user-data-dir", dir, "--no-webmcp"];
+  if (opts.restrict ?? profile.sensitive) args.push("--allowed-origins", allowedHosts(profile).join(";"));
+  if (opts.headless) args.push("--headless");
   return { command: "npx", args, env: {} as Record<string, string> };
 }
 

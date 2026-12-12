@@ -1,14 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import Handlebars from "handlebars";
 import YAML from "yaml";
 import { paths, writeFileAtomic } from "../paths.js";
 import { PersonaSpecSchema, formatZodError, jobRunPrompt, type PersonaSpec } from "../persona/schema.js";
-import { personaDir, syncPersonaToDb } from "../persona/store.js";
+import { personaDir, personaExists, listPersonaIds, syncPersonaToDb } from "../persona/store.js";
+import { gitAvailable, isRepo, pgit } from "../persona/git.js";
+import { guardPersona, anchorPersona, inTrustedHistory } from "../persona/guard.js";
 import { templatePath, type RolePack } from "./rolepacks.js";
 import { enabledPluginsFor } from "../plugins.js";
-import { browserServerName } from "../policy.js";
+import { browserServerName, fenceRules } from "../policy.js";
 import { playwrightServer } from "../browser.js";
 import { toCron } from "../schedule.js";
 import { type DB, audit } from "../db.js";
@@ -99,12 +100,18 @@ export interface WriteResult {
  * Tulis semua file persona dari spesifikasi. Idempoten: menulis ulang file hasil generator,
  * tetapi TIDAK menghapus knowledge atau file buatan pemilik.
  */
-export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string } = {}): WriteResult {
+export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string; trustWorkingTree?: boolean } = {}): WriteResult {
   const parsed = PersonaSpecSchema.safeParse(spec);
   if (!parsed.success) throw new Error(`Spesifikasi persona tidak valid:\n${formatZodError(parsed.error)}`);
   spec = parsed.data;
   validateReferences(spec);
   const dir = personaDir(spec.id);
+  // Commit di bawah memakai `git add -A`. Tanpa penjaga ini, berkas aturan yang diubah agent di tengah run akan
+  // ikut ter-commit dan menjadi versi tepercaya. `trustWorkingTree` hanya untuk `claudia persona terapkan`.
+  if (!opts.trustWorkingTree && personaExists(spec.id)) {
+    const g = guardPersona(db, spec.id, { when: "write" });
+    if (g.error) throw new Error(g.error);
+  }
   const files: string[] = [];
   const put = (rel: string, content: string) => {
     writeFileAtomic(path.join(dir, rel), content);
@@ -142,7 +149,12 @@ export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string
   const settings = {
     enabledPlugins: enabledPluginsFor(spec.plugins),
     permissions: {
-      deny: [...spec.policy.deny, ...(!spec.policy.computer_use.enabled ? COMPUTER_USE_TOOLS : [])],
+      // Berkas aturan dan data di luar persona ditutup juga di sesi interaktif (ADR-15).
+      deny: [
+        ...spec.policy.deny,
+        ...(!spec.policy.computer_use.enabled ? COMPUTER_USE_TOOLS : []),
+        ...fenceRules(spec.id, listPersonaIds()),
+      ],
       // Jangan auto-approve desktop: dialog aplikasi per sesi tetap milik pemilik.
       ask: spec.policy.computer_use.enabled ? [...COMPUTER_USE_TOOLS] : [],
     },
@@ -155,7 +167,7 @@ export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string
 
   // .mcp.json untuk sesi interaktif (Orca / terminal). Run headless memakai konfigurasi per-run.
   const mcp: Record<string, unknown> = {};
-  for (const b of spec.browser_profiles) mcp[browserServerName(b.id)] = playwrightServer(b.id);
+  for (const b of spec.browser_profiles) mcp[browserServerName(b.id)] = playwrightServer(b);
   put(".mcp.json", JSON.stringify({ mcpServers: mcp }, null, 2) + "\n");
 
   fs.mkdirSync(path.join(dir, "knowledge"), { recursive: true });
@@ -169,6 +181,7 @@ export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string
   syncPersonaToDb(db, spec, toCron);
   audit(db, "generator", "persona.write", spec.id, { files: files.length });
   const committed = gitCommit(dir, opts.message ?? `Perbarui persona ${spec.id}`);
+  anchorPersona(db, spec.id);
   return { dir, files, committed };
 }
 
@@ -196,28 +209,19 @@ function pruneGenerated(dir: string, keep: Set<string>): void {
   }
 }
 
-function gitAvailable(): boolean {
-  return spawnSync("git", ["--version"], { stdio: "ignore" }).status === 0;
-}
-
 export function gitCommit(dir: string, message: string): boolean {
   if (!gitAvailable()) return false;
-  const g = (...args: string[]) =>
-    spawnSync("git", ["-C", dir, ...args], {
-      encoding: "utf8",
-      env: { ...process.env, GIT_AUTHOR_NAME: "Claudia", GIT_AUTHOR_EMAIL: "claudia@localhost", GIT_COMMITTER_NAME: "Claudia", GIT_COMMITTER_EMAIL: "claudia@localhost" },
-    });
-  if (!fs.existsSync(path.join(dir, ".git"))) g("init", "-q");
-  g("add", "-A");
-  const st = g("status", "--porcelain");
-  if (!st.stdout?.trim()) return false;
-  return g("commit", "-q", "-m", message).status === 0;
+  if (!isRepo(dir)) pgit(dir, ["init", "-q"]);
+  // ingatan.md tidak pernah masuk riwayat (supaya "lupakan" sungguh hilang), juga bila .gitignore lama belum memuatnya.
+  pgit(dir, ["add", "-A", "--", ".", ":(exclude)ingatan.md"]);
+  if (!pgit(dir, ["status", "--porcelain"]).stdout.trim()) return false;
+  return pgit(dir, ["commit", "-q", "--no-verify", "-m", message]).ok;
 }
 
 export function gitHistory(dir: string, limit = 20): { hash: string; date: string; message: string }[] {
-  if (!gitAvailable() || !fs.existsSync(path.join(dir, ".git"))) return [];
-  const r = spawnSync("git", ["-C", dir, "log", `-${limit}`, "--pretty=format:%h%x09%cI%x09%s"], { encoding: "utf8" });
-  return (r.stdout ?? "")
+  if (!gitAvailable() || !isRepo(dir)) return [];
+  const r = pgit(dir, ["log", `-${limit}`, "--pretty=format:%h%x09%cI%x09%s"]);
+  return r.stdout
     .split("\n")
     .filter(Boolean)
     .map((l) => {
@@ -226,12 +230,26 @@ export function gitHistory(dir: string, limit = 20): { hash: string; date: strin
     });
 }
 
-/** Kembalikan persona ke commit tertentu (membuat commit baru, riwayat tidak dihapus). */
+/** Kembalikan isi folder ke commit tertentu (membuat commit baru, riwayat tidak dihapus). Pakai restorePersona(). */
 export function gitRestore(dir: string, hash: string): void {
   if (!/^[0-9a-f]{4,40}$/.test(hash)) throw new Error("Hash commit tidak valid.");
-  const r = spawnSync("git", ["-C", dir, "checkout", hash, "--", "."], { encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`Gagal mengembalikan: ${r.stderr}`);
+  const r = pgit(dir, ["checkout", hash, "--", "."]);
+  if (!r.ok) throw new Error(`Gagal mengembalikan: ${r.stderr}`);
   gitCommit(dir, `Kembalikan ke ${hash}`);
+}
+
+/**
+ * Kembalikan persona ke versi lama dari riwayatnya. Hanya commit di riwayat tepercaya yang diterima (commit lepas
+ * buatan pihak lain ditolak), dan berkas aturan yang berubah di luar Claudia dibuang dulu supaya tidak ikut ter-commit.
+ * Pemanggil melanjutkan dengan loadPersona() + writePersona() untuk menyinkronkan database dan berkas turunan.
+ */
+export function restorePersona(db: DB, id: string, hash: string): void {
+  const g = guardPersona(db, id, { when: "write" });
+  if (g.error) throw new Error(g.error);
+  if (!g.verified || !inTrustedHistory(db, id, hash)) throw new Error("Versi itu tidak ada di riwayat persona ini.");
+  gitRestore(personaDir(id), hash);
+  anchorPersona(db, id);
+  audit(db, "owner", "persona.restored", id, { commit: hash });
 }
 
 /** Antre dry-run untuk setiap job aktif (bukti persona bekerja, tanpa aksi keluar). */

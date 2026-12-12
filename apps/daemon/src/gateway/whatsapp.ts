@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { registerChannel, unregisterChannel, logger, clip, kvSet, paths, type Channel } from "@claudia/core";
 import { handleMessage, type ChatDeps } from "./commands.js";
@@ -26,7 +27,11 @@ export async function startWhatsApp(deps: ChatDeps): Promise<() => Promise<void>
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const makeWASocket: (opts: unknown) => any = baileys.default ?? baileys.makeWASocket;
-  const { state, saveCreds } = await baileys.useMultiFileAuthState(path.join(paths().home, "whatsapp-auth"));
+  // Sesi WhatsApp setara kunci akun: foldernya hanya untuk pemilik (0700), juga bila sudah ada dari versi lama.
+  const authDir = paths().whatsappAuth;
+  fs.mkdirSync(authDir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(authDir, 0o700);
+  const { state, saveCreds } = await baileys.useMultiFileAuthState(authDir);
   let stopped = false;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let sock: any;

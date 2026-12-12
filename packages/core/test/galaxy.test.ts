@@ -168,10 +168,18 @@ describe("buildGalaxy: persona berubah di disk", () => {
     expect(buildGalaxy(db, config, NOW).personas.find((p) => p.id === "umum")!.name).toBe("Umum Baru");
   });
 
-  it("persona yang filenya rusak tetap terdaftar dengan ok=false", () => {
+  it("persona.yaml yang dirusak di disk tidak dipakai: versi tersimpan tetap tampil (ADR-15)", () => {
     writePersona(db, mergeWithPack({ id: "rusak", name: "Rusak" }, getRolePack("umum")));
     fs.writeFileSync(path.join(personaDir("rusak"), "persona.yaml"), "id: rusak\nname: 5\njobs: [{id: X}]\n");
     const p = buildGalaxy(db, config, NOW).personas.find((x) => x.id === "rusak")!;
-    expect(p).toMatchObject({ id: "rusak", name: "rusak", rolePack: "?", ok: false, agents: [], jobs: [] });
+    expect(p).toMatchObject({ id: "rusak", name: "Rusak", ok: true });
+  });
+
+  it("persona tanpa riwayat yang filenya rusak tetap terdaftar dengan ok=false", () => {
+    fs.mkdirSync(personaDir("yatim"), { recursive: true });
+    fs.writeFileSync(path.join(personaDir("yatim"), "persona.yaml"), "id: yatim\nname: 5\njobs: [{id: X}]\n");
+    const p = buildGalaxy(db, config, NOW).personas.find((x) => x.id === "yatim")!;
+    expect(p).toMatchObject({ id: "yatim", name: "yatim", rolePack: "?", ok: false, agents: [], jobs: [] });
+    fs.rmSync(personaDir("yatim"), { recursive: true, force: true });
   });
 });

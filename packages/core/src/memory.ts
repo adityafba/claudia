@@ -619,7 +619,8 @@ export function renderMemoryFiles(db: DB, personaIds?: string[]): void {
   for (const id of personaIds ?? listPersonaIds()) {
     const dir = personaDir(id);
     if (!fs.existsSync(path.join(dir, "persona.yaml"))) continue;
-    ensureMemoryGitignored(dir);
+    // `.gitignore` termasuk berkas aturan yang dijaga (persona/guard.ts): hanya writePersona() yang mengubahnya,
+    // tepat sebelum commit. gitCommit() sendiri tidak pernah memasukkan ingatan.md, jadi tidak perlu disentuh di sini.
     writeFileAtomic(path.join(dir, "ingatan.md"), renderPersonaMemoryFile(db, id));
   }
 }

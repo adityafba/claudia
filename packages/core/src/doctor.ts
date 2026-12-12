@@ -5,7 +5,11 @@ import { spawnSync } from "node:child_process";
 import { paths, appRoot } from "./paths.js";
 import { loadConfig, type Config } from "./config.js";
 import { openDb, integrityOk, kvGet, type DB } from "./db.js";
-import { listPersonaIds, loadPersona } from "./persona/store.js";
+import { listPersonaIds, loadPersona, personaDir } from "./persona/store.js";
+import { gitAvailable } from "./persona/git.js";
+import { guardPersona, inspectPersona } from "./persona/guard.js";
+import { fenceRules } from "./policy.js";
+import { writePersona } from "./gen/generate.js";
 import { listAddonManifests } from "./addons.js";
 import { listProfiles } from "./browser.js";
 import { PLUGINS, accountPluginState, linkSystemPlugins, systemClaudeDir } from "./plugins.js";
@@ -48,6 +52,103 @@ function versionGte(v: string, min: readonly number[]): boolean {
     if (parts[i]! < min[i]!) return false;
   }
   return true;
+}
+
+const MIN_CLAUDE_FENCE = [2, 1, 314] as const;
+
+/**
+ * Berkas dan folder berisi rahasia atau sesi login yang masih bisa dibuka pengguna lain di Mac ini.
+ * Folder data (0700) menutup semua isinya; token, rahasia, dan sesi WhatsApp diperiksa lagi satu per satu.
+ */
+function looseSecretPaths(): { file: string; want: number }[] {
+  const p = paths();
+  const out: { file: string; want: number }[] = [];
+  const visit = (file: string, deep: boolean) => {
+    let st: fs.Stats;
+    try {
+      st = fs.lstatSync(file);
+    } catch {
+      return;
+    }
+    if (st.isSymbolicLink()) return;
+    if ((st.mode & 0o077) !== 0) out.push({ file, want: st.isDirectory() ? 0o700 : 0o600 });
+    if (deep && st.isDirectory()) for (const n of fs.readdirSync(file)) visit(path.join(file, n), true);
+  };
+  for (const f of [p.home, p.config, p.secretsFallback]) visit(f, false);
+  visit(p.whatsappAuth, true);
+  return out;
+}
+
+/**
+ * Pemeriksaan pagar keamanan (ADR-15): penjaga aturan persona, pagar sesi interaktif, persona yang boleh menjalankan
+ * perintah, dan izin berkas rahasia. Tidak menjalankan Claude dan tidak mengubah apa pun kecuali lewat `autofix`.
+ */
+export function securityChecks(db: DB): Check[] {
+  const out: Check[] = [];
+  const git = gitAvailable();
+  out.push({
+    id: "pagar-git", title: "Git (penjaga aturan persona)", status: git ? "ok" : "fail",
+    detail: git ? "tersedia" : "tidak ditemukan; persona tidak akan dijalankan karena aturannya tidak bisa dipastikan asli",
+    fix: git ? undefined : "xcode-select --install",
+  });
+  const ids = listPersonaIds();
+  const withBash: string[] = [];
+  for (const id of ids) {
+    const ins = inspectPersona(db, id);
+    const base = { id: `pagar-aturan-${id}`, title: `Aturan persona ${id}` };
+    if (ins.state === "no-history") {
+      out.push({ ...base, status: "fail", detail: "belum punya riwayat tersimpan; persona ini tidak akan dijalankan", fix: `claudia persona terapkan ${id}` });
+    } else if (ins.state === "changed") {
+      out.push({
+        ...base, status: "warn",
+        detail: `berubah di luar Claudia: ${ins.files.slice(0, 5).join(", ")}${ins.files.length > 5 ? `, dan ${ins.files.length - 5} lainnya` : ""}. Perubahan ini tidak dipakai dan dikembalikan saat run berikutnya.`,
+        fix: `Bila perubahan itu dari Anda: claudia persona terapkan ${id}. Bila bukan: claudia doctor --fix`,
+        autofix: () => {
+          const g = guardPersona(db, id, { when: "check" });
+          if (g.error) throw new Error(g.error);
+          return `${g.changed.length} berkas aturan ${id} dikembalikan ke versi tersimpan`;
+        },
+      });
+    } else {
+      out.push({ ...base, status: "ok", detail: "sama dengan versi terakhir yang disimpan" });
+    }
+    if (ins.state === "no-history") continue;
+    let spec;
+    try {
+      spec = loadPersona(id);
+    } catch {
+      continue; // sudah dilaporkan sebagai persona-<id>
+    }
+    if (spec.policy.auto.some((t) => /^Bash(\(|$)/.test(t))) withBash.push(id);
+    let deny: string[] = [];
+    try {
+      deny = JSON.parse(fs.readFileSync(path.join(personaDir(id), ".claude", "settings.json"), "utf8")).permissions?.deny ?? [];
+    } catch {
+      /* berkas hilang atau rusak: dianggap tanpa pagar */
+    }
+    const missing = fenceRules(id, ids).filter((r) => !deny.includes(r));
+    out.push({
+      id: `pagar-sesi-${id}`, title: `Pagar sesi interaktif ${id}`, status: missing.length ? "warn" : "ok",
+      detail: missing.length ? `${missing.length} aturan tolak belum ada di .claude/settings.json (mis. persona baru belum ditutup untuk persona ini)` : "lengkap",
+      fix: missing.length ? "claudia doctor --fix (membangun ulang berkas persona)" : undefined,
+      autofix: missing.length ? () => (writePersona(db, spec, { message: "Perbarui pagar sesi" }), `pagar sesi ${id} dibangun ulang`) : undefined,
+    });
+  }
+  out.push({
+    id: "pagar-bash", title: "Persona yang boleh menjalankan perintah", status: withBash.length ? "warn" : "ok",
+    detail: withBash.length
+      ? `${withBash.join(", ")}: boleh menjalankan perintah (Bash) tanpa izin. Pagar berkas tidak berlaku untuk perintah; yang tersisa hanya penjaga aturan persona.`
+      : "tidak ada",
+    fix: withBash.length ? "Hapus pola Bash dari bagian 'auto' persona itu bila tidak diperlukan (halaman Persona)." : undefined,
+  });
+  const loose = looseSecretPaths();
+  out.push({
+    id: "izin-berkas", title: "Izin berkas rahasia", status: loose.length ? "warn" : "ok",
+    detail: loose.length ? `bisa dibuka pengguna lain di Mac ini: ${loose.slice(0, 4).map((l) => path.relative(paths().home, l.file) || "folder data").join(", ")}${loose.length > 4 ? `, dan ${loose.length - 4} lainnya` : ""}` : "hanya pemilik yang bisa membuka",
+    fix: loose.length ? "claudia doctor --fix" : undefined,
+    autofix: loose.length ? () => (loose.forEach((l) => fs.chmodSync(l.file, l.want)), `${loose.length} izin berkas dirapikan`) : undefined,
+  });
+  return out;
 }
 
 export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = {}): Check[] {
@@ -125,6 +226,14 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
   } else {
     const ok = versionGte(cv.out, MIN_CLAUDE);
     add({ id: "claude", title: `Claude Code ≥ ${MIN_CLAUDE.join(".")}`, status: ok ? "ok" : "warn", detail: cv.out.split("\n")[0]!, fix: ok ? undefined : "claude update" });
+    const fence = versionGte(cv.out, MIN_CLAUDE_FENCE);
+    add({
+      id: "pagar-folder", title: `Pagar folder kerja (Claude Code ≥ ${MIN_CLAUDE_FENCE.join(".")})`, status: fence ? "ok" : "warn",
+      detail: fence
+        ? "Claude Code menolak baca/tulis berkas di luar folder persona dan Arsip bersama"
+        : "versi ini belum mengenal blokir baca/tulis di luar folder kerja; yang berlaku hanya aturan tolak per berkas",
+      fix: fence ? undefined : "claude update",
+    });
     const credFile = path.join(os.homedir(), ".claude", ".credentials.json");
     const loggedIn = fs.existsSync(credFile) || (isMac && sh("security", ["find-generic-password", "-s", "Claude Code-credentials"]).ok);
     const managed = db ? listAccounts(db).length > 0 : false;
@@ -203,6 +312,7 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
     }
   }
   if (db) {
+    checks.push(...securityChecks(db));
     for (const pr of listProfiles(db)) {
       add({
         id: `profile-${pr.id}`,

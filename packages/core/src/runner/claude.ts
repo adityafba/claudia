@@ -12,6 +12,12 @@ export interface ClaudeInvocation {
   disallowedTools: string[];
   appendSystemPrompt?: string;
   mcpConfigPath?: string;
+  /** folder tambahan yang boleh dibaca file tool selain cwd (`--add-dir`) */
+  addDirs?: string[];
+  /** pengaturan tambahan untuk sesi ini (`--settings`, JSON sebaris); agent tidak bisa mengubahnya */
+  settings?: Record<string, unknown>;
+  /** sumber pengaturan yang dimuat (`--setting-sources`); kosong = bawaan Claude Code */
+  settingSources?: ("user" | "project" | "local")[];
   resumeSessionId?: string | null;
   model?: string;
   timeoutSec: number;
@@ -120,6 +126,9 @@ export function buildArgs(inv: ClaudeInvocation): string[] {
   if (inv.appendSystemPrompt) args.push("--append-system-prompt", inv.appendSystemPrompt);
   // --strict-mcp-config: abaikan .mcp.json proyek; pakai konfigurasi per-run buatan Claudia saja.
   if (inv.mcpConfigPath) args.push("--mcp-config", inv.mcpConfigPath, "--strict-mcp-config");
+  if (inv.addDirs?.length) args.push("--add-dir", ...inv.addDirs);
+  if (inv.settings) args.push("--settings", JSON.stringify(inv.settings));
+  if (inv.settingSources?.length) args.push("--setting-sources", inv.settingSources.join(","));
   if (inv.model) args.push("--model", inv.model);
   return args;
 }
