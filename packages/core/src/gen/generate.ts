@@ -3,7 +3,7 @@ import path from "node:path";
 import Handlebars from "handlebars";
 import YAML from "yaml";
 import { paths, writeFileAtomic } from "../paths.js";
-import { PersonaSpecSchema, formatZodError, jobRunPrompt, type PersonaSpec } from "../persona/schema.js";
+import { PersonaSpecSchema, formatZodError, jobRunPrompt, stationPageProblem, type PersonaSpec } from "../persona/schema.js";
 import { personaDir, personaExists, listPersonaIds, syncPersonaToDb } from "../persona/store.js";
 import { gitAvailable, isRepo, pgit } from "../persona/git.js";
 import { guardPersona, anchorPersona, inTrustedHistory } from "../persona/guard.js";
@@ -75,6 +75,8 @@ export function validateReferences(p: PersonaSpec): void {
     if (j.trigger !== "event" && j.event) errs.push(`job ${j.id}: pengaturan event hanya boleh untuk trigger event`);
     if (j.agent && !agents.has(j.agent)) errs.push(`job ${j.id}: agent "${j.agent}" tidak ada`);
     for (const r of j.requires_profiles) if (!profiles.has(r)) errs.push(`job ${j.id}: profil "${r}" tidak ada`);
+    // Jelajah sekali izin (ADR-16) selalu terikat stasiun tertentu, tidak pernah "semua stasiun".
+    if (j.browse_clicks && !j.requires_profiles.length) errs.push(`job ${j.id}: izin klik menu butuh stasiun; isi requires_profiles`);
     if (j.trigger === "schedule") {
       if (!j.schedule) errs.push(`job ${j.id}: trigger schedule tapi jadwal kosong`);
       else {
@@ -87,6 +89,14 @@ export function validateReferences(p: PersonaSpec): void {
     }
   }
   for (const a of p.agents) for (const r of a.profiles) if (!profiles.has(r)) errs.push(`agent ${a.id}: profil "${r}" tidak ada`);
+  // Peta halaman (ADR-16): alamat hanya boleh di dalam situs stasiunnya, juga bila spec dirakit tanpa lewat Zod.
+  for (const b of p.browser_profiles) {
+    for (const page of b.pages) {
+      const problem = stationPageProblem(b, page.url);
+      if (problem) errs.push(`stasiun ${b.id}: halaman "${page.name}": ${problem}`);
+    }
+    if (new Set(b.pages.map((x) => x.url)).size !== b.pages.length) errs.push(`stasiun ${b.id}: alamat halaman tidak boleh berulang`);
+  }
   if (errs.length) throw new Error(`Referensi persona tidak konsisten:\n- ${errs.join("\n- ")}`);
 }
 

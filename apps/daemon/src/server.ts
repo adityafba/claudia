@@ -14,7 +14,8 @@ import {
   startInterview, getInterview, listInterviews, interviewMessages, interviewTurn, updateSummary, generateFromInterview,
   interviewStateView, chooseRoles, addInterviewAttachment, addMissionFromForm,
   addKnowledge, listKnowledge, removeKnowledge, searchKnowledge, setKnowledgePrivate,
-  listProfiles, openLoginWindow, checkSession,
+  listProfiles, getProfile, openLoginWindow, checkSession,
+  addStationPage, removeStationPage, setMissionBrowse, stationPagesFor, stationReadingRows, STATION_READING, browseGrant,
   listAddonManifests, getAddonRow, configureAddon, testAddon, disableAddon, addonLoginCommand,
   runDoctor, summarize, backupArchive, MIN_PASSPHRASE, privacyStatus, acknowledgePrivacy, notifier, activeChannels, secrets, secretKeys, describeCron, resyncPersonas,
   PAUSE_KEY, logger, paths, stepsFromLog, jobRunPrompt, addMemory, searchMemories,
@@ -246,6 +247,18 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
     return { runId: run.id };
   });
 
+  // "Izinkan klik untuk membuka menu (tanpa mengisi form)" per misi (ADR-16).
+  app.post<{ Params: { persona: string; job: string } }>("/api/jobs/:persona/:job/browse", async (req) => {
+    const b = parse(z.object({ enabled: z.boolean(), station: z.string().max(64).optional() }), req.body);
+    if (!listPersonaIds().includes(req.params.persona)) throw notFound("Persona tidak ditemukan.");
+    try {
+      const job = setMissionBrowse(db, req.params.persona, req.params.job, b.enabled, b.station);
+      return { ok: true, browseClicks: !!job.browse_clicks, stations: job.requires_profiles };
+    } catch (e) {
+      throw bad((e as Error).message);
+    }
+  });
+
   app.post<{ Params: { persona: string; job: string } }>("/api/jobs/:persona/:job/toggle", async (req) => {
     const { enabled } = parse(z.object({ enabled: z.boolean() }), req.body);
     const spec = loadPersona(req.params.persona);
@@ -456,6 +469,33 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
   /* ---------------- profil browser ---------------- */
 
   app.get("/api/profiles", async () => listProfiles(db));
+
+  // "Halaman yang sering dibuka" (ADR-16): pemilik menempel alamat; host di luar stasiun ditolak di core.
+  const stationOwner = (id: string) => {
+    const personaId = getProfile(db, id)?.persona_id;
+    if (!personaId) throw notFound("Stasiun tidak ditemukan.");
+    return personaId;
+  };
+  app.post<{ Params: { id: string } }>("/api/profiles/:id/pages", async (req) => {
+    const b = parse(z.object({ url: z.string().trim().min(8, "Tempel alamat halamannya.").max(2000), name: z.string().trim().max(80).optional() }), req.body);
+    try {
+      return addStationPage(db, stationOwner(req.params.id), req.params.id, b);
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw bad((e as Error).message);
+    }
+  });
+  app.delete<{ Params: { id: string } }>("/api/profiles/:id/pages", async (req) => {
+    const { url } = parse(z.object({ url: z.string().min(1).max(2000) }), req.body);
+    try {
+      removeStationPage(db, stationOwner(req.params.id), req.params.id, url);
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw bad((e as Error).message);
+    }
+    return { ok: true };
+  });
+  app.get("/api/stations/reading", async () => ({ help: STATION_READING, stations: stationReadingRows() }));
   app.post<{ Params: { id: string } }>("/api/profiles/:id/login", async (req) => openLoginWindow(db, req.params.id));
   app.post<{ Params: { id: string } }>("/api/profiles/:id/check", async (req) => ({ status: await checkSession(db, req.params.id) }));
 
@@ -728,6 +768,14 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
     assertExecRight(Number(req.params.id), runId);
     markExecuted(db, Number(req.params.id));
     return { ok: true };
+  });
+
+  // Peta halaman untuk agent (ADR-16): dibaca dari persona tepercaya, bukan dari berkas di disk.
+  app.post("/internal/stations/pages", async (req) => {
+    const { runId } = parse(z.object({ runId: z.number().int() }), req.body);
+    const run = runningRun(runId);
+    const granted = new Set(run.phase === "normal" ? browseGrant(run) : []);
+    return { stations: stationPagesFor(loadPersona(run.persona_id)).map((s) => ({ ...s, clicks: granted.has(s.id) })) };
   });
 
   app.post("/internal/notify", async (req) => {

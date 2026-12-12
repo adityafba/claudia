@@ -7,7 +7,7 @@ import {
   initHome, updateConfig, getRolePack, mergeWithPack, writePersona, loadPersona, personaDir, paths,
   enqueueRun, claimNextRun, executeRun, buildRunMcpConfig, isPrivateRun, isChatWebGated, restorePersona, gitHistory,
   computeToolPolicy, fenceRules, homeDenyRules, interviewDenyRules, unclassifiedBrowserTools,
-  CONFIG_DENY, BROWSER_READ_TOOLS, BROWSER_WRITE_TOOLS, BROWSER_BLOCKED_TOOLS, EGRESS_TOOLS, RUN_SETTINGS,
+  CONFIG_DENY, BROWSER_READ_TOOLS, BROWSER_WRITE_TOOLS, BROWSER_BLOCKED_TOOLS, BROWSER_BROWSE_TOOLS, EGRESS_TOOLS, RUN_SETTINGS,
   PLAYWRIGHT_MCP_VERSION, STATIC_ASSET_HOSTS, allowedHosts, playwrightServer,
   guardPersona, trustedCommit, pgit, headCommit, PERSONA_CONFIG_PATHS,
   startInterview, interviewTurn, addInterviewAttachment, generateFromInterview, interviewDir,
@@ -362,6 +362,13 @@ describe("I4: tool browser lewat daftar putih", () => {
     const all = [...BROWSER_READ_TOOLS, ...BROWSER_WRITE_TOOLS, ...BROWSER_BLOCKED_TOOLS];
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...names].sort());
+    // Jelajah sekali izin (ADR-16) bukan golongan keempat: hanya bagian dari golongan tulis, tidak pernah dari yang ditutup.
+    for (const t of BROWSER_BROWSE_TOOLS) {
+      expect(BROWSER_WRITE_TOOLS).toContain(t);
+      expect(BROWSER_BLOCKED_TOOLS as readonly string[]).not.toContain(t);
+    }
+    // Tombol keyboard sengaja tidak ikut: press_key bisa mengetik dan mengirim form, dan argumennya tidak bisa disaring.
+    expect([...BROWSER_BROWSE_TOOLS].sort()).toEqual(["browser_click", "browser_select_option"]);
   });
 
   it("tool yang menurut Playwright mengubah halaman hanya masuk golongan baca bila disebut di sini", () => {
@@ -389,6 +396,12 @@ describe("I4: tool browser lewat daftar putih", () => {
           expect(p.allowed.includes(`mcp__playwright-siakad__${t}`), `${phase}/${approvalMode}/${t}`).toBe(open);
           expect(p.disallowed.includes(`mcp__playwright-siakad__${t}`)).toBe(!open);
         }
+        // Izin jelajah tidak pernah membuka tool yang ditutup, tool tak dikenal, atau izin per server.
+        const browse = computeToolPolicy({ persona: spec, phase, approvalMode, browseProfiles: ["siakad", "berita"] });
+        expect(browse.disallowed).toContain("mcp__playwright-siakad__browser_run_code_unsafe");
+        expect(browse.allowed).not.toContain("mcp__playwright-siakad");
+        expect(browse.allowed).not.toContain("mcp__playwright-siakad__browser_tool_baru");
+        for (const rule of CONFIG_DENY) expect(browse.disallowed).toContain(rule);
       }
     }
   });

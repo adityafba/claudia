@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { computerUseYaml, guardBase64, guardFile, markdownLite, MAX_FILE_BYTES, moveTab, relativeTime, TABS } from "./helpers";
+import { browseOption, computerUseYaml, guardBase64, guardFile, markdownLite, MAX_FILE_BYTES, moveTab, relativeTime, TABS } from "./helpers";
 import { RulesText } from "./RulesText";
 
 describe("aturan aplikasi desktop", () => {
@@ -72,5 +72,28 @@ describe("navigasi tab", () => {
     expect(moveTab("Arsip", "Home")).toBe("Misi");
     expect(moveTab("Arsip", "End")).toBe("Aturan");
     expect(moveTab("Arsip", "Escape")).toBe("Arsip");
+  });
+});
+
+describe("opsi klik menu per misi (ADR-16)", () => {
+  const profiles = [
+    { id: "siakad", label: "SIAKAD", sensitive: true },
+    { id: "elearning", label: "E-learning", sensitive: true },
+    { id: "portal", label: "Portal", sensitive: false },
+  ];
+  it("tidak ditampilkan tanpa stasiun sensitif atau untuk misi yang berjalan tanpa izin", () => {
+    expect(browseOption(undefined, profiles)).toBeNull();
+    expect(browseOption({ requires_profiles: ["portal"] }, [profiles[2]!])).toBeNull();
+    expect(browseOption({ requires_profiles: [] }, undefined)).toBeNull();
+    expect(browseOption({ approval: "none", requires_profiles: ["siakad"], browse_clicks: true }, profiles)).toBeNull();
+  });
+  it("misi yang sudah memakai stasiun sensitif: klik diminta di stasiun itu saja", () => {
+    expect(browseOption({ requires_profiles: ["siakad", "portal"] }, profiles)).toEqual({ enabled: false, stations: [{ id: "siakad", label: "SIAKAD" }], choices: [] });
+    expect(browseOption({ requires_profiles: ["siakad"], browse_clicks: true }, profiles)?.enabled).toBe(true);
+  });
+  it("misi tanpa stasiun: pemilik memilih stasiun sensitif saat menyalakan", () => {
+    const option = browseOption({ requires_profiles: [], browse_clicks: true }, profiles)!;
+    expect(option.enabled).toBe(false);
+    expect(option.choices.map((c) => c.id)).toEqual(["siakad", "elearning"]);
   });
 });

@@ -54,9 +54,12 @@ jangan mengganti clock internal atau menaikkan dependensi hanya untuk menyembuny
 
 1. **Approval ditegakkan lewat tool, bukan prompt.** Tool tulis untuk profil browser sensitif dan pola `policy.approval`
    harus ada di `--disallowedTools` pada fase `normal` dan `dry`. Hanya fase `approved` yang membukanya. Lihat `policy.ts`.
+   Satu pengecualian sempit (ADR-16, jelajah sekali izin): run lanjutan fase `normal` yang kliknya disetujui pemilik
+   membuka `BROWSER_BROWSE_TOOLS` saja, di stasiun yang disebut saja; tool ketik/isi form/unggah/skrip tetap ditolak.
    Izin browser diberikan per tool (daftar putih), tidak pernah per server; tool baru wajib digolongkan di `policy.ts`
    (tes `security.test.ts` gagal bila belum). Aturan tolak `fenceRules()` wajib ada di semua fase dan di sesi wawancara.
 2. **Run fase `approved` tidak pernah di-retry otomatis.** Eksekusi yang terputus berstatus `uncertain` dan pemilik diberi tahu.
+   Sama untuk run jelajah yang disetujui (`isOneShot()` di `runs/repo.ts`).
 3. **Perpindahan status run hanya lewat `transition()`** (`runs/repo.ts`), yang memvalidasi state machine di `runs/state.ts`.
 4. **File persona adalah sumber kebenaran.** Database hanya cerminan; perubahan persona selalu lewat `writePersona()`
    (validasi Zod + `validateReferences`) lalu commit git. Yang berlaku adalah versi yang di-commit `writePersona()`

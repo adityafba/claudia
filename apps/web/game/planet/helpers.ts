@@ -12,6 +12,30 @@ export function computerUseYaml(spec: Record<string, unknown>, enabled: boolean,
   return JSON.stringify({ ...spec, policy: { ...policy, computer_use: { enabled, apps } } }, null, 2);
 }
 
+export interface BrowseOption {
+  /** opsi sedang menyala untuk misi ini */
+  enabled: boolean;
+  /** stasiun sensitif yang sudah dipakai misi: di sinilah klik akan diminta */
+  stations: { id: string; label: string }[];
+  /** misi belum menunjuk stasiun sensitif: pemilik memilih satu dari sini saat menyalakan */
+  choices: { id: string; label: string }[];
+}
+
+/**
+ * Opsi "Izinkan klik untuk membuka menu (tanpa mengisi form)" untuk satu misi. null = tidak ditampilkan: planet tanpa
+ * stasiun sensitif (klik memang boleh), atau misi yang sudah berjalan tanpa izin.
+ */
+export function browseOption(
+  job: { approval?: string; requires_profiles?: string[]; browse_clicks?: boolean } | undefined,
+  profiles: { id: string; label: string; sensitive: boolean }[] | undefined,
+): BrowseOption | null {
+  if (!job || job.approval === "none") return null;
+  const sensitive = (profiles ?? []).filter((p) => p.sensitive).map(({ id, label }) => ({ id, label }));
+  if (!sensitive.length) return null;
+  const stations = sensitive.filter((p) => job.requires_profiles?.includes(p.id));
+  return { enabled: !!job.browse_clicks && stations.length > 0, stations, choices: stations.length ? [] : sensitive };
+}
+
 export function moveTab(current: PlanetTab, key: string): PlanetTab {
   const index = TABS.indexOf(current);
   if (key === "Home") return TABS[0];

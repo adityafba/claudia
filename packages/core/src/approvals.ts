@@ -23,6 +23,8 @@ export interface ApprovalRow {
   expires_at: string;
   executed_at: string | null;
   created_at: string;
+  /** Jelajah sekali izin (ADR-16): JSON id stasiun yang kliknya diminta; null = approval aksi biasa. */
+  browse_profiles: string | null;
 }
 
 export function getApproval(db: DB, id: number): ApprovalRow | undefined {
@@ -39,7 +41,7 @@ export function listApprovals(db: DB, status?: ApprovalStatus, limit = 100): App
 /** Dipanggil dari tool MCP claudia.request_approval selama run berjalan. */
 export async function requestApproval(
   db: DB,
-  input: { runId: number; action: string; summary: string; preview?: unknown; ttlHours: number },
+  input: { runId: number; action: string; summary: string; preview?: unknown; ttlHours: number; browseProfiles?: string[] },
 ): Promise<ApprovalRow> {
   const run = getRun(db, input.runId);
   if (!run) throw new Error(`Run #${input.runId} tidak ditemukan.`);
@@ -50,8 +52,8 @@ export async function requestApproval(
   const expires = new Date(Date.now() + input.ttlHours * 3_600_000);
   const row = db
     .prepare(
-      `INSERT INTO approvals(run_id, persona_id, idem_key, action, summary, preview_json, expires_at)
-       VALUES (?,?,?,?,?,?,?) RETURNING *`,
+      `INSERT INTO approvals(run_id, persona_id, idem_key, action, summary, preview_json, expires_at, browse_profiles)
+       VALUES (?,?,?,?,?,?,?,?) RETURNING *`,
     )
     .get(
       run.id,
@@ -61,8 +63,9 @@ export async function requestApproval(
       input.summary.slice(0, 4000),
       previewJson ? previewJson.slice(0, 50_000) : null,
       nowIso(expires),
+      input.browseProfiles?.length ? JSON.stringify(input.browseProfiles) : null,
     ) as unknown as ApprovalRow;
-  audit(db, `run:${run.id}`, "approval.request", String(row.id), { action: row.action });
+  audit(db, `run:${run.id}`, "approval.request", String(row.id), { action: row.action, ...(input.browseProfiles?.length ? { browse: input.browseProfiles } : {}) });
   events.emit({
     type: "approval.created",
     data: { id: row.id, personaId: row.persona_id, action: row.action, expiresAt: row.expires_at },
@@ -136,6 +139,24 @@ function settleRunIfDecided(db: DB, runId: number): number | undefined {
     return undefined;
   }
   transition(db, runId, "succeeded", { finished_at: nowIso() });
+  // Jelajah sekali izin (ADR-16): run asal belum memanggil Claude sama sekali. Misinya dijalankan SATU kali oleh run
+  // lanjutan fase normal yang membawa daftar stasiun yang disetujui; daftar itu hanya membuka klik, bukan tool tulis lain.
+  const browse = approved.find((x) => x.browse_profiles);
+  if (browse) {
+    const resume = enqueueRun(db, {
+      personaId: run.persona_id,
+      jobId: run.job_id,
+      source: "approval",
+      prompt: run.prompt,
+      phase: "normal",
+      priority: 90,
+      maxRetries: 0,
+      parentRunId: run.id,
+      chatRef: run.chat_ref,
+      browseProfiles: JSON.parse(browse.browse_profiles!) as string[],
+    });
+    return resume.id;
+  }
   const lines = all.map((x) => {
     const verdict = x.status === "approved" ? "DISETUJUI" : x.status === "rejected" ? "DITOLAK" : "KEDALUWARSA";
     return `- Approval #${x.id} (${x.action}): ${verdict}${x.note ? `. Catatan pemilik: ${x.note}` : ""}`;

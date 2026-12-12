@@ -4,6 +4,7 @@ import { api, useApi } from "@/lib/client";
 import { PrivacyNotice, validateBackupPassphrase, type PrivacyStatusDto } from "../privacy";
 import { Button } from "../ui";
 import { StatusPill } from "./Controls";
+import { StationReadingSection } from "./StationReadingSection";
 import styles from "./settings.module.css";
 
 interface BackupResult {
@@ -73,6 +74,8 @@ export function PrivacySection() {
         {!privacy.data && !privacy.error && <p role="status">Memuat penjelasan privasi…</p>}
         {privacy.data && <PrivacyNotice notice={privacy.data.notice} commandPersonas={privacy.data.commandPersonas} />}
       </div>
+
+      <StationReadingSection />
 
       <form onSubmit={makeBackup} className={styles.subCard} id="cadangan">
         <h3 className={styles.subTitle}>Cadangan terkunci sandi</h3>

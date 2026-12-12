@@ -7,7 +7,7 @@ import type { Config } from "../config.js";
 import { getRolePack, listRolePacks, type RolePack } from "./rolepacks.js";
 import { runClaude, type ClaudeInvocation, type ClaudeResult, type StreamEvent } from "../runner/claude.js";
 import { mergeWithPack, writePersona, enqueueDryRuns } from "./generate.js";
-import type { PersonaSpec } from "../persona/schema.js";
+import { stationPageProblem, StationPageSchema, type PersonaSpec } from "../persona/schema.js";
 import { loadPersona, personaDir } from "../persona/store.js";
 import { addKnowledge } from "../knowledge.js";
 import { interviewDenyRules, RUN_SETTINGS, RUN_SETTING_SOURCES } from "../policy.js";
@@ -114,6 +114,7 @@ ${update}
 - Tandai kata kerja berisiko (kirim, balas, posting, publikasi, ubah harga, hapus, bayar, submit) sebagai kandidat approval.
 - Nama sistem (SIAKAD, Shopee, dsb.) hanya contoh; tanyakan sistem yang benar-benar dipakai pemilik.
 - Jangan pernah meminta password. Untuk sistem berlogin cukup tanyakan nama sistem dan alamat halaman login-nya.
+- Di situs berlogin Claudia boleh melihat tetapi tidak mengklik tanpa izin. Tanyakan alamat halaman yang sering dibuka pemilik di dalamnya (misalnya rekap nilai atau daftar pesanan; cukup salin dari bilah alamat). Bila pemilik tidak tahu alamatnya dan datanya ada di balik menu, catat bahwa misinya butuh klik menu.
 - Jika pemilik lelah atau ingin berhenti, tawarkan "cukup dulu, mulai dari satu misi"; ringkas posisi terakhir.
 - Wawancara hanya terjadi di aplikasi ini, tidak lewat WhatsApp atau Telegram.
 
@@ -557,14 +558,15 @@ const EXTRACT_SPEC = `Keluarkan HANYA satu objek JSON (tanpa teks lain, tanpa \`
   "identity": {"title": string, "institution": string, "tone": string},
   "working_hours": {"days": ["mon".."sun"], "start": "HH:MM", "end": "HH:MM"},
   "routines": string[], "systems": string[],
-  "browser_profiles": [{"id": "huruf-kecil", "label": string, "login_url": "https://...", "check_url"?: "https://...", "sensitive": true}],
+  "browser_profiles": [{"id": "huruf-kecil", "label": string, "login_url": "https://...", "check_url"?: "https://...", "sensitive": true,
+                        "pages"?: [{"name": string, "url": "https://..."}]}],
   "agents": [{"id": "huruf-kecil", "name": string, "description": string, "instructions": string, "profiles": string[]}],
   "skills": [{"id": "huruf-kecil", "name": string, "description": string, "body": string}],
   "jobs": [{"id": "huruf-kecil", "title": string, "trigger": "schedule"|"manual"|"event", "schedule"?: "Senin 07:00", "agent"?: string,
             "event"?: {"source": "webhook", "max_per_hour": 30, "filter"?: {"header"?: {"x-github-event": "issues"}, "json_path_equals"?: {"$.action": "opened"}}},
             "prompt": string,
             "contract": {"sources": string[], "steps": string[], "output": string, "recipient": string, "approval_points": string[], "on_failure": string},
-            "approval": "policy"|"required"|"none", "requires_profiles": string[], "enabled": boolean}],
+            "approval": "policy"|"required"|"none", "requires_profiles": string[], "browse_clicks"?: boolean, "enabled": boolean}],
   "rules": string[],
   "policy": {"approval_actions": string[], "private_data": string[], "computer_use": {"enabled": false, "apps": string[]}},
   "report_to": string[]
@@ -576,9 +578,32 @@ pemilik (lampiran wawancara ada di knowledge/), steps = minimal dua langkah konk
 recipient = penerima hasil, approval_points = aksi yang wajib izin dulu, on_failure = apa yang dilakukan bila sumber tak terjangkau atau data kosong.
 Job tanpa kontrak akan ditolak. "prompt" cukup berisi tujuan misi. Tugas berulang memakai trigger "schedule".
 Pekerjaan di situs berlogin mencantumkan id profil di requires_profiles.
+Di situs berlogin klik terkunci. "pages" = alamat halaman yang sering dibuka dan DISEBUT pemilik (rekap nilai, daftar pesanan), di situs yang sama dengan login_url; jangan mengarang alamat. Bila misi baca harus mengklik menu untuk sampai ke datanya dan pemilik tidak tahu alamat langsungnya, set "browse_clicks": true (pemilik ditanya sekali tiap misi jalan; mengisi form tetap terkunci).
 Jika peran membutuhkan aplikasi desktop, boleh usulkan nama aplikasi di policy.computer_use.apps, tetapi enabled selalu false; pemilik menyalakannya sendiri. Computer use hanya sesi interaktif, tidak boleh menjadi ketergantungan job terjadwal; browser memakai Playwright.
 Untuk kejadian luar (misalnya issue GitHub masuk), boleh usulkan trigger "event" dengan event.source "webhook" dan max_per_hour 1–600 (bawaan 30). Hanya trigger event boleh memiliki event; trigger event wajib memilikinya. Pemicu dan rahasia TIDAK dibuat otomatis; pemilik membuatnya lewat menu Pemicu atau claudia pemicu buat.
 Jangan menyertakan password atau data pribadi pihak ketiga. URL login hanya bila disebut pemilik; jika tidak tahu, jangan buat profilnya.`;
+
+/**
+ * Rapikan petunjuk stasiun dari ekstraksi supaya satu alamat keliru tidak menggagalkan seluruh persona: halaman di luar
+ * situs stasiunnya (atau yang tidak valid) dibuang, dan `browse_clicks` tanpa stasiun dimatikan.
+ */
+export function sanitizeStationHints(obj: Partial<PersonaSpec>): void {
+  for (const b of Array.isArray(obj.browser_profiles) ? obj.browser_profiles : []) {
+    if (!b || typeof b !== "object" || !Array.isArray(b.pages)) continue;
+    const seen = new Set<string>();
+    b.pages = b.pages
+      .filter((p) => {
+        const parsed = StationPageSchema.safeParse(p);
+        if (!parsed.success || seen.has(parsed.data.url) || stationPageProblem(b, parsed.data.url)) return false;
+        seen.add(parsed.data.url);
+        return true;
+      })
+      .slice(0, 40);
+  }
+  for (const j of Array.isArray(obj.jobs) ? obj.jobs : []) {
+    if (j && typeof j === "object" && j.browse_clicks && !(Array.isArray(j.requires_profiles) && j.requires_profiles.length)) delete j.browse_clicks;
+  }
+}
 
 function parseJsonLoose(text: string): unknown {
   const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
@@ -698,6 +723,7 @@ ${EXTRACT_SPEC}`;
       let extractedIds: Set<string>;
       try {
         const obj = parseJsonLoose(res.resultText) as Partial<PersonaSpec>;
+        sanitizeStationHints(obj);
         const jobs = (Array.isArray(obj.jobs) ? obj.jobs : []).slice(0, opts.singleMission ? 1 : 12);
         extractedIds = new Set(jobs.map((j) => j?.id).filter((x): x is string => typeof x === "string"));
         const merged: Partial<PersonaSpec> & { id: string; name: string } = existing

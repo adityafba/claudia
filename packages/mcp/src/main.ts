@@ -135,6 +135,36 @@ server.registerTool(
 );
 
 server.registerTool(
+  "station_pages",
+  {
+    title: "Halaman yang sering dibuka",
+    description:
+      "Daftar alamat langsung tiap stasiun (situs berlogin) persona ini, dicatat pemilik. Di stasiun sensitif klik terkunci: " +
+      "buka data dengan browser_navigate ke alamat dari daftar ini, jangan menebak alamat lain.",
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      const r = (await call("POST", "/internal/stations/pages", { runId: RUN_ID })) as {
+        stations: { label: string; server: string; sensitive: boolean; clicks: boolean; pages: { name: string; url: string }[] }[];
+      };
+      if (!r.stations.length) return ok("Persona ini belum punya stasiun.");
+      return ok(
+        r.stations
+          .map((s) => {
+            const state = !s.sensitive ? "klik boleh" : s.clicks ? "klik menu diizinkan untuk run ini; mengisi form tetap terkunci" : "klik terkunci, pakai alamat langsung";
+            const pages = s.pages.length ? s.pages.map((p) => `  - ${p.name}: ${p.url}`).join("\n") : "  (belum ada halaman yang dicatat pemilik)";
+            return `${s.label} — tool mcp__${s.server}__browser_navigate (${state})\n${pages}`;
+          })
+          .join("\n\n"),
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
+
+server.registerTool(
   "search_knowledge",
   {
     title: "Cari knowledge",

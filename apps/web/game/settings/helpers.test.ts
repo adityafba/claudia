@@ -10,6 +10,7 @@ import {
   formatUpdateVersion,
   maskEmailDisplay,
   reorderAccountIds,
+  stationReadingLine,
   timezoneOptionsWith,
   tokensForEnergyPreset,
   validateEnergyBudget,
@@ -145,5 +146,14 @@ describe("validasi formulir kanal, PIN, zona waktu, dan pembaruan", () => {
     expect(deliveryStatusTone("rejected")).toBe("bad");
     expect(formatUpdateVersion({ version: "0.2.0", commit: "abcdef1234", ref: "v0.2.0" })).toBe("v0.2.0");
     expect(formatUpdateVersion({ version: "0.2.0", commit: "abcdef1234", ref: "main" })).toBe("main (abcdef1)");
+  });
+});
+
+describe("keadaan stasiun sensitif di Keamanan", () => {
+  it("menyebut jalan baca yang ada, atau apa yang kurang", () => {
+    expect(stationReadingLine({ pages: 2, missions: 1, browseMissions: [] })).toBe("2 halaman langsung");
+    expect(stationReadingLine({ pages: 1, missions: 2, browseMissions: ["Rekap"] })).toBe("1 halaman langsung · 1 misi boleh klik menu (tetap bertanya dulu)");
+    expect(stationReadingLine({ pages: 0, missions: 1, browseMissions: [] })).toMatch(/bisa gagal/);
+    expect(stationReadingLine({ pages: 0, missions: 0, browseMissions: [] })).toBe("Belum dipakai misi mana pun.");
   });
 });

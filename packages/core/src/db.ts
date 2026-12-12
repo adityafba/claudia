@@ -290,6 +290,16 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX orders_summary ON orders(persona_id, date, status);
     `,
   },
+  {
+    // Versi 6 dipakai Fase T, yang digabung lebih dulu.
+    version: 7,
+    // Jelajah sekali izin (Fase R, ADR-16). Di approvals: stasiun yang kliknya diminta (JSON; NULL = approval aksi biasa).
+    // Di runs: stasiun yang kliknya SUDAH disetujui untuk run itu (JSON; NULL = run biasa). Fase run tetap `normal`.
+    sql: `
+      ALTER TABLE approvals ADD COLUMN browse_profiles TEXT;
+      ALTER TABLE runs ADD COLUMN browse_profiles TEXT;
+    `,
+  },
 ];
 
 export function openDb(file = paths().db): DB {

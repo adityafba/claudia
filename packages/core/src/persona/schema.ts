@@ -72,11 +72,54 @@ export const JobSpecSchema = z.object({
    * browser dibatasi ke domain stasiunnya. Kosong = ikut profil: true bila misi memakai profil sensitif.
    */
   private_data: z.boolean().optional(),
+  /**
+   * Jelajah sekali izin (ADR-16): misi boleh MENGKLIK menu di stasiun sensitif yang ada di `requires_profiles`,
+   * setelah pemilik menyetujui satu kali di awal setiap run. Mengetik, mengisi form, unggah, dan skrip tetap terkunci.
+   */
+  browse_clicks: z.boolean().optional(),
   enabled: z.boolean().default(true),
 }).superRefine((job, ctx) => {
   if (job.trigger === "event" && !job.event) ctx.addIssue({ code: "custom", path: ["event"], message: "pemicu event wajib memiliki pengaturan event" });
   if (job.trigger !== "event" && job.event) ctx.addIssue({ code: "custom", path: ["event"], message: "pengaturan event hanya boleh untuk trigger event" });
 });
+
+/** Satu "halaman yang sering dibuka" di sebuah stasiun: alamat langsung yang bisa dibuka tanpa klik (ADR-16). */
+export const StationPageSchema = z.object({
+  name: z.string().trim().min(1, "nama halaman wajib diisi").max(80, "nama halaman terlalu panjang"),
+  url: z.string().trim().max(2000, "alamat terlalu panjang").url("tulis alamat lengkap, mis. https://situs.id/halaman"),
+});
+export type StationPage = z.infer<typeof StationPageSchema>;
+
+/**
+ * Kenapa sebuah alamat tidak boleh masuk peta halaman stasiun ini; null = boleh. Alamat harus http(s), tanpa nama
+ * pengguna/kata sandi (invarian 7), dan host-nya di dalam stasiun: host login_url/check_url atau `allowed_domains`
+ * beserta subdomainnya. CDN aset statis tidak dihitung: itu bukan halaman stasiun.
+ */
+export function stationPageProblem(
+  station: { login_url: string; check_url?: string | null; allowed_domains?: string[] },
+  url: string,
+): string | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return "alamat tidak valid";
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return "alamat harus diawali https:// atau http://";
+  if (u.username || u.password) return "alamat tidak boleh memuat nama pengguna atau kata sandi";
+  const hostOf = (v?: string | null) => {
+    try {
+      return v ? new URL(v).host.toLowerCase() : null;
+    } catch {
+      return null;
+    }
+  };
+  const host = u.host.toLowerCase();
+  const name = u.hostname.toLowerCase();
+  if (host === hostOf(station.login_url) || host === hostOf(station.check_url)) return null;
+  if ((station.allowed_domains ?? []).some((d) => name === d.toLowerCase() || name.endsWith(`.${d.toLowerCase()}`))) return null;
+  return `alamat "${u.host}" di luar situs stasiun ini`;
+}
 
 export const BrowserProfileSpecSchema = z.object({
   id,
@@ -96,6 +139,19 @@ export const BrowserProfileSpecSchema = z.object({
     .array(z.string().trim().toLowerCase().regex(DOMAIN_PATTERN, "tulis nama domain saja, mis. univ.ac.id"))
     .max(30)
     .default([]),
+  /**
+   * Peta halaman ("Halaman yang sering dibuka"): alamat langsung yang dibuka agent dengan browser_navigate, tanpa klik.
+   * Host wajib di dalam stasiun ini. Lihat ADR-16.
+   */
+  pages: z.array(StationPageSchema).max(40, "maksimal 40 halaman per stasiun").default([]),
+}).superRefine((profile, ctx) => {
+  const seen = new Set<string>();
+  profile.pages.forEach((page, i) => {
+    const problem = stationPageProblem(profile, page.url);
+    if (problem) ctx.addIssue({ code: "custom", path: ["pages", i, "url"], message: problem });
+    if (seen.has(page.url)) ctx.addIssue({ code: "custom", path: ["pages", i, "url"], message: "alamat ini sudah ada di daftar" });
+    seen.add(page.url);
+  });
 });
 
 export const PolicySchema = z.object({
