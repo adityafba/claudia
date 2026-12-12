@@ -44,6 +44,9 @@ Web UI / Telegram / WhatsApp / Jadwal
 - **Tidak mengulang aksi yang mungkin sudah terjadi.** Bila eksekusi approval terputus, statusnya `uncertain`
   dan pemilik diminta memeriksa sistem tujuan.
 - **File adalah sumber kebenaran.** Persona = folder git biasa; database hanya untuk antrean dan log.
+- **Tidak mulai dari nol.** Sudah memakai Hermes Agent, OpenClaw, atau agent Claude Code? `claudia persona impor`
+  (atau Ruang mesin → Impor persona) membawa gaya kerja, agent, dan jadwalnya; kunci dan riwayat chat tidak ikut,
+  dan jadwal hasil impor mati sampai pemilik menyalakannya.
 
 ## Struktur repo
 
@@ -65,6 +68,7 @@ claudia doctor [--fix]          cek semua komponen
 claudia status                  ringkasan
 claudia interview --persona dosen --pack dosen   interview di terminal
 claudia persona list|export|import
+claudia persona impor --daftar | <hermes|openclaw|claude-agents> --id x --nama "…" [--pratinjau]
 claudia run <persona> <job> [--dry-run]
 claudia approvals | approve <id> [catatan] | reject <id> [catatan]
 claudia login <profil>          buka Chrome untuk login manual

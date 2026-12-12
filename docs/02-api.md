@@ -74,6 +74,17 @@ Status riwayat: `accepted`, `duplicate`, `rejected`, `limited`, `filtered`. Hany
 Muatan dan header autentikasi tidak masuk audit; audit `hook.received` hanya berisi job dan nomor run.
 Pada `/api/galaxy`, job event selalu memiliki `cron:null`, `label:"Pemicu: webhook"`, `nextAt:null`, `prevAt:null`.
 
+### Impor persona (Fase H) — `apps/daemon/src/routes/import.ts`
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/import/sources` | `[{source,displayName,root,found,counts:{soul,profile,agents,jobs,skills}}]`; `source` ∈ `hermes`, `openclaw`, `claude-agents` |
+| POST | `/api/import/preview` | `{source, personaId, personaName, rolePack?="umum"}` → `{persona{id,name,rolePack,summary}, rules[], agents[{id,name,description,chars}], jobs[{id,title,schedule,trigger,enabled:false}], archive{file,bytes}\|null, warnings[], skipped[{item,reason}], notes[], exists}`; tidak menulis apa pun |
+| POST | `/api/import/apply` | body pratinjau + `overwrite?=false` → `{ok, personaId, dir, committed, overwritten}`; 409 bila id sudah ada dan `overwrite` tidak dicentang |
+
+Sumber selalu dibaca ulang di server (draf dari browser tidak dipercaya). Semua teks sudah disunting `redactSecrets()`
+sebelum keluar dari core, jadi respons, `persona.yaml`, Arsip, dan audit tidak memuat kunci. Kesalahan masukan
+(id/kelas tidak valid) → 400 dengan pesan Bahasa Indonesia. Folder yang dipindai = `CLAUDIA_IMPORT_HOME` atau folder rumah.
+
 ### Interview
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
