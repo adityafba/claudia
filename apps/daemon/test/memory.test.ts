@@ -61,13 +61,21 @@ describe("API ingatan", () => {
     expect(ex.json().memories.map((x: { id: number }) => x.id)).toContain(m.id);
     expect((await app.inject({ method: "DELETE", url: `/api/memories/${m.id}`, headers: auth })).json()).toEqual({ ok: true });
     expect((await app.inject({ url: "/api/memories?persona=dosen", headers: auth })).json().memories.map((x: { id: number }) => x.id)).not.toContain(m.id);
+    const withForgotten = (await app.inject({ url: "/api/memories?persona=dosen&includeForgotten=1", headers: auth })).json();
+    const auditRow = withForgotten.memories.find((x: { id: number }) => x.id === m.id);
+    expect(auditRow).toBeTruthy();
+    expect(auditRow.text).toBe("");
+    expect(auditRow.forgotten_at).toBeTruthy();
   });
 
-  it("lupakan semua tentang X", async () => {
+  it("lupakan semua tentang X (pratinjau dryRun lalu hapus)", async () => {
     for (const text of ["Ibu Rina koordinator prodi", "Rapat dengan Ibu Rina tiap Jumat"]) {
       await app.inject({ method: "POST", url: "/api/memories", headers: auth, payload: { scope: "owner", text } });
     }
     expect((await app.inject({ method: "POST", url: "/api/memories/forget", headers: auth, payload: { about: "x" } })).statusCode).toBe(400);
+    const preview = (await app.inject({ method: "POST", url: "/api/memories/forget", headers: auth, payload: { about: "Ibu Rina", dryRun: true } })).json();
+    expect(preview.count).toBe(2);
+    expect(preview.preview).toHaveLength(2);
     expect((await app.inject({ method: "POST", url: "/api/memories/forget", headers: auth, payload: { about: "Ibu Rina" } })).json()).toEqual({ count: 2 });
   });
 });
