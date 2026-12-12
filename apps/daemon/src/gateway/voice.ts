@@ -15,9 +15,8 @@ export async function handleVoice(deps: ChatDeps, channel: "telegram" | "whatsap
     const { text } = await transcribeImpl(buffer, voice.mime, { lang: "id", config: deps.config() });
     if (!allowed()) return;
     await reply(clip(`🎙️ Terdengar: «${text}»`));
-    const normalized = channel === "whatsapp"
-      ? text.replace(/^(setuju|ya)\s+#?(\d+)/i, "/approve $2").replace(/^(tolak|tidak)\s+#?(\d+)/i, "/reject $2") : text;
-    await reply(clip(handleMessage(deps, channel, sender, normalized)));
+    // "setuju 12" dan sejenisnya diubah jadi perintah di handleMessage; menyetujui tetap butuh kode konfirmasi.
+    await reply(clip(handleMessage(deps, channel, sender, text)));
   } catch (e) {
     if (allowed()) await reply(e instanceof SpeechError ? e.message : "Pesan suara belum dapat dibaca. Coba lagi atau kirim teks.");
   }

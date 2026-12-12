@@ -5,9 +5,9 @@ import {
 } from "@claudia/core";
 import { handleMessage } from "../src/gateway/commands.js";
 
-// Glosarium (docs/03-desain-rasi.md): di chat dan notifikasi tidak ada "run", "job", atau "approval".
+// Glosarium (docs/03-desain-rasi.md): di chat dan notifikasi tidak ada "run", "job", "approval", atau "persona".
 // Nama perintah (/run, /approve) adalah perintah, bukan kalimat.
-const teknis = (teks: string) => teks.replace(/\/[a-z]+/g, "").match(/\b(run|job|approval)\b/gi) ?? [];
+const teknis = (teks: string) => teks.replace(/\/[a-z]+/g, "").match(/\b(run|jobs?|approval)\b|run\s*#|persona/gi) ?? [];
 
 const { db } = initHome();
 const config = updateConfig((c) => { c.claudeBin = process.env.FAKE_CLAUDE!; });

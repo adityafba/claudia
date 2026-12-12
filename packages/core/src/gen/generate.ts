@@ -228,7 +228,8 @@ export function gitCommit(dir: string, message: string): boolean {
   if (!gitAvailable()) return false;
   if (!isRepo(dir)) pgit(dir, ["init", "-q"]);
   // ingatan.md tidak pernah masuk riwayat (supaya "lupakan" sungguh hilang), juga bila .gitignore lama belum memuatnya.
-  pgit(dir, ["add", "-A", "--", ".", ":(exclude)ingatan.md"]);
+  // masuk/ (foto dari chat yang belum diputuskan, Fase U) adalah data pemilik, bukan aturan.
+  pgit(dir, ["add", "-A", "--", ".", ":(exclude)ingatan.md", ":(exclude)masuk"]);
   if (!pgit(dir, ["status", "--porcelain"]).stdout.trim()) return false;
   return pgit(dir, ["commit", "-q", "--no-verify", "-m", message]).ok;
 }

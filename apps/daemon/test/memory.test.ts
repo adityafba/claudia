@@ -84,13 +84,13 @@ describe("chat: ingat / lupakan / jendela sesi", () => {
   const deps = () => ({ db, config: () => cfg, worker: new Worker({ db, config: () => cfg }) });
 
   it("ingat: (persona aktif) dan ingat semua: (pemilik); kalimat biasa tetap dikerjakan persona", () => {
-    expect(handleMessage(deps(), "telegram", "7", "ingat: kelas B pindah ke ruang 301")).toMatch(/Diingat untuk persona dosen/);
-    expect(handleMessage(deps(), "telegram", "7", "Ingat semua: saya tidak bisa dihubungi hari Minggu")).toMatch(/semua persona/);
+    expect(handleMessage(deps(), "telegram", "7", "ingat: kelas B pindah ke ruang 301")).toMatch(/Diingat untuk Dosen/);
+    expect(handleMessage(deps(), "telegram", "7", "Ingat semua: saya tidak bisa dihubungi hari Minggu")).toMatch(/semua peran/);
     expect(handleMessage(deps(), "telegram", "7", "/ingat bobot UAS 40%")).toMatch(/Diingat/);
     const mine = listMemories(db, { personaId: "dosen", includeOwner: true });
     expect(mine.find((m) => m.text === "kelas B pindah ke ruang 301")).toMatchObject({ scope: "persona", pinned: 1, source: "pemilik" });
     expect(mine.find((m) => m.text.startsWith("saya tidak bisa"))).toMatchObject({ scope: "owner", kind: "fakta" });
-    expect(handleMessage(deps(), "telegram", "7", "ingat: PIN saya 123456")).toMatch(/^Gagal: .*PIN/);
+    expect(handleMessage(deps(), "telegram", "7", "ingat: PIN saya 123456")).toMatch(/^Belum berhasil: .*PIN/);
     const queued = handleMessage(deps(), "telegram", "7", "ingat besok ada rapat?");
     expect(queued).toMatch(/Sedang dikerjakan/);
   });

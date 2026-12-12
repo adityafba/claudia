@@ -126,7 +126,7 @@ describe("perintah chat", () => {
   it("perintah bawaan", () => {
     expect(handleMessage(deps(), "telegram", "42", "/jobs")).toContain("rekap-tugas-mingguan");
     expect(handleMessage(deps(), "telegram", "42", "/persona bukan")).toMatch(/tidak ada/);
-    expect(handleMessage(deps(), "telegram", "42", "/approve 9999")).toMatch(/Gagal/);
-    expect(handleMessage(deps(), "telegram", "42", "/xyz")).toMatch(/tidak dikenal/);
+    expect(handleMessage(deps(), "telegram", "42", "/approve 9999")).toMatch(/tidak ditemukan/);
+    expect(handleMessage(deps(), "telegram", "42", "/xyz")).toMatch(/belum dikenal/);
   });
 });

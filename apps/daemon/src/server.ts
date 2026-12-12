@@ -579,6 +579,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       personas: listPersonaIds(),
       accounts: { autoSwitch: c.accounts.autoSwitch },
       backup: { secondDir: c.backup.secondDir },
+      daily: c.daily,
     };
   });
 
@@ -601,6 +602,24 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
         whatsappAllowlist: z.array(z.string().regex(/^\d{8,15}$/)).optional(),
         whatsappEnabled: z.boolean().optional(),
         accounts: z.object({ autoSwitch: z.boolean() }).optional(),
+        daily: z
+          .object({
+            reminderHours: z.number({ invalid_type_error: "harus berupa angka" }).int().min(0, "minimal 0").max(48, "maksimal 48 jam").optional(),
+            morningBrief: z
+              .object({
+                enabled: z.boolean().optional(),
+                time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "tulis jam seperti 07:00").optional(),
+              })
+              .optional(),
+            photos: z.enum(["tanya", "arsip", "mati"]).optional(),
+            webUrl: z
+              .string()
+              .trim()
+              .max(300)
+              .refine((v) => v === "" || /^https?:\/\/[^\s/]+(\/[^\s]*)?$/.test(v), "tulis alamat lengkap, mis. https://mac-mini.contoh.ts.net")
+              .optional(),
+          })
+          .optional(),
         backupSecondDir: z
           .string()
           .trim()
@@ -631,6 +650,14 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
       if (b.whatsappEnabled !== undefined) c.channels.whatsapp.enabled = b.whatsappEnabled;
       if (b.accounts) c.accounts.autoSwitch = b.accounts.autoSwitch;
       if (b.backupSecondDir !== undefined) c.backup.secondDir = b.backupSecondDir;
+      if (b.daily) {
+        const d = b.daily;
+        if (d.reminderHours !== undefined) c.daily.reminderHours = d.reminderHours;
+        if (d.morningBrief?.enabled !== undefined) c.daily.morningBrief.enabled = d.morningBrief.enabled;
+        if (d.morningBrief?.time !== undefined) c.daily.morningBrief.time = d.morningBrief.time;
+        if (d.photos !== undefined) c.daily.photos = d.photos;
+        if (d.webUrl !== undefined) c.daily.webUrl = d.webUrl.replace(/\/+$/, "");
+      }
     });
     audit(db, "owner", "settings.update", undefined, Object.keys(b));
     const restartGateway = b.telegramEnabled !== undefined || b.whatsappEnabled !== undefined;

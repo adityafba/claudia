@@ -70,6 +70,27 @@ export const ConfigSchema = z.object({
         .default({}),
     })
     .default({}),
+  /**
+   * Putaran harian di HP (Fase U). Terpisah dari `channels` supaya mengubahnya tidak menyambung ulang Telegram/WhatsApp.
+   */
+  daily: z
+    .object({
+      /** Pengingat sekali, sekian jam sebelum keputusan hangus. 0 = tanpa pengingat. */
+      reminderHours: z.number().int().min(0).max(48).default(3),
+      /** Ringkasan pagi lewat chat. Bawaan mati. */
+      morningBrief: z
+        .object({
+          enabled: z.boolean().default(false),
+          /** jam kirim HH:MM menurut `timezone` */
+          time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("07:00"),
+        })
+        .default({}),
+      /** Foto dari pemilik: tanya dulu (simpan atau kerjakan), langsung ke Arsip, atau tidak diterima. */
+      photos: z.enum(["tanya", "arsip", "mati"]).default("tanya"),
+      /** Alamat Claudia dari HP lewat Tailscale (https://…); dipakai untuk tautan "Lihat lengkap". Kosong = tidak ada. */
+      webUrl: z.string().max(300).default(""),
+    })
+    .default({}),
   web: z
     .object({
       /** scrypt hash PIN web UI: salt:hash (hex). Kosong = belum disetel. */

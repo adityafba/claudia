@@ -3,7 +3,8 @@ import { type DB, nowIso, kvGet, kvSet } from "./db.js";
 import type { Config } from "./config.js";
 import { enqueueRun } from "./runs/repo.js";
 import { lastDueInWindow, isWithinWorkingHours, nextWorkingStart } from "./schedule.js";
-import { expireApprovals } from "./approvals.js";
+import { expireApprovals, remindApprovals } from "./approvals.js";
+import { morningBriefTick } from "./ringkasan-pagi.js";
 import { loadPersona } from "./persona/store.js";
 import { logger } from "./log.js";
 
@@ -49,6 +50,13 @@ export class Scheduler {
     const { db } = this.deps;
     const cfg = this.deps.config();
     expireApprovals(db, now);
+    // Fase U: pengingat sebelum keputusan hangus (D3) dan ringkasan pagi (H2). Kegagalannya tidak menghentikan jadwal.
+    try {
+      remindApprovals(db, cfg.daily.reminderHours, now);
+      morningBriefTick(db, cfg, now);
+    } catch (e) {
+      logger().warn({ err: (e as Error).message }, "putaran harian dilewati");
+    }
 
     const lastTickIso = kvGet(db, "scheduler.last_tick");
     const catchUpMs = cfg.runs.catchUpHours * 3_600_000;

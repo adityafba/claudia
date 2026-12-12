@@ -1,10 +1,56 @@
 import fs from "node:fs";
 import path from "node:path";
-import { registerChannel, unregisterChannel, logger, clip, kvGet, kvSet, paths, events, customerApprovalParts, type Channel, type DB } from "@claudia/core";
+import {
+  registerChannel, unregisterChannel, logger, clip, kvGet, kvSet, paths, events, customerApprovalParts, kartuKeputusan, namaPeran, pilihanTeks,
+  type Channel, type DB, type Choice, type ApprovalNotice,
+} from "@claudia/core";
 import { handleMessage, type ChatDeps } from "./commands.js";
 import { handleVoice } from "./voice.js";
+import { handlePhoto, readPhotoStream } from "./foto.js";
 import { MAX_AUDIO_BYTES, SpeechError } from "@claudia/core";
 import { qrPngDataUrl } from "./qr.js";
+
+/** Pilihan sebagai petunjuk balasan: WhatsApp (Baileys) tidak punya tombol yang andal. */
+export function withChoices(text: string, choices?: Choice[]): string {
+  return clip(choices?.length ? `${text}\n\n${pilihanTeks(choices)}` : text);
+}
+
+/** Pesan kartu keputusan untuk WhatsApp (E4): kartu yang tidak muat tidak menawarkan "setuju". */
+export function whatsAppApprovalMessages(deps: ChatDeps, n: ApprovalNotice): string[] {
+  const cfg = deps.config();
+  const peran = namaPeran(deps.db, n.personaId);
+  const parts = customerApprovalParts(n, { peran, tz: cfg.timezone });
+  if (parts) return parts;
+  return [clip(kartuKeputusan({ ...n, peran }, { channel: "whatsapp", tz: cfg.timezone, webUrl: cfg.daily.webUrl, reminder: n.reminder }).text)];
+}
+
+/** Kanal pemilik WhatsApp di atas fungsi kirim apa pun (Baileys sungguhan atau tiruan di tes). */
+export function buildWhatsAppChannel(
+  send: (jid: string, content: Record<string, unknown>) => Promise<unknown>,
+  deps: ChatDeps,
+  allowed: () => Set<string>,
+): Channel {
+  const jidOf = (num: string) => `${num}@s.whatsapp.net`;
+  return {
+    name: "whatsapp",
+    async notifyOwner(text, choices) {
+      for (const n of allowed()) await send(jidOf(n), { text: withChoices(text, choices) });
+    },
+    async reply(sender, text, choices) {
+      await send(jidOf(sender), { text: withChoices(text, choices) });
+    },
+    async sendFile(f) {
+      const mimetype = f.name.toLowerCase().endsWith(".xlsx")
+        ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        : "text/csv";
+      for (const n of allowed()) await send(jidOf(n), { document: f.data, fileName: f.name, mimetype, caption: f.caption });
+    },
+    async approval(n) {
+      const msgs = whatsAppApprovalMessages(deps, n);
+      for (const num of allowed()) for (const text of msgs) await send(jidOf(num), { text });
+    },
+  };
+}
 
 export type WhatsAppStatus = "mati" | "menunggu-scan" | "tersambung" | "galat";
 
@@ -112,7 +158,6 @@ export async function startWhatsApp(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let sock: any;
   const allowed = () => new Set(deps.config().channels.whatsapp.allowlist);
-  const jidOf = (num: string) => `${num}@s.whatsapp.net`;
   const halt = () => {
     stopped = true;
     clearTimeout(retry);
@@ -190,11 +235,18 @@ export async function startWhatsApp(
           }, (text) => sock.sendMessage(m.key.remoteJid, { text }));
           continue;
         }
+        const image = m.message?.imageMessage;
+        if (image) {
+          await handlePhoto(deps, "whatsapp", sender, {
+            mime: image.mimetype ?? "image/jpeg", size: Number(image.fileLength ?? 0), caption: image.caption ?? undefined,
+            download: async () => readPhotoStream(await baileys.downloadContentFromMessage(image, "image")),
+          }, (text, choices) => sock.sendMessage(m.key.remoteJid, { text: withChoices(text, choices) }));
+          continue;
+        }
         const text = m.message?.conversation ?? m.message?.extendedTextMessage?.text ?? "";
         if (!text) continue;
-        // Approval lewat balasan teks: "setuju 12" / "tolak 12 alasan"
-        const normalized = text.replace(/^(setuju|ya)\s+#?(\d+)/i, "/approve $2").replace(/^(tolak|tidak)\s+#?(\d+)/i, "/reject $2");
-        const reply = handleMessage(deps, "whatsapp", sender, normalized);
+        // Balasan teks "setuju 12", "ya 483920", "tolak 12 alasan", "siapkan 12" diubah jadi perintah di handleMessage.
+        const reply = handleMessage(deps, "whatsapp", sender, text);
         await sock.sendMessage(m.key.remoteJid, { text: clip(reply) });
       }
     });
@@ -205,40 +257,7 @@ export async function startWhatsApp(
     failed(e);
   }
 
-  const channel: Channel = {
-    name: "whatsapp",
-    async notifyOwner(text) {
-      for (const n of allowed()) await sock.sendMessage(jidOf(n), { text: clip(text) });
-    },
-    async reply(sender, text) {
-      await sock.sendMessage(jidOf(sender), { text: clip(text) });
-    },
-    async sendFile(f) {
-      const mimetype = f.name.toLowerCase().endsWith(".xlsx")
-        ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        : "text/csv";
-      for (const n of allowed()) await sock.sendMessage(jidOf(n), { document: f.data, fileName: f.name, mimetype, caption: f.caption });
-    },
-    async approval(n) {
-      const parts = customerApprovalParts(n);
-      if (parts) {
-        for (const num of allowed()) {
-          for (const part of parts) await sock.sendMessage(jidOf(num), { text: part });
-        }
-        return;
-      }
-      const body = [
-        `🔐 Keputusan #${n.id} — persona ${n.personaId}`,
-        `Aksi: ${n.action}`,
-        "",
-        n.summary,
-        n.preview ? `\nPratinjau:\n${n.preview}` : "",
-        "",
-        `Balas "setuju ${n.id}" atau "tolak ${n.id} <alasan>".`,
-      ].join("\n");
-      for (const num of allowed()) await sock.sendMessage(jidOf(num), { text: clip(body) });
-    },
-  };
+  const channel = buildWhatsAppChannel((jid, content) => sock.sendMessage(jid, content), deps, allowed);
   registerChannel(channel);
   unlinkActive = async () => {
     halt();

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   initHome, logger, recoverInterrupted, Worker, Scheduler, integrityOk, dailyDbBackup, pruneLogs,
-  listProfiles, checkSession, kvGet, kvSet, appRoot, paths, currentRelease, updateTick, notifier,
+  listProfiles, checkSession, kvGet, kvSet, appRoot, paths, currentRelease, updateTick, notifier, downtimeNotice,
 } from "@claudia/core";
 import { buildServer } from "./server.js";
 import { startUpdateProcess } from "./routes/update.js";
@@ -41,6 +41,8 @@ async function main() {
 
   const recovered = recoverInterrupted({ db, config: cfg() });
   if (recovered) log.warn({ recovered }, "run terputus dipulihkan");
+  // H3: dihitung sebelum tick pertama scheduler (yang menimpa waktu tick terakhir).
+  const backNotice = downtimeNotice(db, cfg(), { recovered });
 
   const app = buildServer(ctx);
   await app.listen({ host: cfg().apiHost, port: cfg().apiPort });
@@ -76,6 +78,8 @@ async function main() {
 
   worker.start();
   scheduler.start();
+  // Beri WhatsApp waktu tersambung sebelum kabar "aktif lagi" dikirim.
+  if (backNotice) setTimeout(() => void notifier.owner(backNotice), 30_000).unref();
 
   // Pemeliharaan harian: backup DB, pangkas log, cek sesi login.
   const maintenance = async () => {

@@ -182,12 +182,12 @@ export function guardPersona(db: DB, id: string, ctx: GuardContext): GuardResult
     audit(db, actorOf(ctx), "persona.tampered", id, { when: ctx.when, files: changed, quarantine: quarantine ?? null, restored: trusted });
     logger().warn({ persona: id, when: ctx.when, files: changed }, "berkas aturan persona berubah di luar Claudia; dikembalikan");
     const list = changed.slice(0, 5).join(", ") + (changed.length > 5 ? `, dan ${changed.length - 5} lainnya` : "");
-    const where = ctx.when === "end" && ctx.runId ? `saat run #${ctx.runId} berjalan` : "di luar Claudia";
+    const where = ctx.when === "end" && ctx.runId ? `saat misi ${ctx.runId} dikerjakan` : "di luar Claudia";
     void notifier.owner(
-      `⚠️ Berkas aturan persona "${id}" berubah ${where} (${list}). ` +
+      `⚠️ Berkas aturan peran "${id}" berubah ${where} (${list}). ` +
         "Claudia mengembalikannya ke versi terakhir yang kamu simpan dan tidak memakai perubahan itu." +
         (quarantine ? ` Salinan perubahannya ada di ${quarantine}.` : "") +
-        " Jika perubahan itu memang dari kamu, ulangi lewat halaman Persona.",
+        " Jika perubahan itu memang dari kamu, ulangi lewat Claudia.",
     );
   }
   return { verified: true, changed, quarantine: changed.length ? quarantine : undefined };

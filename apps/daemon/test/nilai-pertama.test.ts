@@ -166,6 +166,6 @@ describe("e2e: contoh role pack → Claude palsu memakai tool tabel → hasil ke
     expect(detail.outputs).toEqual(expect.arrayContaining(["contoh-rekap-nilai-ringkasan.xlsx", "hasil-latihan.xlsx"]));
     for (let i = 0; i < 100 && sent.files.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
     expect(sent.files.map((f) => f.name).sort()).toEqual(["contoh-rekap-nilai-ringkasan.xlsx", "hasil-latihan.xlsx"]);
-    expect(sent.text.join("\n")).toMatch(/Uji pertama dengan berkas \(dosen\) selesai/);
+    expect(sent.text.join("\n")).toMatch(/Misi «Uji pertama dengan berkas» \([^)]+\) selesai/);
   });
 });
