@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct ClaudiaApp: App {
     @StateObject private var model = AppModel()
+    @AppStorage("notifyMissionFinished") private var notifyMissionFinished = false
 
     var body: some Scene {
         MenuBarExtra {
@@ -16,6 +17,7 @@ struct ClaudiaApp: App {
             Button(model.paused ? "Lanjutkan otomasi" : "Jeda otomasi") { model.toggleAutomation() }
                 .disabled(!model.connected || model.changingAutomation)
             Button("Pemeriksaan sistem") { model.openMain("/mesin/setup") }
+            Toggle("Beri tahu saat misi selesai", isOn: $notifyMissionFinished)
             Divider()
             Button("Keluar") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
         } label: {

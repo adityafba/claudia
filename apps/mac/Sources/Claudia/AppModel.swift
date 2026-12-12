@@ -18,6 +18,8 @@ final class AppModel: ObservableObject {
 
     func start() {
         guard streamTask == nil else { return }
+        Notifications.shared.model = self
+        Notifications.shared.configure()
         streamTask = Task { await listen() }
     }
 
@@ -32,7 +34,7 @@ final class AppModel: ObservableObject {
     private func listen() async {
         var backoff: UInt64 = 1
         while !Task.isCancelled {
-            var configuration = URLSessionConfiguration.ephemeral
+            let configuration = URLSessionConfiguration.ephemeral
             configuration.timeoutIntervalForRequest = 60
             configuration.timeoutIntervalForResource = 86_400
             let session = URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
@@ -83,13 +85,21 @@ final class AppModel: ObservableObject {
         let id = data["id"] as? Int
         switch event.name {
         case "run.started": if let id { activeIDs.insert(id) }
-        case "run.finished": if let id { activeIDs.remove(id) }
+        case "run.finished":
+            if let id {
+                activeIDs.remove(id)
+                if data["status"] as? String == "succeeded" {
+                    await Notifications.shared.missionFinished(id: id, persona: data["personaId"] as? String ?? "Claudia")
+                }
+            }
         case "approval.created":
             if let approval = try? JSONDecoder().decode(PendingApproval.self, from: bytes),
                !pending.contains(where: { $0.id == approval.id }) {
                 pending.append(approval)
+                await Notifications.shared.approval(approval)
             }
-        case "approval.decided": if let id { pending.removeAll { $0.id == id } }
+        case "approval.decided":
+            if let id { pending.removeAll { $0.id == id }; Notifications.shared.removeApproval(id) }
         case "worker.paused": paused = true
         case "worker.resumed": paused = false
         default: break
