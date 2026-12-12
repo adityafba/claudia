@@ -45,7 +45,8 @@ beforeAll(() => {
             output: "Tabel nilai akhir di hasil/nilai-akhir.xlsx", recipient: "pemilik lewat Telegram", approval_points: [], on_failure: "Laporkan kolom yang kosong",
           },
           // Misi ini biasanya juga membuka SIAKAD; uji berkas tidak boleh menunggu login.
-          requires_profiles: ["siakad"], enabled: true,
+          // browse_clicks: misi biasa meminta izin jelajah (ADR-16); uji berkas tidak boleh (ADR-18).
+          requires_profiles: ["siakad"], browse_clicks: true, enabled: true,
         } as never,
       ],
       first_mission: "nilai-akhir",
@@ -180,6 +181,15 @@ describe("pagar path tool tabel", () => {
     expect(computeToolPolicy({ persona, phase: "dry" }).disallowed).toContain("mcp__claudia__table_write");
     expect(computeToolPolicy({ persona, phase: "normal" }).disallowed).not.toContain("mcp__claudia__table_write");
   });
+
+  it("run pelanggan (ADR-17) tidak mendapat tool tabel; table_write ditolak tegas", () => {
+    const persona = loadPersona("dosen");
+    for (const phase of ["normal", "approved", "dry"] as const) {
+      const p = computeToolPolicy({ persona, phase, customerRun: true });
+      expect(p.disallowed, phase).toContain("mcp__claudia__table_write");
+      expect(p.allowed.filter((t) => t.includes("table_")), phase).toEqual([]);
+    }
+  });
 });
 
 describe("stasiun belum login (A4)", () => {
@@ -249,6 +259,9 @@ describe("uji pertama dengan berkas (A4, C4)", () => {
     expect(done.id).toBe(r.runId);
     expect(done.status).toBe("succeeded");
     expect(done.source).toBe("file");
+    // Misi ber-browse_clicks tetap tidak meminta izin jelajah pada uji berkas, dan tidak ada tool jelajah terbuka.
+    expect(db.prepare("SELECT COUNT(*) AS n FROM approvals WHERE run_id = ?").get(r.runId)).toEqual({ n: 0 });
+    expect(inv!.allowedTools.some((t) => t.startsWith("mcp__playwright-siakad__browser_click"))).toBe(false);
     // Tidak menunggu SIAKAD (masih unknown), tanpa browser, tanpa web, kontrak misi + berkas di prompt.
     expect(Object.keys(mcp!.mcpServers)).toEqual(["claudia"]);
     expect(inv!.disallowedTools).toEqual(expect.arrayContaining(["WebFetch", "WebSearch"]));

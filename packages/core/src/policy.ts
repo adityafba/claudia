@@ -96,7 +96,7 @@ export const BASE_ALLOWED = [
  * daftar di bawah; tes security gagal bila ada yang belum digolongkan.
  */
 /** Membaca atau menghitung saja (lokal), boleh di semua fase. */
-export const CLAUDIA_READ_TOOLS = ["approval_status", "search_knowledge", "memory_search", "table_read", "table_query"] as const;
+export const CLAUDIA_READ_TOOLS = ["approval_status", "search_knowledge", "memory_search", "station_pages", "table_read", "table_query"] as const;
 /** Alur izin dan kabar ke pemilik; diperiksa ulang di daemon (run berjalan, fase, pemilik approval). */
 export const CLAUDIA_CONTROL_TOOLS = ["request_approval", "mark_executing", "mark_executed", "notify_owner"] as const;
 /** Menulis sesuatu (ingatan, berkas hasil, mesin bantuan). Dimatikan saat dry-run. */
