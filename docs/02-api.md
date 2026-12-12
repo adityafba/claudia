@@ -1,6 +1,6 @@
 # 02 — Kontrak API daemon
 
-Basis: `http://127.0.0.1:3738`. Semua rute kecuali `/api/health` wajib `Authorization: Bearer <apiToken>` (dari `config.json`).
+Basis: `http://127.0.0.1:3738`. Semua rute kecuali `/api/health` dan webhook `/hooks/:persona/:job` wajib `Authorization: Bearer <apiToken>` (dari `config.json`).
 Browser memanggil lewat proxy web `/api/d/<path>` (tanpa awalan `/api`), yang menambahkan token. Error: `{ "error": "pesan" }`
 dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilkan apa adanya.
 
@@ -39,6 +39,40 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 | --- | --- | --- |
 | GET | `/api/approvals?status=pending` | baris `approvals` |
 | POST | `/api/approvals/:id/decide` | `{decision: approved|rejected, note?, by?}` → `{approval, resumeRunId?}` |
+
+### Pemicu kejadian (Fase F1–F2)
+
+Endpoint pengelolaan berikut tetap wajib token API; UI menggunakan proxy sesi web seperti biasa.
+
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/hooks` | `[{persona,job,persona_id,job_id,title,enabled,url,created_at,rotated_at,deliveries:[{id,received_at,status,run_id}]}]`; maksimal 10 pengiriman terbaru, tanpa rahasia |
+| POST | `/api/hooks/:persona/:job` | kosong atau `{}` → `{secret,url}`; hanya job event; 409 bila sudah ada |
+| POST | `/api/hooks/:persona/:job/rotate` | kosong atau `{}` → `{secret,url}`; rahasia lama langsung tidak berlaku |
+| DELETE | `/api/hooks/:persona/:job` | `{ok:true}`; menghapus pemicu dan rahasia, riwayat dipertahankan |
+
+Respons pembuatan/pemutaran memakai `Cache-Control: no-store`; rahasia tidak dapat dibaca kembali.
+Job harus memiliki `trigger: event` dan `event: {source: webhook, max_per_hour?: 1..600}` (bawaan 30).
+`event.filter.header` adalah pasangan nama header (tidak peka kapital) → nilai persis;
+`event.filter.json_path_equals` memetakan path sederhana (`$.issue.state`, `items[0].id`, atau `action`)
+ke string/angka/boolean yang dibandingkan dengan tipe yang sama. Semua syarat wajib cocok; JSON tidak valid tidak cocok.
+
+`POST /hooks/:persona/:job` memakai autentikasi sendiri: `X-Hub-Signature-256: sha256=<HMAC-SHA256 hex byte body asli>`
+atau `Authorization: Bearer <secret pemicu>`. Bila header HMAC diberikan, HMAC harus valid. Batas body 1 MB (413).
+Kunci deduplikasi: `X-GitHub-Delivery`, lalu `X-Claudia-Delivery`, lalu hash SHA-256 body.
+
+| Status | Hasil |
+| --- | --- |
+| 202 | `{runId}` bila diterima atau `{filtered:true}` bila tidak cocok penyaring |
+| 200 | `{duplicate:true}`; tidak menambah run |
+| 401 | `{error:"Verifikasi pemicu gagal."}` |
+| 404 | persona/job/pemicu tidak ada, atau job bukan event |
+| 409 | job dinonaktifkan |
+| 429 | batas accepted dalam satu jam tercapai; pengirim boleh mencoba lagi nanti |
+
+Status riwayat: `accepted`, `duplicate`, `rejected`, `limited`, `filtered`. Hanya accepted menghitung batas per jam.
+Muatan dan header autentikasi tidak masuk audit; audit `hook.received` hanya berisi job dan nomor run.
+Pada `/api/galaxy`, job event selalu memiliki `cron:null`, `label:"Pemicu: webhook"`, `nextAt:null`, `prevAt:null`.
 
 ### Interview
 | Metode | Path | Body / hasil |

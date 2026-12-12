@@ -63,6 +63,8 @@ export function validateReferences(p: PersonaSpec): void {
   const profiles = new Set(p.browser_profiles.map((b) => b.id));
   const errs: string[] = [];
   for (const j of p.jobs) {
+    if (j.trigger === "event" && !j.event) errs.push(`job ${j.id}: pemicu event wajib memiliki pengaturan event`);
+    if (j.trigger !== "event" && j.event) errs.push(`job ${j.id}: pengaturan event hanya boleh untuk trigger event`);
     if (j.agent && !agents.has(j.agent)) errs.push(`job ${j.id}: agent "${j.agent}" tidak ada`);
     for (const r of j.requires_profiles) if (!profiles.has(r)) errs.push(`job ${j.id}: profil "${r}" tidak ada`);
     if (j.trigger === "schedule") {
@@ -91,6 +93,10 @@ export interface WriteResult {
  * tetapi TIDAK menghapus knowledge atau file buatan pemilik.
  */
 export function writePersona(db: DB, spec: PersonaSpec, opts: { message?: string } = {}): WriteResult {
+  const parsed = PersonaSpecSchema.safeParse(spec);
+  if (!parsed.success) throw new Error(`Spesifikasi persona tidak valid:\n${formatZodError(parsed.error)}`);
+  spec = parsed.data;
+  validateReferences(spec);
   const dir = personaDir(spec.id);
   const files: string[] = [];
   const put = (rel: string, content: string) => {

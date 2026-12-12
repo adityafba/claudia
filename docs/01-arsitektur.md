@@ -87,6 +87,24 @@ run A selesai → waiting_approval                │
 - Job dengan `respect_working_hours` diundur (`not_before`) ke awal jam kerja persona.
 - Tick pertama setelah instalasi tidak mengejar jadwal lama.
 
+## Pemicu kejadian
+
+Job `trigger: event` memiliki `event: {source: webhook, max_per_hour: 30, filter?: ...}` dalam persona.yaml.
+Pemilik membuat pemicu lewat CLI atau Ruang mesin; generator hanya mengusulkan job, tanpa membuat pemicu atau rahasia.
+`POST /hooks/:persona/:job` memverifikasi byte body asli (maksimal 1 MB) dengan HMAC SHA-256 GitHub atau Bearer
+rahasia per pemicu. Rahasia 32 byte acak disimpan melalui `secrets()` sebagai `hook.<persona>.<job>` dan hanya
+ditampilkan pada pembuatan/pemutaran; tabel `hooks` tidak menyimpan rahasia.
+
+`hook_deliveries` mencatat status tanpa muatan atau tanda tangan. Pemeriksaan pengiriman ganda, batas accepted per jam,
+penyaring, dan `enqueueRun(source: event)` berada dalam satu transaksi. ID pengiriman disimpan sebagai hash;
+percobaan ganda/ditolak/dibatasi tidak mengambil kunci deduplikasi baru. Muatan di prompt dipotong 20 000 karakter,
+dipagari batas acak yang tidak terdapat dalam data, dan ditandai sebagai data dari luar. Approval tetap ditegakkan
+melalui izin tool. Setelah run selesai/gagal, pemilik menerima pemberitahuan singkat dengan nomor laporan, tanpa muatan.
+
+Daemon tetap di `127.0.0.1`. Pengirim internet memerlukan Funnel yang dinyalakan pemilik sendiri, hanya untuk `/hooks/`:
+`tailscale funnel --bg --set-path=/hooks/ http://127.0.0.1:3738/hooks/` (sesuaikan port).
+Periksa `tailscale funnel status`: jangan sisakan pemetaan `/` atau `/api/`, dan jangan teruskan seluruh port dengan TCP.
+
 ## Data di disk
 
 ```

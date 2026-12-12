@@ -11,6 +11,7 @@ import {
   listAccounts, findAccount, activeAccount, busyAccountIds, addAccount, reloginAccount, removeAccount,
   setAccountPaused, setAccountOrder, setActiveAccount, maskEmail,
   type Check, type ClaudeAccount,
+  type HookInfo,
 } from "@claudia/core";
 
 const program = new Command();
@@ -330,6 +331,41 @@ akun.command("aktif <akun>").description("Jadikan akun ini akun aktif").action(r
 }));
 
 /* ---------------- login browser ---------------- */
+
+const pemicu = program.command("pemicu").description("Kelola pemicu kejadian webhook");
+function hookPath(persona: string, job: string): string {
+  return `/hooks/${encodeURIComponent(persona)}/${encodeURIComponent(job)}`;
+}
+function printHookSecret(persona: string, job: string, secret: string) {
+  const cfg = loadConfig();
+  console.log(`URL lokal: http://127.0.0.1:${cfg.apiPort}${hookPath(persona, job)}`);
+  console.log(`Rahasia (ditampilkan SEKALI; simpan sekarang): ${secret}`);
+  console.log("Gunakan rahasia ini untuk HMAC X-Hub-Signature-256 atau Authorization: Bearer. Jangan bagikan atau masukkan ke persona.yaml.");
+  const help = spawnSync("tailscale", ["funnel", "--help"], { encoding: "utf8", timeout: 5000 });
+  if (help.status === 0 && `${help.stdout ?? ""}${help.stderr ?? ""}`.includes("--set-path")) {
+    console.log(`Untuk pengirim dari internet, jalankan sendiri: tailscale funnel --bg --set-path=/hooks/ http://127.0.0.1:${cfg.apiPort}/hooks/`);
+    console.log("Periksa tailscale funnel status: hanya /hooks/ boleh terbuka; hapus pemetaan / atau /api yang sudah ada. Jangan gunakan penerusan TCP seluruh port.");
+  } else {
+    console.log("Pengirim dari internet perlu Tailscale Funnel. Lihat tailscale funnel --help dan buka hanya path /hooks/ ke daemon lokal; jangan buka seluruh port atau /api/.");
+  }
+}
+pemicu.command("buat <persona> <job>").description("Buat pemicu; tampilkan rahasia sekali").action(run(async (p: string, j: string) => {
+  const r = await api<{ secret: string }>("POST", `/api${hookPath(p, j)}`, {});
+  printHookSecret(p, j, r.secret);
+}));
+pemicu.command("daftar").description("Daftar pemicu tanpa rahasia").action(run(async () => {
+  const hooks = await api<HookInfo[]>("GET", "/api/hooks");
+  if (!hooks.length) console.log("Belum ada pemicu.");
+  for (const h of hooks) console.log(`${h.persona}/${h.job} — ${h.title} (${h.enabled ? "aktif" : "nonaktif"}), pengiriman terakhir: ${h.deliveries[0]?.status ?? "belum ada"}`);
+}));
+pemicu.command("putar-rahasia <persona> <job>").description("Ganti rahasia; rahasia lama langsung tidak berlaku").action(run(async (p: string, j: string) => {
+  const r = await api<{ secret: string }>("POST", `/api${hookPath(p, j)}/rotate`, {});
+  printHookSecret(p, j, r.secret);
+}));
+pemicu.command("hapus <persona> <job>").description("Hapus pemicu dan rahasianya").action(run(async (p: string, j: string) => {
+  await api("DELETE", `/api${hookPath(p, j)}`);
+  console.log(`Pemicu ${p}/${j} dihapus.`);
+}));
 
 program
   .command("login <profil>")

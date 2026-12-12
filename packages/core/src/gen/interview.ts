@@ -165,7 +165,8 @@ const EXTRACT_SPEC = `Keluarkan HANYA satu objek JSON (tanpa teks lain, tanpa \`
   "browser_profiles": [{"id": "huruf-kecil", "label": string, "login_url": "https://...", "check_url"?: "https://...", "sensitive": true}],
   "agents": [{"id": "huruf-kecil", "name": string, "description": string, "instructions": string, "profiles": string[]}],
   "skills": [{"id": "huruf-kecil", "name": string, "description": string, "body": string}],
-  "jobs": [{"id": "huruf-kecil", "title": string, "trigger": "schedule"|"manual", "schedule"?: "Senin 07:00", "agent"?: string,
+  "jobs": [{"id": "huruf-kecil", "title": string, "trigger": "schedule"|"manual"|"event", "schedule"?: "Senin 07:00", "agent"?: string,
+            "event"?: {"source": "webhook", "max_per_hour": 30, "filter"?: {"header"?: {"x-github-event": "issues"}, "json_path_equals"?: {"$.action": "opened"}}},
             "prompt": string, "approval": "policy"|"required"|"none", "requires_profiles": string[], "enabled": boolean}],
   "rules": string[],
   "policy": {"approval_actions": string[], "private_data": string[]},
@@ -173,6 +174,7 @@ const EXTRACT_SPEC = `Keluarkan HANYA satu objek JSON (tanpa teks lain, tanpa \`
 }
 Aturan: id hanya huruf kecil/angka/minus. Jadwal memakai format "Senin 07:00", "setiap hari 21:00", "hari kerja 06:00".
 Usulkan 3–7 job yang paling menghemat waktu; job yang mengirim/submit/publikasi memakai approval "required".
+Untuk kejadian luar (misalnya issue GitHub masuk), boleh usulkan trigger "event" dengan event.source "webhook" dan max_per_hour 1–600 (bawaan 30). Hanya trigger event boleh memiliki event; trigger event wajib memilikinya. Pemicu dan rahasia TIDAK dibuat otomatis; pemilik membuatnya lewat menu Pemicu atau claudia pemicu buat.
 Jangan menyertakan password atau data pribadi pihak ketiga. URL login hanya bila disebut pemilik; jika tidak tahu, jangan buat profilnya.`;
 
 function parseJsonLoose(text: string): unknown {

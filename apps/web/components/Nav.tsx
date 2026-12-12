@@ -11,6 +11,7 @@ const ITEMS: [string, string][] = [
   ["/mesin/knowledge", "Knowledge"],
   ["/mesin/akses", "Login & Akses"],
   ["/mesin/otomasi", "Otomasi"],
+  ["/mesin/pemicu", "Pemicu"],
   ["/mesin/approval", "Approval"],
   ["/mesin/aktivitas", "Aktivitas"],
   ["/mesin/addon", "Add-on"],
