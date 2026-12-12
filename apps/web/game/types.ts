@@ -7,6 +7,8 @@ export type StationSession = "active" | "expired" | "error" | "unknown";
 
 export type RunPhase = "normal" | "approved" | "dry";
 
+export type JobTrigger = "schedule" | "manual" | "event";
+
 /** Kunci warna kelas persona pada `docs/design-tokens.json` (`color.class`). */
 export type ClassColorKey = "dosen" | "bisnis" | "developer" | "umum";
 
@@ -31,11 +33,14 @@ export interface GalaxyJob {
   id: string;
   title: string;
   enabled: boolean;
+  trigger?: JobTrigger;
   cron?: string | null;
   label: string;
   nextAt?: string | null;
   prevAt?: string | null;
   lastStatus?: string | null;
+  /** Waktu kejadian webhook terakhir yang diterima pada sesi ini (ISO). */
+  lastEventAt?: string | null;
   /** Opsional: median durasi run (ms) untuk perhitungan kemajuan komet. */
   medianDurationMs?: number | null;
 }

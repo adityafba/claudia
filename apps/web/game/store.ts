@@ -125,6 +125,8 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
   const expiry = new Map<string, Timer>();
   /** runId → jobId, untuk run yang sudah keluar dari `activeRuns` (mis. menunggu keputusan). */
   const runJobs = new Map<number, string | null>();
+  /** personaId\0jobId → ISO waktu kejadian webhook terakhir pada sesi ini (dipertahankan saat refresh galaxy). */
+  const lastEvents = new Map<string, string>();
   let seq = 0;
   let inflight: Promise<void> | null = null;
 
@@ -132,6 +134,26 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
     const rememberRuns = (g: Galaxy) => {
       for (const r of g.activeRuns) runJobs.set(r.id, r.jobId ?? null);
       while (runJobs.size > 200) runJobs.delete(runJobs.keys().next().value as number);
+    };
+
+    const mergeLastEvents = (g: Galaxy): Galaxy => {
+      if (lastEvents.size === 0) return g;
+      let changed = false;
+      const personas = g.personas.map((p) => {
+        let pChanged = false;
+        const jobs = p.jobs.map((j) => {
+          const remembered = lastEvents.get(`${p.id}\u0000${j.id}`);
+          if (remembered && !j.lastEventAt) {
+            pChanged = true;
+            return { ...j, lastEventAt: remembered };
+          }
+          return j;
+        });
+        if (!pChanged) return p;
+        changed = true;
+        return { ...p, jobs };
+      });
+      return changed ? { ...g, personas } : g;
     };
 
     const armExpiry = (id: string) => {
@@ -171,7 +193,7 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
 
       setGalaxy(galaxy) {
         rememberRuns(galaxy);
-        set({ galaxy, galaxyError: null });
+        set({ galaxy: mergeLastEvents(galaxy), galaxyError: null });
       },
 
       refreshGalaxy() {
@@ -203,7 +225,12 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
         const before = get().galaxy;
         const draft = describeEvent(before, event, ctx);
 
-        if (event.type === "run.started") runJobs.set(event.data.id, event.data.jobId ?? null);
+        if (event.type === "run.started") {
+          runJobs.set(event.data.id, event.data.jobId ?? null);
+          if (event.data.source === "event" && event.data.jobId) {
+            lastEvents.set(`${event.data.personaId}\u0000${event.data.jobId}`, ctx.now);
+          }
+        }
 
         const patch: Partial<GalaxyState> = {};
         const galaxy = applyEvent(before, event, ctx);

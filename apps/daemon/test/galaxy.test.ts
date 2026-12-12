@@ -47,12 +47,13 @@ describe("GET /api/galaxy", () => {
     expect(Object.keys(dosen).sort()).toEqual(["agents", "id", "jobs", "knowledgeCount", "name", "ok", "rolePack", "stations"]);
     const job = dosen.jobs.find((j: { id: string }) => j.id === "rekap-tugas-mingguan");
     expect(Object.keys(job).sort()).toEqual(
-      ["cron", "enabled", "id", "label", "lastStatus", "medianDurationMs", "nextAt", "prevAt", "title"],
+      ["cron", "enabled", "id", "label", "lastStatus", "medianDurationMs", "nextAt", "prevAt", "title", "trigger"],
     );
+    expect(job.trigger).toBe("schedule");
     expect(job.label).toBe("Senin pukul 07:00");
     expect(Date.parse(job.prevAt)).toBeLessThan(Date.parse(g.now));
     expect(Date.parse(g.now)).toBeLessThan(Date.parse(job.nextAt));
-    expect(dosen.jobs.find((j: { id: string }) => j.id === "input-nilai")).toMatchObject({ cron: null, nextAt: null, prevAt: null });
+    expect(dosen.jobs.find((j: { id: string }) => j.id === "input-nilai")).toMatchObject({ trigger: "manual", cron: null, nextAt: null, prevAt: null });
     expect(g.activeRuns).toHaveLength(1);
     expect(g.activeRuns[0]).toMatchObject({ id: run.id, personaId: "dosen", jobId: "input-nilai", phase: "normal" });
     transition(db, run.id, "succeeded");

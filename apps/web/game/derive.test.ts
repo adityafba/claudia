@@ -208,6 +208,16 @@ describe("ringkasan", () => {
     expect(jobSchedule({ label: "Senin", enabled: true, nextAt: "2026-12-14T01:00:00Z" })).toMatch(
       /^Senin · berikutnya \w{3} \d{1,2} \w{3} \d{2}\.\d{2}$/,
     );
+    expect(jobSchedule({ trigger: "event", label: "Pemicu: webhook", enabled: true })).toBe("Pemicu: webhook");
+    expect(
+      jobSchedule({
+        trigger: "event",
+        label: "Pemicu: webhook",
+        enabled: true,
+        lastEventAt: "2026-12-14T01:00:00Z",
+      }),
+    ).toMatch(/^Pemicu: webhook · terakhir \w{3} \d{1,2} \w{3} \d{2}\.\d{2}$/);
+    expect(jobSchedule({ trigger: "event", label: "Pemicu: webhook", enabled: false })).toBe("Pemicu: webhook · nonaktif");
   });
 });
 

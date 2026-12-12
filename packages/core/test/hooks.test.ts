@@ -5,7 +5,7 @@ import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import {
   initHome, mergeWithPack, writePersona, JobSpecSchema, createHook, listHooks, rotateHookSecret, deleteHook,
   verifyHookRequest, hookSecretKey, secrets, hookPrompt, receiveHook, buildGalaxy, claimNextRun, executeRun,
-  registerChannel, unregisterChannel, paths, runDoctor, setSecretStore, type DB, type Config, type ClaudeResult,
+  registerChannel, unregisterChannel, paths, runDoctor, setSecretStore, events, type ClaudiaEvent, type DB, type Config, type ClaudeResult,
 } from "../src/index.js";
 
 let db: DB;
@@ -63,12 +63,13 @@ describe("pemicu core", () => {
     expect(block.split("\n\n")[1]).toBe(payload.slice(0, 20_000) + "\n…(muatan dipotong pada 20 000 karakter)");
     expect(hookPrompt(job(), Buffer.from('{"x":1}'), {})).toContain('"x": 1');
   });
-  it("galaxy memberi label webhook dan cron null", () => {
+  it("galaxy memberi trigger event, label webhook, dan cron null", () => {
     const j = buildGalaxy(db, config).personas.find((p) => p.id === "bot")!.jobs[0]!;
+    expect(j.trigger).toBe("event");
     expect(j.cron).toBeNull();
     expect(j.label).toBe("Pemicu: webhook");
   });
-  it("run event tetap memblokir tool approval dan memberi tahu pemilik tanpa muatan", async () => {
+  it("run event memancarkan run.started dengan source event, tetap memblokir tool approval, dan memberi tahu pemilik tanpa muatan", async () => {
     const spec = mergeWithPack({ id: "bot", name: "Bot", jobs: [{ ...job(), approval: "required" }],
       browser_profiles: [{ id: "sensitif", label: "Sensitif", login_url: "https://example.com", sensitive: true }] });
     writePersona(db, spec);
@@ -79,9 +80,15 @@ describe("pemicu core", () => {
     expect(response.status).toBe(202);
     const owner = vi.fn(async () => {});
     const reply = vi.fn(async () => {});
+    const seen: ClaudiaEvent[] = [];
+    const off = events.on((ev) => seen.push(ev));
     registerChannel({ name: "uji-hook", notifyOwner: owner, reply, approval: async () => {} });
     try {
       const claimed = claimNextRun(db, 1)!;
+      expect(seen).toContainEqual({
+        type: "run.started",
+        data: { id: claimed.id, personaId: "bot", jobId: "issue", stationIds: [], source: "event" },
+      });
       const done = await executeRun({ db, config, runClaudeImpl: async (inv) => {
         expect(inv.disallowedTools).toContain("mcp__playwright-sensitif__browser_click");
         expect(inv.appendSystemPrompt).toContain("WAJIB approval");
@@ -91,6 +98,6 @@ describe("pemicu core", () => {
       expect(owner).toHaveBeenCalledWith(expect.stringContaining("selesai"));
       expect(JSON.stringify(owner.mock.calls)).not.toContain("MUATAN-RAHASIA");
       expect(reply).not.toHaveBeenCalled();
-    } finally { unregisterChannel("uji-hook"); }
+    } finally { off(); unregisterChannel("uji-hook"); }
   });
 });

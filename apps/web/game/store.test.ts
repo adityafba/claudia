@@ -120,6 +120,23 @@ describe("ingest", () => {
     expect(s.getState().transmissions[0]!.text).toBe("Misi selesai — Bisnis: Laporan harian");
   });
 
+  it("event webhook menyimpan lastEventAt, mengirim transmisi, dan bertahan saat galaksi dimuat ulang", async () => {
+    const t = Date.parse("2026-12-11T08:00:00.000Z");
+    const s = makeStore({ now: () => t });
+    await s.getState().refreshGalaxy();
+    s.getState().ingest({
+      type: "run.started",
+      data: { id: 77, personaId: "dosen", jobId: "rekap", stationIds: [], source: "event" },
+    });
+    expect(s.getState().galaxy!.personas[0]!.jobs[0]!.lastEventAt).toBe("2026-12-11T08:00:00.000Z");
+    expect(s.getState().transmissions.at(-1)).toMatchObject({
+      text: "Kejadian masuk: Rekap tugas mingguan",
+      kind: "info",
+    });
+    await s.getState().refreshGalaxy();
+    expect(s.getState().galaxy!.personas[0]!.jobs[0]!.lastEventAt).toBe("2026-12-11T08:00:00.000Z");
+  });
+
   it("refreshGalaxy menyimpan pesan galat tanpa melempar", async () => {
     const s = makeStore({ fetchGalaxy: async () => Promise.reject(new Error("Daemon tidak menjawab.")) });
     await s.getState().refreshGalaxy();

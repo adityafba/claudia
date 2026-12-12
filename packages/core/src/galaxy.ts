@@ -13,10 +13,13 @@ import { PAUSE_KEY } from "./runner/execute.js";
 export const QUOTA_RECOVERY_MS = 5 * 3_600_000;
 const DAY_MS = 86_400_000;
 
+export type GalaxyJobTrigger = "schedule" | "manual" | "event";
+
 export interface GalaxyJob {
   id: string;
   title: string;
   enabled: boolean;
+  trigger: GalaxyJobTrigger;
   cron: string | null;
   label: string;
   nextAt: string | null;
@@ -189,13 +192,15 @@ export function buildGalaxy(db: DB, config: Config, now: Date = new Date()): Gal
       const jobs: GalaxyJob[] = p.jobs.map((j) => {
         const key = `${id}\u0000${j.id}`;
         const expr = j.trigger === "event" ? null : cronByJob.get(key) ?? null;
+        const trigger: GalaxyJobTrigger = j.trigger === "event" ? "event" : expr ? "schedule" : "manual";
         const { nextAt, prevAt } = expr ? windowOf(expr) : { nextAt: null, prevAt: null };
         return {
           id: j.id,
           title: j.title,
           enabled: j.enabled,
+          trigger,
           cron: expr,
-          label: j.trigger === "event" ? "Pemicu: webhook" : expr ? describeCron(expr) : "Manual",
+          label: trigger === "event" ? "Pemicu: webhook" : expr ? describeCron(expr) : "Manual",
           nextAt,
           prevAt,
           lastStatus: lastStatus.get(key) ?? null,
