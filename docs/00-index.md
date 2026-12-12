@@ -11,6 +11,7 @@
 | 07 | [Roadmap & tiket](07-roadmap-tiket.md) | Pekerjaan berurutan dengan kriteria terima, siap diberikan ke Claude Code |
 | 08 | [Pengujian](08-pengujian.md) | Strategi uji, claude palsu, screenshot UI, checklist Mac mini |
 | 09 | [Keputusan arsitektur](09-keputusan.md) | ADR: kenapa begini, bukan begitu |
+| 10 | [Multi-akun Claude](10-akun-claude.md) | Riset cara Orca mengelola login agent + desain akun Claude ganda untuk Claudia |
 
 PRD lengkap ada di Claude Docs ("PRD Claudia — framework otomasi kerja berbasis Claude Code").
 

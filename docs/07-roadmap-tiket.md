@@ -127,6 +127,28 @@ Gerbang: pengguna awam memasang dari `.dmg` tanpa Terminal.
 
 ---
 
+## Fase E — Multi-akun Claude (ADR-10, `docs/10-akun-claude.md`)
+
+Gerbang: dua akun bisa didaftarkan tanpa menyentuh token; run berpindah akun saat kuota habis (bila diaktifkan); semua invarian tetap.
+
+### E1 — Akun & spawn bersih
+- Migrasi baru `claude_accounts` (tanpa rahasia), `runs.account_id`; folder `accounts/claude/<id>/home` 0700.
+- `runner/claude.ts`: env bersih (buang `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, dst.), set `CLAUDE_CONFIG_DIR` hanya untuk akun non-sistem.
+- Pemilihan akun per run; `--resume` memakai akun run asal; maksimal 1 run aktif per akun.
+- **Terima bila:** tes membuktikan env anak tanpa variabel auth dan `CLAUDE_CONFIG_DIR` = home akun; resume tetap di akun asal.
+
+### E2 — Deteksi limit bertipe + pindah akun
+- Ganti regex `classifyFailure` dengan parser event `rate_limit_event` / `error: rate_limit` / 429; `overloaded`/529 bukan kuota.
+- `rate_limited` → cooldown akun sampai `resetsAt` (fallback 5 jam), antre ulang di akun berikutnya bila `accounts.autoSwitch`.
+- **Terima bila:** tes (a)–(e) di `10-akun-claude.md` §6.7 lulus; fase `approved` tidak diulang.
+
+### E3 — CLI + API + UI akun
+- `claudia akun tambah|daftar|login|jeda|lanjut|hapus|urutan`; login manual `claude auth login --claudeai` dengan `stdio: inherit`.
+- `GET /api/accounts` (tanpa email lengkap di log), sakelar autoSwitch di Pengaturan; doctor memeriksa tiap akun.
+- **Terima bila:** dua akun terdaftar dari CLI; daftar akun tampil di Ruang mesin → Pengaturan.
+
+---
+
 ## Templat tiket baru
 
 ```

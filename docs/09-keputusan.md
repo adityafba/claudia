@@ -41,3 +41,14 @@ Fitur macOS (izin, Login Items, notifikasi dengan tombol, Keychain) paling andal
 
 ### ADR-09 — Satu instalasi untuk satu orang
 Akun langganan Claude bersifat pribadi. **Keputusan:** tidak ada multi-tenant; persona = peran pemilik yang sama.
+
+### ADR-10 — Multi-akun Claude lewat `CLAUDE_CONFIG_DIR` per akun, bukan token di env
+Pemilik bisa punya lebih dari satu langganan Claude; kuota satu akun bisa habis di tengah jadwal. Orca (agent IDE) memecahkan ini
+tanpa memegang token: satu folder konfigurasi per akun, login resmi `claude auth login` di folder itu, dan hanya **path** yang
+diberikan ke proses anak (lihat `10-akun-claude.md`).
+**Keputusan:** Claudia meniru pola itu. Folder `accounts/claude/<id>/home` (0700) per akun, tabel `claude_accounts` tanpa kolom
+rahasia, env auth warisan dibuang sebelum spawn, batas limit dibaca dari event `stream-json` bertipe, bukan regex prosa.
+Pindah akun otomatis saat kuota habis **mati bawaan** (`accounts.autoSwitch`), dinyalakan pemilik secara sadar.
+**Konsekuensi:** token tetap dikelola Claude Code (Keychain), memenuhi invarian 5 dan 7. `--resume` wajib memakai akun yang sama.
+Run fase `approved` tetap tidak pernah diulang otomatis, termasuk di akun lain (invarian 2). Perlu diuji di Mac mini: daemon
+LaunchAgent bisa membaca login Keychain.
