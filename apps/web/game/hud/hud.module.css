@@ -641,7 +641,8 @@
 /* ---------- HP ---------- */
 @media (max-width: 640px) {
   .topLeft {
-    top: var(--space-3);
+    /* Di bawah baris energi/koneksi/jeda supaya pemilih persona tidak tertimpa. */
+    top: calc(var(--space-3) + 48px);
     left: var(--space-3);
     right: var(--space-3);
     max-width: none;
