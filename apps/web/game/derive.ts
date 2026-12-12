@@ -276,6 +276,9 @@ export const RUN_STATUS_TEXT: Readonly<Record<string, string>> = {
 /** Baris dari `GET /api/runs?limit=` yang dipakai log ringkas. */
 export interface RecentRun {
   id: number;
+  title?: string;
+  phase?: string;
+  source?: string;
   persona_id: string;
   job_id: string | null;
   prompt: string;
@@ -335,7 +338,7 @@ export function missionLogLines(
       key: `r${r.id}`,
       runId: r.id,
       who: name(r.persona_id),
-      text: `${clip(jobTitle(r.persona_id, r.job_id) ?? r.prompt, 80)} — ${RUN_STATUS_TEXT[r.status] ?? r.status}`,
+      text: `${clip(r.phase === "approved" || r.source === "approval" ? r.title || "Lanjutan setelah izin" : jobTitle(r.persona_id, r.job_id) ?? r.title ?? r.prompt, 80)} — ${RUN_STATUS_TEXT[r.status] ?? r.status}`,
       source: "run",
       status: r.status,
     }));

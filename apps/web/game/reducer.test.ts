@@ -4,6 +4,15 @@ import { galaxyFixture } from "./fixtures.test-util";
 
 const NOW = "2026-12-11T07:00:00.000Z";
 
+it("judul dan fase lanjutan dipertahankan hingga transmisi selesai", () => {
+  const title = "Lanjutan setelah izin: Kirim nilai";
+  const next = applyEvent(galaxyFixture(), { type: "run.started", data: { id: 50, personaId: "dosen", jobId: "input-nilai", phase: "approved", source: "approval", title } })!;
+  expect(next.activeRuns.find((r) => r.id === 50)).toMatchObject({ title, phase: "approved" });
+  const finished = { type: "run.finished", data: { id: 50, personaId: "dosen", status: "succeeded" } } as const;
+  expect(describeEvent(next, finished)?.text).toContain(title);
+  expect(describeEvent({ ...next, activeRuns: [] }, finished, { titleForRun: () => title })?.text).toContain(title);
+});
+
 describe("applyEvent", () => {
   it("null tetap null", () => {
     expect(applyEvent(null, { type: "worker.resumed", data: {} })).toBeNull();

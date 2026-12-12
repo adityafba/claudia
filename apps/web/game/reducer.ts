@@ -8,7 +8,7 @@ export type StepKind = "teks" | "tool" | "hasil" | "error" | "sistem";
 
 /** Event dari daemon. Bentuk `data` mengikuti tabel event di `docs/02-api.md`. */
 export type GalaxyEvent =
-  | { type: "run.started"; data: { id: number; personaId: string; jobId?: string | null; stationIds?: string[]; source?: string } }
+  | { type: "run.started"; data: { id: number; personaId: string; jobId?: string | null; stationIds?: string[]; source?: string; phase?: ActiveRun["phase"]; title?: string } }
   | { type: "run.step"; data: { id: number; kind: StepKind | string; text: string } }
   | { type: "run.finished"; data: { id: number; status: string; personaId: string } }
   | { type: "approval.created"; data: { id: number; personaId: string; action: string; expiresAt: string } }
@@ -40,6 +40,7 @@ export interface ApplyContext {
    * Store mengingatnya dari `run.started`.
    */
   jobIdForRun?: (runId: number) => string | null | undefined;
+  titleForRun?: (runId: number) => string | undefined;
 }
 
 const SESSIONS: readonly StationSession[] = ["active", "expired", "error", "unknown"];
@@ -67,7 +68,8 @@ export function applyEvent(galaxy: Galaxy | null, event: GalaxyEvent, ctx: Apply
         agent: null,
         stationIds: d.stationIds ?? [],
         startedAt: now,
-        phase: "normal",
+        phase: d.phase ?? (d.source === "approval" ? "approved" : "normal"),
+        ...(d.title ? { title: d.title } : {}),
         medianDurationMs: job?.medianDurationMs ?? null,
       };
       const personas =
@@ -181,7 +183,9 @@ export function describeEvent(galaxy: Galaxy | null, event: GalaxyEvent, ctx: Ap
       const entry = RUN_FINISHED[d.status];
       if (!entry) return null;
       const jobId = galaxy?.activeRuns.find((r) => r.id === d.id)?.jobId ?? ctx.jobIdForRun?.(d.id) ?? null;
-      const jobTitle = galaxy && jobId ? findJob(galaxy, d.personaId, jobId)?.title : undefined;
+      const active = galaxy?.activeRuns.find((r) => r.id === d.id);
+      const title = active?.title ?? ctx.titleForRun?.(d.id);
+      const jobTitle = title?.startsWith("Lanjutan setelah izin") ? title : galaxy && jobId ? findJob(galaxy, d.personaId, jobId)?.title : undefined;
       const who = personaName(galaxy, d.personaId);
       return { text: `${entry.verb} — ${jobTitle ? `${who}: ${jobTitle}` : who}`, kind: entry.kind };
     }

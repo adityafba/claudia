@@ -16,6 +16,13 @@ import {
 import { galaxyFixture } from "./fixtures.test-util";
 import type { Galaxy, GalaxyPersona } from "./types";
 
+it("HUD memakai judul lanjutan untuk run approved maupun sumber approval", () => {
+  const base = { id: 100, persona_id: "dosen", job_id: "input-nilai", prompt: "Keputusan pemilik internal", status: "succeeded", title: "Lanjutan setelah izin: Kirim nilai" };
+  for (const flags of [{ phase: "approved" }, { source: "approval" }]) {
+    expect(missionLogLines({}, [{ ...base, ...flags }], galaxyFixture())[0]!.text).toBe(`${base.title} — Selesai`);
+  }
+});
+
 function persona(id: string, name = id): GalaxyPersona {
   return { id, name, rolePack: "umum", ok: true, agents: [], jobs: [], stations: [], knowledgeCount: 0 };
 }

@@ -70,7 +70,7 @@ export function ListView({ galaxy, nowMs }: { galaxy: Galaxy; nowMs: number }) {
               {galaxy.activeRuns.map((r) => (
                 <li key={r.id}>
                   <span>
-                    {personaName(r.personaId)}: {jobTitle(r.personaId, r.jobId)}
+                    {personaName(r.personaId)}: {r.phase === "approved" || r.title?.startsWith("Lanjutan setelah izin") ? r.title || "Lanjutan setelah izin" : jobTitle(r.personaId, r.jobId)}
                   </span>
                   <span className={styles.listMeta}>
                     {elapsedText(r.startedAt, nowMs)}

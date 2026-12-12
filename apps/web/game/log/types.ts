@@ -2,6 +2,7 @@ export type StepKind = "teks" | "tool" | "hasil" | "error" | "sistem" | string;
 
 export interface RunListItemDto {
   id: number;
+  title?: string;
   persona_id: string;
   job_id: string | null;
   source: string;

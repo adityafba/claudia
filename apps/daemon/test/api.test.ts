@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import {
   initHome, updateConfig, getRolePack, mergeWithPack, writePersona, enqueueRun, claimNextRun, Worker, Scheduler,
+  transition, requestApproval, decideApproval, getRun, runTitle, markExecuting, markExecuted, events,
   type DB, type Config,
 } from "@claudia/core";
 import { buildServer } from "../src/server.js";
@@ -22,6 +23,36 @@ beforeAll(() => {
 });
 
 describe("API daemon", () => {
+  it("judul lanjutan konsisten di daftar, detail, galaxy dan event; hanya aksi yang diizinkan", async () => {
+    const parent = enqueueRun(db, { personaId: "dosen", source: "manual", prompt: "Kirim laporan" });
+    transition(db, parent.id, "running");
+    const a = await requestApproval(db, { runId: parent.id, action: "Kirim laporan", summary: "Uji", ttlHours: 24 });
+    const b = await requestApproval(db, { runId: parent.id, action: "Simpan arsip", summary: "Uji", ttlHours: 24 });
+    const rejected = await requestApproval(db, { runId: parent.id, action: "Hapus arsip", summary: "Uji", ttlHours: 24 });
+    transition(db, parent.id, "waiting_approval");
+    decideApproval(db, a.id, "approved", "uji");
+    decideApproval(db, b.id, "approved", "uji");
+    const { resumeRunId } = decideApproval(db, rejected.id, "rejected", "uji");
+    const title = "Lanjutan setelah izin: Kirim laporan; Simpan arsip";
+    const detail = (await app.inject({ url: `/api/runs/${resumeRunId}`, headers: auth })).json();
+    expect(detail.run.title).toBe(title);
+    expect(detail.run.prompt).toContain("Keputusan pemilik");
+    const runs = (await app.inject({ url: "/api/runs", headers: auth })).json();
+    expect(runs.find((r: { id: number }) => r.id === resumeRunId).title).toBe(title);
+    const seen: unknown[] = [];
+    const off = events.on((e) => { if (e.type === "run.started") seen.push(e.data); });
+    try { transition(db, resumeRunId!, "running"); } finally { off(); }
+    expect(seen).toEqual([expect.objectContaining({ id: resumeRunId, title, phase: "approved", source: "approval" })]);
+    const galaxy = (await app.inject({ url: "/api/galaxy", headers: auth })).json();
+    expect(galaxy.activeRuns.find((r: { id: number }) => r.id === resumeRunId).title).toBe(title);
+    markExecuting(db, a.id);
+    markExecuted(db, a.id);
+    markExecuting(db, b.id);
+    expect(runTitle(db, getRun(db, resumeRunId!)!)).toBe(title); // executed + uncertain tetap terbaca
+    expect(runTitle(db, { ...parent, phase: "approved", parent_run_id: null })).toBe("Lanjutan setelah izin");
+    expect(runTitle(db, { ...parent, source: "approval", parent_run_id: parent.id })).toBe(title);
+    transition(db, resumeRunId!, "succeeded");
+  });
   it("menolak tanpa token, health terbuka", async () => {
     expect((await app.inject({ url: "/api/overview" })).statusCode).toBe(401);
     expect((await app.inject({ url: "/api/overview", headers: { authorization: "Bearer salah" } })).statusCode).toBe(401);

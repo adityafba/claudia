@@ -6,7 +6,7 @@ import type { Config } from "./config.js";
 import { listPersonaIds, loadPersona, personaDir } from "./persona/store.js";
 import type { PersonaSpec } from "./persona/schema.js";
 import { describeCron } from "./schedule.js";
-import { stationIdsFor, usageSince, type RunRow } from "./runs/repo.js";
+import { stationIdsFor, usageSince, runTitle, type RunRow } from "./runs/repo.js";
 import { PAUSE_KEY } from "./runner/execute.js";
 
 /** Setelah kuota Claude habis (`quota.limited_at`), energi dipaksa rendah selama jendela ini. */
@@ -48,6 +48,7 @@ export interface Galaxy {
   personas: GalaxyPersona[];
   activeRuns: {
     id: number;
+    title: string;
     personaId: string;
     jobId: string | null;
     agent: string | null;
@@ -225,13 +226,14 @@ export function buildGalaxy(db: DB, config: Config, now: Date = new Date()): Gal
   const activeRuns = (
     db
       .prepare(
-        `SELECT r.id, r.persona_id, r.job_id, r.started_at, r.phase, j.agent
+        `SELECT r.*, j.agent
          FROM runs r LEFT JOIN jobs j ON j.persona_id = r.persona_id AND j.id = r.job_id
          WHERE r.status = 'running' ORDER BY r.id`,
       )
-      .all() as (Pick<RunRow, "id" | "persona_id" | "job_id" | "started_at" | "phase"> & { agent: string | null })[]
+      .all() as unknown as (RunRow & { agent: string | null })[]
   ).map((r) => ({
     id: r.id,
+    title: runTitle(db, r),
     personaId: r.persona_id,
     jobId: r.job_id,
     agent: r.agent ?? null,

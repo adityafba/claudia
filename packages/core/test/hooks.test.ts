@@ -87,7 +87,7 @@ describe("pemicu core", () => {
       const claimed = claimNextRun(db, 1)!;
       expect(seen).toContainEqual({
         type: "run.started",
-        data: { id: claimed.id, personaId: "bot", jobId: "issue", stationIds: [], source: "event" },
+        data: { id: claimed.id, personaId: "bot", jobId: "issue", stationIds: [], source: "event", phase: "normal", title: claimed.prompt.replace(/\s+/g, " ").trim() },
       });
       const done = await executeRun({ db, config, runClaudeImpl: async (inv) => {
         expect(inv.disallowedTools).toContain("mcp__playwright-sensitif__browser_click");

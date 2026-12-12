@@ -151,7 +151,7 @@ describe("buildGalaxy", () => {
 
     const g = buildGalaxy(db, config, new Date());
     expect(g.activeRuns).toEqual([
-      { id: run.id, personaId: "dosen", jobId: "input-nilai", agent: "asisten-nilai", stationIds: ["siakad"], startedAt: expect.any(String), phase: "normal" },
+      { id: run.id, title: "x", personaId: "dosen", jobId: "input-nilai", agent: "asisten-nilai", stationIds: ["siakad"], startedAt: expect.any(String), phase: "normal" },
     ]);
     expect(g.pendingApprovals).toHaveLength(1);
     expect(g.pendingApprovals[0]).toEqual({
