@@ -53,7 +53,10 @@ export interface GalaxyState {
   /** Transmisi yang tampil, terlama di depan (maks 3). */
   transmissions: Transmission[];
   prefs: Prefs;
+  /** True selama momen keputusan (L4) terbuka: peta/adegan wajib menghentikan semua gerak dan meredup. */
+  decisionOpen: boolean;
 
+  setDecisionOpen(open: boolean): void;
   setGalaxy(galaxy: Galaxy): void;
   refreshGalaxy(): Promise<void>;
   setConnection(connection: Connection): void;
@@ -160,6 +163,11 @@ function initializer(deps: StoreDeps = {}): StateCreator<GalaxyState> {
       steps: {},
       transmissions: [],
       prefs: { ...DEFAULT_PREFS },
+      decisionOpen: false,
+
+      setDecisionOpen(open) {
+        if (get().decisionOpen !== open) set({ decisionOpen: open });
+      },
 
       setGalaxy(galaxy) {
         rememberRuns(galaxy);
