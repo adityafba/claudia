@@ -73,6 +73,7 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 | POST | `/api/settings/telegram-token` | `{token}` → Keychain |
 | POST | `/api/auth/set-pin` | `{pin, oldPin?}` (hanya dari server web, bukan proxy) |
 | POST | `/api/auth/verify-pin` | `{pin}` → `{ok, sessionSecret?}` |
+| POST | `/api/auth/local-session` (server **web**, bukan daemon) | `{token}` atau form `token=` → cookie sesi. Token sekali pakai dari `$CLAUDIA_HOME/.local-session` (0600, umur ≤ 30 detik, dihapus saat dibaca) yang ditulis Claudia.app |
 | GET | `/api/doctor` | `{checks[{id,title,status,detail,fix,canFix}], summary}` |
 | POST | `/api/doctor/fix` | `{results[]}` |
 | POST | `/api/worker/pause` · `/api/worker/resume` | `{reason?}` |
