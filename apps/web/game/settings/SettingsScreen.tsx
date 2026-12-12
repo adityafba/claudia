@@ -25,6 +25,7 @@ import {
 import { HooksSection } from "./HooksSection";
 import type { ImportSourceDto, SettingsDto } from "./types";
 import { UpdateSection } from "./UpdateSection";
+import { RemoteSection } from "./RemoteSection";
 import styles from "./settings.module.css";
 
 const ANCHORS = [
@@ -37,6 +38,7 @@ const ANCHORS = [
   { id: "impor", label: "Impor" },
   { id: "tampilan", label: "Tampilan" },
   { id: "keamanan", label: "Keamanan" },
+  { id: "komputer-jauh", label: "Komputer jarak jauh" },
 ] as const;
 
 export function SettingsScreen() {
@@ -754,6 +756,8 @@ export function SettingsScreen() {
               />
             </div>
           </Panel>
+
+          <RemoteSection />
 
           {/* 9. KEAMANAN */}
           <Panel as="section" id="keamanan" className={styles.section} aria-labelledby="sec-keamanan">

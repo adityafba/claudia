@@ -293,3 +293,16 @@ export async function fetchDaemon<T>(
   if (!res.ok) return { ok: false, status: res.status, error: data.error ?? `HTTP ${res.status}` };
   return { ok: true, status: res.status, data };
 }
+
+export function remoteCheckLabel(status: string): string {
+  return status === "ok" ? "Siap" : status === "skip" ? "Belum diperiksa" : "Perlu diperiksa";
+}
+
+/** Hanya deep link panel izin yang dikenal, jangan meneruskan URL bebas dari API. */
+export function remoteSettingsLink(fix?: string): string | null {
+  return fix && [
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+    "x-apple.systempreferences:com.apple.Sharing-Settings.extension",
+  ].includes(fix) ? fix : null;
+}

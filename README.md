@@ -14,6 +14,8 @@ Claudia mewawancarai pemiliknya, lalu menyusun persona, kru (agent), aturan, log
   (web, Telegram, notifikasi Mac).
 - **Bot** — misi bisa dibangunkan kejadian luar lewat webhook bertanda tangan (GitHub, formulir, layanan lain).
 - **Banyak akun Claude** — pindah akun otomatis saat kuota habis (opsional), tanpa Claudia pernah memegang token.
+- **Sesi interaktif** — buka Claude di Terminal/Orca dari planet untuk aplikasi desktop dan login manual di Mac mini;
+  akses jauh lewat Screen Sharing melalui Tailscale. Computer use mati bawaan dan selalu diblokir pada misi otomatis.
 - **Impor persona** dari Hermes Agent, OpenClaw, atau subagent Claude Code; rahasia dan riwayat chat tidak ikut.
 - **Pembaruan satu klik** — diuji di folder terpisah dulu, kembali otomatis ke versi lama bila gagal.
 - **Pengaturan mudah** untuk semua fitur dalam bahasa sehari-hari; Ruang mesin untuk yang teknis.

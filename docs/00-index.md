@@ -13,6 +13,7 @@
 | 09 | [Keputusan arsitektur](09-keputusan.md) | ADR: kenapa begini, bukan begitu |
 | 10 | [Multi-akun Claude](10-akun-claude.md) | Riset cara Orca mengelola login agent + desain akun Claude ganda untuk Claudia |
 | 11 | [Rencana produk](11-rencana-produk.md) | Daftar induk semua fitur dan langkah rilis sampai siap dipasang |
+| 12 | [Sesi interaktif](12-sesi-interaktif.md) | Fakta computer use, akun Terminal/Orca, aplikasi yang diizinkan dan akses jauh |
 
 PRD lengkap ada di Claude Docs ("PRD Claudia — framework otomasi kerja berbasis Claude Code").
 

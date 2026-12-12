@@ -65,3 +65,18 @@ add-on dan tunduk pada approval seperti aksi tulis lain.
 **Konsekuensi:** daemon tetap hanya di `127.0.0.1` (invarian 8); pengirim di internet butuh `tailscale funnel` yang
 dinyalakan pemilik secara sadar untuk path `/hooks/` saja. Prompt injection dari muatan tidak bisa melewati approval karena
 approval ditegakkan lewat daftar tool (invarian 1).
+
+### ADR-12 — Computer use hanya dalam sesi interaktif milik pemilik
+
+PRD merakit Playwright untuk browser, computer use untuk aplikasi desktop, dan Orca sebagai kokpit. MCP bawaan
+`computer-use` Claude Code hanya tersedia dalam sesi interaktif dengan login claude.ai yang memenuhi syarat;
+nama server dicadangkan dan tidak dapat diganti definisi stdio dalam `.mcp.json`.
+**Keputusan:** persona menyimpan `policy.computer_use` (mati bawaan, daftar aplikasi). Generator menulis deny saat mati,
+ask saat aktif, serta aturan aplikasi; pemilik tetap mengaktifkan server lewat `/mcp` dan menyetujui aplikasi per sesi.
+Semua headless memakai `--disallowedTools` untuk seluruh server computer use, juga fase approved dan interview.
+Sesi dibuka melalui API/CLI/tombol web dengan env bersih dan akun yang dipilih `pickAccount`, tanpa token.
+Akun Claudia terkelola selalu dibuka di Terminal karena env per sesi Orca belum terverifikasi; Orca hanya untuk
+akun sistem setelah status akun host dipastikan. Kegagalan balasan launch Orca tidak diulang otomatis.
+**Konsekuensi:** daftar aplikasi bukan sandbox OS; dialog per aplikasi Claude tetap keputusan pemilik. Status remote
+hanya membaca layanan dan memberi petunjuk izin; tidak mengaktifkan Screen Sharing/Tailscale. Fakta, batas versi,
+ketidakpastian dan kontrak peluncur dicatat di [dokumen 12](12-sesi-interaktif.md).

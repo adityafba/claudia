@@ -25,8 +25,16 @@ Dokumentasi dibaca langsung dari URL resmi `.md` setelah Firecrawl CLI tidak ter
 
 - `policy.computer_use: { enabled: false, apps: [] }` adalah sumber kebenaran di `persona.yaml`; aktif wajib punya daftar aplikasi. Generator menulis aturan singkat dan metadata interaktif di `.claude/settings.json`. Saat mati, `permissions.deny` memblokir pola server; saat aktif, `permissions.ask` tetap meminta persetujuan. Pengaktifan server tetap manual lewat `/mcp`, tanpa menulis `~/.claude`.
 - Semua run headless (`normal`, `dry`, `approved`, termasuk approval none) selalu menolak pola computer use melalui `--disallowedTools`. Jadwal dan interview tidak boleh bergantung pada desktop; browser memakai Playwright.
-- `openInteractiveSession()` memuat persona, memilih akun sesuai `accounts.autoSwitch`, membangun `claudeEnv()` bersih, dan hanya membawa nama/path yang diperlukan ke peluncur. Tidak membaca token. Akun terkelola yang tidak layak tidak boleh diam-diam jatuh ke akun sistem.
+- `openInteractiveSession()` memuat persona, memilih akun sesuai `accounts.autoSwitch`, menyegarkan file turunan lewat `writePersona()` agar aturan juga berlaku pada persona lama, membangun `claudeEnv()` bersih, dan hanya membawa nama/path yang diperlukan ke peluncur. Tidak membaca token. Akun terkelola yang tidak layak tidak boleh diam-diam jatuh ke akun sistem.
 - Terminal Mac memakai `.command` sementara mode 0700 dengan `cd` dan `exec env -i … claude`, tanpa nilai auth/rahasia. Script menghapus dirinya sesaat sebelum `exec`; cleanup cadangan menghapus file bila tidak pernah dibuka. Tidak menghapus file segera setelah `open`, karena Terminal membacanya secara asinkron.
 - Orca mendaftarkan folder sekali, lalu membuka CLI di folder itu. Akun terkelola Claudia, akun Orca non-sistem, atau status akun yang tidak dapat dibaca dialihkan ke Terminal dengan alasan. Kegagalan balasan peluncuran Orca tidak diulang otomatis karena mungkin sudah membuka sesi.
 - API sesi dilindungi token/proxy yang sama; audit `session.opened` hanya persona, jalur, dan id akun. UI menjelaskan bahwa sesi dan login situs berlangsung di Mac mini; akses jauh memakai Screen Sharing melalui Tailscale.
 - Status remote hanya membaca Screen Sharing, Tailscale Running + serve ke 127.0.0.1:3737, versi Claude, dan petunjuk izin. Tidak mengaktifkan layanan, mengubah `pmset`, Tailscale, atau membuka port jaringan.
+
+## Bukti implementasi
+
+Gate `build:core`, `test` (129 core + 60 daemon), `typecheck`, web test (203 + satu tes script), dan web build lulus.
+Tes launcher memakai implementasi terinjeksi; satu tes mengeksekusi `.command` dengan binary palsu untuk membuktikan
+env Terminal dibersihkan dan script terhapus. Tes terpisah memeriksa blokir semua fase, schema/referensi, settings
+generator, fallback akun Orca, pendaftaran folder sekali, balasan launch ambigu, route, dan helper UI.
+Swift tidak diubah. Bukti layar dan langkah uji Mac mini tercantum di [pengujian](08-pengujian.md#screenshot-ui).

@@ -203,6 +203,18 @@ Gerbang: pemilik mendapat perbaikan bug dengan satu klik, aman: gagal di mana pu
 
 ---
 
+## Fase I — Sesi interaktif, computer use, dan remote
+
+Rincian fakta dan batas platform: [12-sesi-interaktif.md](12-sesi-interaktif.md), ADR-12.
+
+| Tiket | Hasil | Status |
+| --- | --- | --- |
+| I1 | Fakta resmi/lokal; policy desktop mati bawaan, daftar aplikasi, generator dan blokir headless pada semua fase | Selesai; inventaris tool sesi tetap pemeriksaan manual |
+| I2 | Peluncur Terminal/Orca terinjeksi, akun bersih, audit, API dan `claudia sesi` | Selesai; Orca akun terkelola fallback Terminal |
+| I3 | Menu Sesi interaktif di planet, editor aplikasi di Aturan, status komputer jarak jauh di Pengaturan | Selesai |
+| I4 | Doctor read-only, tes core/daemon/web dan bukti layar | Selesai; uji Mac mini di checklist tetap terbuka |
+| I5 | Uji manual computer use, izin terminal, akun dan Screen Sharing lewat Tailscale pada Mac mini asli | Belum; wajib pemilik membuka sesi dan menyetujui aplikasi |
+
 ## Templat tiket baru
 
 ```

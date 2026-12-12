@@ -9,6 +9,8 @@ import { ArchiveTab } from "./ArchiveTab";
 import { MissionTab, StationTab } from "./Actions";
 import { moveTab, TABS, type PlanetTab } from "./helpers";
 import { RulesText } from "./RulesText";
+import { SessionMenu } from "./SessionMenu";
+import { ComputerUseEditor } from "./ComputerUseEditor";
 import type { PersonaDetail } from "./types";
 import styles from "./planet.module.css";
 
@@ -45,8 +47,10 @@ export function PlanetScreen({ id }: { id: string }) {
     <header className={styles.header}>
       <Link href="/peta" className={styles.back}>← Peta</Link>
       <Logo size={28} />
+      <SessionMenu key={id} id={id} />
       <ConnectionIndicator />
     </header>
+    <p className={styles.sessionHint}>Aplikasi desktop dan login situs berlangsung di sesi ini pada Mac mini; dari jauh, gunakan Screen Sharing.</p>
     <div className={styles.layout}>
       <section className={styles.world} aria-labelledby="planet-name">
         <div className={styles.scene} aria-hidden="true">
@@ -89,6 +93,7 @@ export function PlanetScreen({ id }: { id: string }) {
           {persona && tab === "Arsip" && <ArchiveTab id={id} />}
           {persona && tab === "Stasiun" && <StationTab stations={persona.stations} />}
           {persona && tab === "Aturan" && <><h2>Aturan planet</h2><div className={styles.rules}>
+            {detail?.spec && <ComputerUseEditor key={id} id={id} spec={detail.spec} onSaved={reload} />}
             {detail && !detail.files["rules/aturan.md"] && <p>Belum ada aturan tertulis.</p>}
             <RulesText source={detail?.files["rules/aturan.md"] ?? ""} />
           </div><Link href={`/mesin/persona/${encodeURIComponent(id)}`}>Ubah di Ruang mesin →</Link></>}

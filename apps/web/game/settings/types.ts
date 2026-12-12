@@ -98,3 +98,9 @@ export interface ImportSourceDto {
     skills: number;
   };
 }
+
+export interface RemoteStatusDto {
+  orcaAvailable: boolean;
+  computerUseEnabled: boolean;
+  checks: { id: string; title: string; status: "ok" | "warn" | "fail" | "skip"; detail: string; fix?: string }[];
+}
