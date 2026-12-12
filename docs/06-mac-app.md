@@ -87,7 +87,7 @@ Gerakan mengikuti Reduce Motion. Panduan muncul sekali (UserDefaults), bisa dibu
 | 5 | Izin Mac | **Accessibility**: `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt: true])`; **Screen Recording**: `CGRequestScreenCaptureAccess()` + cek `CGPreflightScreenCaptureAccess()`; **Screen Sharing**: buka `x-apple.systempreferences:com.apple.Sharing-Settings.extension` | centang hijau otomatis |
 | 6 | Mac sebagai server | petunjuk `sudo pmset -a sleep 0 disksleep 0 womp 1`, tombol Salin; tidak menjalankan perintah | pemilik mengatur sendiri |
 | 7 | Remote | deteksi Tailscale.app; tombol buka; tampilkan `tailscale serve --bg <webPort>` tanpa menjalankannya | aplikasi terdeteksi; sambungan diatur sendiri |
-| 8 | Kanal chat | buka `/mesin/pengaturan` untuk token Telegram dan /start; tampilan QR WhatsApp belum ada | diatur pemilik di web |
+| 8 | Kanal chat | buka `/pengaturan#kanal`: pindai QR WhatsApp, atau isi token Telegram dan /start | diatur pemilik di web |
 | 9 | PIN | buka `/login` untuk setup PIN, atau Pengaturan untuk mengganti PIN | — |
 | 10 | "Ceritakan pekerjaanmu" | buka jendela utama di `/persona-baru` | — |
 

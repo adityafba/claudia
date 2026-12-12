@@ -36,9 +36,10 @@ Gerbang: `install.sh` bersih di Mac baru < 30 menit, `claudia doctor` tanpa "gag
 - **Terima bila:** tes koneksi dari menu Add-on lulus untuk minimal satu provider dengan akun Pro.
 
 ### A6 — WhatsApp (opsional)
-- **Belum:** endpoint `GET /api/channels/whatsapp/qr` dan tampilan QR di web UI belum dibuat. QR hanya tersimpan di
-  `kv whatsapp.qr`, jadi pemilik belum bisa menyambungkan WhatsApp.
-- Setelah itu: `claudia channel whatsapp-install`, aktifkan, scan QR, uji pesan + keputusan lewat teks.
+- **Selesai di kode (diuji dengan Baileys tiruan):** `GET /api/channels/whatsapp/qr`, sambungkan/putuskan, QR tampil di
+  Pengaturan (Rasi dan Ruang mesin) dan berganti lewat SSE `channel.whatsapp`.
+- **Belum, wajib HP asli:** `claudia channel whatsapp-install`, pindai QR, uji pesan + keputusan lewat teks
+  (checklist di `08-pengujian.md`).
 
 ---
 
