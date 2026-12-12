@@ -274,7 +274,6 @@ async function jalankanSkenario(d, sk, maksGiliran, catat) {
   const tanya = {};
   const turns = [];
   let terlampir = false;
-  let galat = null;
   try {
     let detail = await lihat();
     let lastStage = detail.stages.length;
@@ -319,8 +318,7 @@ async function jalankanSkenario(d, sk, maksGiliran, catat) {
     const butirUji = nilai(sk, { turns, lastStage, summaries: detail.summaries, roles: detail.state.roles, spec, knowledge });
     return { id: sk.id, nama: sk.nama, butir: butirUji, giliranPemilik: turns.length, ...pemakaian(d.home, iv.id), mutu };
   } catch (e) {
-    galat = e.message;
-    return { id: sk.id, nama: sk.nama, butir: [butir("Skenario berjalan", false, galat)], giliranPemilik: turns.length, ...pemakaian(d.home, iv.id), mutu: null };
+    return { id: sk.id, nama: sk.nama, butir: [butir("Skenario berjalan", false, e.message)], giliranPemilik: turns.length, ...pemakaian(d.home, iv.id), mutu: null };
   }
 }
 
