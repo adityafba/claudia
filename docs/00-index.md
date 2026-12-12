@@ -19,7 +19,7 @@ PRD lengkap ada di Claude Docs ("PRD Claudia — framework otomasi kerja berbasi
 
 ## Urutan kerja yang disarankan
 
-1. Jalankan `pnpm install && pnpm build && pnpm test` — harus 42 tes lulus.
+1. Jalankan `pnpm install && pnpm build && pnpm test` — semua tes harus lulus.
 2. Kerjakan **Fase A** di roadmap (verifikasi di Mac mini) sebelum menambah fitur.
 3. Lanjut **Fase B** (API untuk Rasi), lalu **Fase C** (UI Rasi), lalu **Fase D** (Claudia.app).
 
