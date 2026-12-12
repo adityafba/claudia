@@ -14,8 +14,8 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | C6 | Planet: misi, kru, arsip, stasiun, aturan | Selesai |
 | C7 | Pembuatan persona (interview bergaya game) | Selesai |
 | C8 | Kru, Arsip (cari teks penuh), Log misi + penggeser waktu | Selesai |
-| C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Dikerjakan |
-| C10 | Suara (mati bawaan) | Dikerjakan |
+| C9 | Versi HP + aksesibilitas (Lighthouse ≥ 90) | Selesai (aksesibilitas 100 di semua rute) |
+| C10 | Suara (mati bawaan) | Selesai |
 | C11 | **Pengaturan mudah** di Rasi untuk semua fitur (profil, energi, akun, kanal chat, pemicu, pembaruan, impor, tampilan, PIN) | Selesai |
 | Desain | Design pass seluruh layar (web + app Mac) oleh Antigravity gemini-4-neon, material ala Apple, Ruang mesin bertema gelap | Selesai (kontras 33/33 ≥ 4.5:1) |
 | Merek | Logo bintang + orbit, favicon, footer "Claudia by a.f.b.a" di semua layar, ikon app Mac | Selesai (ikon app di Fase D) |
@@ -32,7 +32,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Installer Terminal | `install.sh` idempoten (Node via fnm, pnpm terkunci lewat corepack, layanan launchd) | Diperbaiki; diuji ulang di akhir |
 | Installer `.dmg` | `Claudia.app` berisi runtime Node + app; tanpa Developer ID → ditandatangani ad-hoc (klik kanan → Buka) | Build percobaan lulus (100 MB); build final setelah C9–C10 |
 | README | Cara pasang (dmg, Terminal, dan **prompt agent** siap tempel untuk Claude Code/Codex), cara update, cara impor persona | Selesai (alamat repo GitHub menunggu pemilik) |
-| Uji di mesin ini | Impor persona Hermes + subagent Claude ke rumah uji; alur penuh dengan Claude palsu; `/cek` | Di akhir |
+| Uji di mesin ini | Impor persona Hermes + subagent Claude ke rumah uji; alur penuh dengan Claude palsu; `/cek` | `/cek` lulus; E2E akhir dikerjakan |
 
 ## Butuh tindakan pemilik
 
