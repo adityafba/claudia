@@ -7,10 +7,12 @@
   --color-line-faint: rgba(160,180,220,0.10);
   --color-line-soft: rgba(160,180,220,0.22);
   --color-line-strong: rgba(160,180,220,0.45);
+  --color-line-hairline: rgba(232,236,246,0.09);
   --color-text-primary: #e8ecf6;
   --color-text-secondary: #9aa6c2;
-  --color-text-muted: #66728f;
+  --color-text-muted: #7e8ba8;
   --color-text-on-gold: #1a1203;
+  --color-text-on-teal: #041614;
   --color-star: #fff6e0;
   --color-gold-300: #f7d58c;
   --color-gold-500: #f2b544;
@@ -53,9 +55,14 @@
   --radius-lg: 20px;
   --radius-pill: 999px;
   --panel-background: rgba(17,23,41,0.72);
+  --panel-surface-elevated: rgba(26,34,56,0.78);
+  --panel-surface-subtle: rgba(10,14,26,0.76);
   --panel-border: rgba(160,180,220,0.18);
+  --panel-highlight: rgba(255,255,255,0.08);
   --panel-blur: 18px;
+  --panel-saturate: 140%;
   --panel-shadow: 0 20px 60px rgba(0,0,0,0.45);
+  --panel-shadow-sm: 0 6px 20px rgba(0,0,0,0.32);
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --motion-fast: 160ms;

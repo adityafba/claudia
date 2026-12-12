@@ -7,7 +7,7 @@ export const SCENE_COLORS = {
   space3: "#1a2238",
   textPrimary: "#e8ecf6",
   textSecondary: "#9aa6c2",
-  textMuted: "#66728f",
+  textMuted: "#7e8ba8",
   star: "#fff6e0",
   gold500: "#f2b544",
   gold300: "#f7d58c",

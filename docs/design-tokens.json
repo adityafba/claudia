@@ -2,8 +2,8 @@
   "$schema": "claudia-design-tokens/1",
   "color": {
     "space": { "0": "#05070d", "1": "#0a0e1a", "2": "#111729", "3": "#1a2238" },
-    "line": { "faint": "rgba(160,180,220,0.10)", "soft": "rgba(160,180,220,0.22)", "strong": "rgba(160,180,220,0.45)" },
-    "text": { "primary": "#e8ecf6", "secondary": "#9aa6c2", "muted": "#66728f", "onGold": "#1a1203" },
+    "line": { "faint": "rgba(160,180,220,0.10)", "soft": "rgba(160,180,220,0.22)", "strong": "rgba(160,180,220,0.45)", "hairline": "rgba(232,236,246,0.09)" },
+    "text": { "primary": "#e8ecf6", "secondary": "#9aa6c2", "muted": "#7e8ba8", "onGold": "#1a1203", "onTeal": "#041614" },
     "star": "#fff6e0",
     "gold": { "500": "#f2b544", "300": "#f7d58c", "glow": "rgba(242,181,68,0.35)" },
     "teal": { "500": "#3ed6c4", "300": "#8ee9de", "glow": "rgba(62,214,196,0.30)" },
@@ -27,9 +27,14 @@
   "radius": { "sm": 6, "md": 12, "lg": 20, "pill": 999 },
   "panel": {
     "background": "rgba(17,23,41,0.72)",
+    "surfaceElevated": "rgba(26,34,56,0.78)",
+    "surfaceSubtle": "rgba(10,14,26,0.76)",
     "border": "rgba(160,180,220,0.18)",
+    "highlight": "rgba(255,255,255,0.08)",
     "blur": 18,
-    "shadow": "0 20px 60px rgba(0,0,0,0.45)"
+    "saturate": "140%",
+    "shadow": "0 20px 60px rgba(0,0,0,0.45)",
+    "shadowSm": "0 6px 20px rgba(0,0,0,0.32)"
   },
   "motion": {
     "easeOut": "cubic-bezier(0.16, 1, 0.3, 1)",
