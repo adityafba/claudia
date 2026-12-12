@@ -168,9 +168,11 @@
   border-radius: var(--radius-lg);
   border: 1px solid var(--panel-border);
   background: var(--panel-background);
-  -webkit-backdrop-filter: blur(var(--panel-blur));
-  backdrop-filter: blur(var(--panel-blur));
-  box-shadow: var(--panel-shadow);
+  -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-saturate));
+  box-shadow:
+    inset 0 1px 0 var(--panel-highlight),
+    var(--panel-shadow);
   color: var(--color-text-primary);
   cursor: pointer;
   transition:
@@ -186,17 +188,18 @@
   border-radius: inherit;
   background: radial-gradient(
     circle at 16% 18%,
-    color-mix(in srgb, var(--card-color) 18%, transparent),
-    transparent 62%
+    color-mix(in srgb, var(--card-color) 14%, transparent),
+    transparent 60%
   );
   pointer-events: none;
 }
 .classCard:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--card-color) 65%, var(--color-line-strong));
+  background: var(--panel-surface-elevated);
+  border-color: color-mix(in srgb, var(--card-color) 62%, var(--color-line-strong));
   box-shadow:
-    var(--panel-shadow),
-    0 0 28px color-mix(in srgb, var(--card-color) 20%, transparent);
+    inset 0 1px 0 var(--panel-highlight),
+    var(--panel-shadow);
 }
 .classCard:focus-visible {
   outline: 2px solid var(--color-teal-300);
@@ -204,9 +207,10 @@
 }
 .classCard[data-selected="true"] {
   border-color: var(--card-color);
+  background: var(--panel-surface-elevated);
   box-shadow:
-    var(--panel-shadow),
-    0 0 32px color-mix(in srgb, var(--card-color) 28%, transparent);
+    inset 0 1px 0 var(--panel-highlight),
+    var(--panel-shadow);
 }
 
 .classCardHead {
@@ -783,7 +787,7 @@
 /* ---------- Kartu ringkasan "Benar begini?" ---------- */
 .summaryCard {
   padding: var(--space-5);
-  border-color: color-mix(in srgb, var(--color-gold-500) 45%, var(--panel-border));
+  border-color: color-mix(in srgb, var(--class-color) 48%, var(--panel-border));
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -802,7 +806,7 @@
   font-family: var(--font-display);
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
-  color: var(--color-gold-300);
+  color: var(--color-teal-300);
 }
 
 .summarySubtitle {

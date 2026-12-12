@@ -395,7 +395,7 @@ export function StepDialogue({
                   </span>
                 )}
                 <Button
-                  variant={pendingReviewStage !== null && finished ? "gold" : "primary"}
+                  variant="primary"
                   onClick={() => void handleConfirmSummary()}
                   disabled={savingSummary || !summaryDraft.trim()}
                 >
