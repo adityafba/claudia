@@ -69,7 +69,7 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 ### Pengaturan & pemeliharaan
 | Metode | Path | Body / hasil |
 | --- | --- | --- |
-| GET/PUT | `/api/settings` | lihat `server.ts`; PUT menerima ownerName, defaultPersona, timezone, concurrency, defaultTimeoutSec, approvalTtlHours, telegram/whatsapp enabled + allowlist |
+| GET/PUT | `/api/settings` | lihat `server.ts`; PUT menerima ownerName, defaultPersona, timezone, concurrency, energyBudget24h, defaultTimeoutSec, approvalTtlHours, telegram/whatsapp enabled + allowlist |
 | POST | `/api/settings/telegram-token` | `{token}` → Keychain |
 | POST | `/api/auth/set-pin` | `{pin, oldPin?}` (hanya dari server web, bukan proxy) |
 | POST | `/api/auth/verify-pin` | `{pin}` → `{ok, sessionSecret?}` |
@@ -104,7 +104,7 @@ Satu panggilan berisi semua yang dibutuhkan untuk menggambar peta. Ringan (< 20 
         { "id": "rekap-tugas-mingguan", "title": "Rekap tugas mingguan", "enabled": true,
           "cron": "0 7 * * 1", "label": "Senin pukul 07:00",
           "nextAt": "2026-12-14T00:00:00.000Z", "prevAt": "2026-12-07T00:00:00.000Z",
-          "lastStatus": "succeeded" }
+          "lastStatus": "succeeded", "medianDurationMs": 184000 }
       ],
       "stations": [{ "id": "siakad", "label": "SIAKAD", "session": "active" }],
       "knowledgeCount": 12
@@ -112,9 +112,13 @@ Satu panggilan berisi semua yang dibutuhkan untuk menggambar peta. Ringan (< 20 
   ],
   "activeRuns": [{ "id": 41, "personaId": "dosen", "jobId": "input-nilai", "agent": "asisten-nilai",
                    "stationIds": ["siakad"], "startedAt": "…", "phase": "normal" }],
-  "pendingApprovals": [{ "id": 7, "personaId": "dosen", "action": "Input nilai kelas A", "expiresAt": "…" }]
+  "pendingApprovals": [{ "id": 7, "personaId": "dosen", "action": "Input nilai kelas A", "expiresAt": "…", "createdAt": "…" }]
 }
 ```
+
+`medianDurationMs` = median durasi (`finished_at − started_at`) dari maks 10 run `succeeded` terakhir job itu; `null` bila belum ada
+(dipakai untuk kemajuan komet). `energy.level` mengikuti rumus di `05-galaksi-teknis.md`; anggarannya `energyBudget24h`
+(`GET/PUT /api/settings`, default 3.000.000 token).
 
 `prevAt` dihitung dari jadwal (bukan riwayat) agar orbit bisa digambar: posisi = `(now - prevAt) / (nextAt - prevAt)`.
 
