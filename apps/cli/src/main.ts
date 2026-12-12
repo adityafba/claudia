@@ -12,6 +12,7 @@ import {
   setAccountPaused, setAccountOrder, setActiveAccount, maskEmail,
   type Check, type ClaudeAccount,
   type HookInfo,
+  detectSources, readSource, planImport, applyImport, summarizePlan, isImportSource, IMPORT_SOURCES, type ImportPlan,
 } from "@claudia/core";
 
 const program = new Command();
@@ -163,6 +164,74 @@ persona
     fs.renameSync(path.join(tmp, id), path.join(paths().personas, id));
     await api("POST", `/api/personas/${id}/regenerate`).catch(() => undefined);
     console.log(c.ok(`✔ Persona ${id} diimpor.`));
+  }));
+
+function printPlan(plan: ImportPlan) {
+  const s = summarizePlan(plan);
+  console.log(c.b(`Pratinjau impor dari ${s.displayName}`));
+  console.log(`Persona: ${c.b(s.persona.name)} (${s.persona.id}) · kelas ${s.persona.rolePack}`);
+  console.log(`\nAturan gaya kerja (${s.rules.length}):`);
+  for (const r of s.rules) console.log(`  - ${r}`);
+  console.log(`\nAgent (${s.agents.length}):`);
+  for (const a of s.agents) console.log(`  - ${c.b(a.id)} ${a.name} ${c.dim(`— ${a.description}`)}`);
+  console.log(`\nPekerjaan (${s.jobs.length}, semua mati sampai Anda nyalakan):`);
+  for (const j of s.jobs) console.log(`  - ${c.b(j.id)} ${j.title} ${c.dim(`[${j.schedule ?? "manual"}] mati`)}`);
+  if (s.archive) console.log(`\nArsip: knowledge/${s.archive.file} (${Math.ceil(s.archive.bytes / 1024)} KB, teks asli tersunting)`);
+  if (s.warnings.length) {
+    console.log(`\n${c.warn("Perhatikan:")}`);
+    for (const w of s.warnings) console.log(`  ! ${w}`);
+  }
+  if (s.skipped.length || s.notes.length) {
+    console.log("\nTidak diimpor:");
+    for (const k of s.skipped) console.log(`  - ${k.item} ${c.dim(`— ${k.reason}`)}`);
+    for (const n of s.notes) console.log(`  - ${c.dim(n)}`);
+  }
+}
+
+persona
+  .command("impor [sumber]")
+  .description("Impor persona dari aplikasi lain: hermes, openclaw, claude-agents (sumber hanya dibaca)")
+  .option("--daftar", "tampilkan sumber yang ditemukan di Mac ini")
+  .option("--id <id>", "id persona baru")
+  .option("--nama <nama>", "nama persona baru")
+  .option("--kelas <kelas>", "role pack", "umum")
+  .option("--pratinjau", "tampilkan rencana tanpa menulis apa pun")
+  .option("--ya", "langsung buat tanpa konfirmasi")
+  .option("--timpa", "timpa persona dengan id yang sama (versi lama tetap bisa dikembalikan)")
+  .action(run(async (sumber: string | undefined, o: { daftar?: boolean; id?: string; nama?: string; kelas: string; pratinjau?: boolean; ya?: boolean; timpa?: boolean }) => {
+    if (o.daftar || !sumber) {
+      for (const s of detectSources()) {
+        const n = s.counts;
+        const what = [n.soul && "gaya", n.profile && "profil", n.agents && `${n.agents} agent`, n.jobs && `${n.jobs} jadwal`, n.skills && `${n.skills} skill`].filter(Boolean).join(", ");
+        console.log(`${s.found ? c.ok("✔") : c.dim("–")} ${c.b(s.source)}  ${s.displayName}  ${c.dim(s.found ? `${what} · ${s.root}` : `tidak ditemukan (${s.root})`)}`);
+      }
+      if (!sumber) console.log(c.dim("\nContoh: claudia persona impor hermes --id hermes --nama \"Hermes\" --pratinjau"));
+      return;
+    }
+    if (!isImportSource(sumber)) throw new Error(`Sumber "${sumber}" tidak dikenal. Pilih: ${IMPORT_SOURCES.join(", ")}.`);
+    const bundle = readSource(sumber);
+    const id = o.id ?? (sumber === "claude-agents" ? "agen-claude" : sumber);
+    const plan = planImport(bundle, { personaId: id, personaName: o.nama ?? bundle.displayName, rolePack: o.kelas });
+    printPlan(plan);
+    if (o.pratinjau) {
+      console.log(c.dim("\nPratinjau saja; tidak ada yang ditulis."));
+      return;
+    }
+    if (!o.ya) {
+      if (!process.stdin.isTTY) throw new Error("Tambahkan --ya untuk membuat persona tanpa konfirmasi.");
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const ans = (await rl.question(`\nBuat persona "${plan.spec.name}"? (y/T) `)).trim().toLowerCase();
+      rl.close();
+      if (ans !== "y" && ans !== "ya") return console.log("Dibatalkan.");
+    }
+    const db = openDb();
+    try {
+      const r = applyImport(db, plan, { overwrite: o.timpa });
+      console.log(c.ok(`✔ Persona ${r.personaId} ${r.overwritten ? "ditimpa (versi lama ada di riwayat)" : "dibuat"}: ${r.dir}`));
+      console.log(c.dim("Pekerjaan hasil impor masih mati. Nyalakan lewat web (Otomasi) setelah diperiksa."));
+    } finally {
+      db.close();
+    }
   }));
 
 program

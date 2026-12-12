@@ -30,3 +30,4 @@ export * from "./backup.js";
 export * from "./doctor.js";
 export * from "./galaxy.js";
 export * from "./hooks.js";
+export * from "./importers/index.js";

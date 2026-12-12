@@ -105,6 +105,25 @@ Daemon tetap di `127.0.0.1`. Pengirim internet memerlukan Funnel yang dinyalakan
 `tailscale funnel --bg --set-path=/hooks/ http://127.0.0.1:3738/hooks/` (sesuaikan port).
 Periksa `tailscale funnel status`: jangan sisakan pemetaan `/` atau `/api/`, dan jangan teruskan seluruh port dengan TCP.
 
+## Impor persona
+
+Untuk pemilik yang sudah memakai aplikasi agent lain (`packages/core/src/importers/`). Tiga pembaca, semuanya hanya membaca:
+
+| Sumber | Yang dibaca | Yang TIDAK dibaca |
+| --- | --- | --- |
+| `hermes` (`~/.hermes`) | `SOUL.md`, `config.yaml` (hanya `model.default`, `agent.personalities`), `memories/USER.md`+`MEMORY.md`, `cron/jobs.json`, daftar `skills/` | `.env`, `auth*`, `state.db`, `kanban.db`, `cron/executions.db`, `sessions/`, `logs/` |
+| `openclaw` (`~/.openclaw`) | `workspace/{SOUL,AGENTS,IDENTITY,USER,MEMORY,HEARTBEAT}.md`, `workspace-<id>/` (agent lain), `cron/jobs.json`, daftar skill | `openclaw.json`, `agents/*/sessions`, `memory/` harian, kredensial |
+| `claude-agents` (`~/.claude/agents`) | `*.md` (frontmatter `name`, `description`; isi = instruksi) | daftar `tools`/`model` (dibuang) |
+
+Alur: pembaca → `ImportBundle` netral (setiap teks lewat `redactSecrets()` lalu dibatasi: SOUL/agent ≤ 20 KB, ≤ 30 jadwal)
+→ `planImport()` → draf `PersonaSpec` digabung role pack (`mergeWithPack` + Zod + `validateReferences`):
+SOUL/profil menjadi butir aturan "Gaya kerja: …"/"Tentang pemilik: …" secara deterministik (tanpa LLM; kalimat identitas
+aplikasi lama dibuang), teks lengkapnya disimpan ke Arsip `knowledge/impor-<sumber>.md`; agent → `agents` (id di-slug);
+jadwal → `jobs` dengan `enabled: false` (cron dan interval menit/jam dipetakan, sisanya manual); skill hanya dicatat.
+→ `applyImport()` → `writePersona()` dengan commit "Impor persona dari <sumber>". Id yang sudah ada ditolak kecuali
+`--timpa`/`overwrite`; penimpaan menjadi commit baru sehingga versi lama bisa dikembalikan (`gitRestore`).
+Antarmuka: `claudia persona impor`, `/api/import/*`, dan halaman Ruang mesin `/mesin/impor`.
+
 ## Data di disk
 
 ```
