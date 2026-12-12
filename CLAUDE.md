@@ -10,7 +10,7 @@ Baca `docs/00-index.md` untuk peta dokumen. Kerjakan tiket dari `docs/07-roadmap
 pnpm install
 pnpm build:core          # core, mcp, daemon, cli (tsc)
 pnpm build               # + web (next build)
-pnpm test                # 42 tes (core + daemon), memakai claude palsu
+pnpm test                # tes core + daemon, memakai claude palsu (butuh build:core dulu)
 pnpm typecheck
 ```
 

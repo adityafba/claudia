@@ -83,11 +83,11 @@ Gerakan mengikuti Reduce Motion. Panduan muncul sekali (UserDefaults), bisa dibu
 | 1 | "halo" tulisan tangan (id, en, jv, su, ar…) → "Halo, saya Claudia" | animasi path (stroke) SwiftUI | — |
 | 2 | Bahasa & nama pemilik | informasi Bahasa Indonesia dan tautan Pengaturan untuk nama | pengaturan dilakukan di web |
 | 3 | Siapkan mesin | Node pada bundle runtime, jalankan CLI `init` dan daftar agent setelah klik pemilik; periksa setiap 2 detik | `/api/health` ok |
-| 4 | Claude Code | pasang bila belum (`curl … install.sh`), tombol **Login** membuka Terminal dengan `claude` | `doctor` cek `claude-login` ok (polling 2 detik) |
+| 4 | Claude Code | tombol **Login** membuka Terminal dengan `claude`, plus tautan panduan pemasangan (berbahasa Inggris); tidak memasang apa pun | `doctor` cek `claude-login` ok (polling 2 detik) |
 | 5 | Izin Mac | **Accessibility**: `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt: true])`; **Screen Recording**: `CGRequestScreenCaptureAccess()` + cek `CGPreflightScreenCaptureAccess()`; **Screen Sharing**: buka `x-apple.systempreferences:com.apple.Sharing-Settings.extension` | centang hijau otomatis |
 | 6 | Mac sebagai server | petunjuk `sudo pmset -a sleep 0 disksleep 0 womp 1`, tombol Salin; tidak menjalankan perintah | pemilik mengatur sendiri |
 | 7 | Remote | deteksi Tailscale.app; tombol buka; tampilkan `tailscale serve --bg <webPort>` tanpa menjalankannya | aplikasi terdeteksi; sambungan diatur sendiri |
-| 8 | Kanal chat | buka `/mesin/pengaturan` untuk token Telegram, /start, dan QR WhatsApp | uji kirim dari web |
+| 8 | Kanal chat | buka `/mesin/pengaturan` untuk token Telegram dan /start; tampilan QR WhatsApp belum ada | diatur pemilik di web |
 | 9 | PIN | buka `/login` untuk setup PIN, atau Pengaturan untuk mengganti PIN | — |
 | 10 | "Ceritakan pekerjaanmu" | buka jendela utama di `/persona-baru` | — |
 

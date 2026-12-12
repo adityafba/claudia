@@ -347,7 +347,9 @@ async function turnLocked(deps: InterviewDeps, id: string, userText: string, opt
   if (opts.editLast) {
     const st = parseState(iv0.state_json);
     if (!st.undo) throw new Error("Belum ada jawaban yang bisa diubah.");
-    base = { ...iv0, stage: st.undo.stage, summaries_json: st.undo.summaries_json, state_json: JSON.stringify({ ...st.undo.state, undo: null }) };
+    // Lampiran yang ditambahkan sesudah giliran itu tetap ikut.
+    const restored = { ...st.undo.state, attachments: keepAttachments(st.attachments, st.undo.state.attachments ?? []), undo: null };
+    base = { ...iv0, stage: st.undo.stage, summaries_json: st.undo.summaries_json, state_json: JSON.stringify(restored) };
     dropIds = st.undo.messageIds;
     notes.correction = { previous: st.undo.userText };
   }
@@ -428,11 +430,12 @@ async function turnLocked(deps: InterviewDeps, id: string, userText: string, opt
 
   let stage = base.stage;
   const summaries = JSON.parse(base.summaries_json) as Record<string, string>;
+  let closed: string | null = null;
   if (tr.stageDone !== null) {
     const n = tr.stageDone;
     const allowed = deep ? n === base.stage && !closeProblem(tr) : true;
     if (allowed) {
-      if (tr.summary) summaries[String(n)] = tr.summary;
+      if (tr.summary) summaries[(closed = String(n))] = tr.summary;
       stage = Math.min(n + 1, lastStage + 1);
       if (deep) state.asking = null;
       if (deep && n === firstStage && state.roles.status === "belum") {
@@ -445,6 +448,11 @@ async function turnLocked(deps: InterviewDeps, id: string, userText: string, opt
   streamer.finish(reply);
 
   tx(db, () => {
+    // Pemilik bisa melampirkan berkas atau menyunting ringkasan selagi Claude menjawab: jangan timpa dengan salinan lama.
+    const now = getInterview(db, id)!;
+    state.attachments = keepAttachments(parseState(now.state_json).attachments, state.attachments);
+    const saved = JSON.parse(now.summaries_json) as Record<string, string>;
+    for (const k of Object.keys(summaries)) if (k !== closed && saved[k] !== undefined) summaries[k] = saved[k]!;
     for (const mid of dropIds) db.prepare("DELETE FROM interview_messages WHERE id = ? AND interview_id = ?").run(mid, id);
     const u = db.prepare("INSERT INTO interview_messages(interview_id, role, content, stage) VALUES (?,?,?,?)").run(id, "user", text, base.stage);
     const a = db.prepare("INSERT INTO interview_messages(interview_id, role, content, stage) VALUES (?,?,?,?)").run(id, "assistant", reply, base.stage);
@@ -454,6 +462,11 @@ async function turnLocked(deps: InterviewDeps, id: string, userText: string, opt
     ).run(stage, session, JSON.stringify(summaries), JSON.stringify(state), "active", nowIso(), id);
   });
   return { reply, stage, finished, state: interviewStateView(getInterview(db, id)!, all) };
+}
+
+/** Daftar lampiran `current` (dari DB), memakai tanda `noted` milik `known` untuk berkas yang sama. */
+function keepAttachments(current: Attachment[], known: Attachment[]): Attachment[] {
+  return current.map((a) => known.find((x) => x.name === a.name && x.at === a.at) ?? a);
 }
 
 /** Lengkapi usulan peran dengan keterbatasan pack terkait bila model tidak menyebutkannya. */

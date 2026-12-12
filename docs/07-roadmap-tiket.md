@@ -36,8 +36,9 @@ Gerbang: `install.sh` bersih di Mac baru < 30 menit, `claudia doctor` tanpa "gag
 - **Terima bila:** tes koneksi dari menu Add-on lulus untuk minimal satu provider dengan akun Pro.
 
 ### A6 — WhatsApp (opsional)
-- `claudia channel whatsapp-install`, aktifkan, scan QR (dari `kv whatsapp.qr`), uji pesan + approval teks.
-- Tambahkan tampilan QR di web UI (Pengaturan) membaca endpoint baru `GET /api/channels/whatsapp/qr`.
+- **Belum:** endpoint `GET /api/channels/whatsapp/qr` dan tampilan QR di web UI belum dibuat. QR hanya tersimpan di
+  `kv whatsapp.qr`, jadi pemilik belum bisa menyambungkan WhatsApp.
+- Setelah itu: `claudia channel whatsapp-install`, aktifkan, scan QR, uji pesan + keputusan lewat teks.
 
 ---
 
@@ -198,7 +199,7 @@ Gerbang: pemilik mendapat perbaikan bug dengan satu klik, aman: gagal di mana pu
 ### G2 — Kartu Pembaruan di Ruang mesin
 - `/mesin/pengaturan`: versi, kanal, terakhir diperiksa, daftar perubahan, "Perbarui sekarang" (konfirmasi), progres yang tahan restart (polling `/api/d/update`), "Kembali ke versi sebelumnya".
 
-### G3 — Layar Pembaruan di Rasi (belum)
+### G3 — Layar Pembaruan di Rasi (selesai)
 - Layar ramah di Rasi Pengaturan memakai endpoint G1; menu bar Claudia.app "Periksa pembaruan" (`POST /api/update/check`).
 
 ---
