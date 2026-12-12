@@ -13,6 +13,8 @@ import {
   type Check, type ClaudeAccount,
   type HookInfo,
   detectSources, readSource, planImport, applyImport, summarizePlan, isImportSource, IMPORT_SOURCES, type ImportPlan,
+  checkAndStore, applyUpdate, rollback as rollbackUpdate, setUpdateSource, getUpdateSource, releaseLabel, runTrial, resolvePnpm,
+  SERVICE_LABELS, UpdateError, type CheckResult, type UpdateChannel,
 } from "@claudia/core";
 
 const program = new Command();
@@ -507,15 +509,16 @@ channel
 channel
   .command("whatsapp-install")
   .description("Pasang paket WhatsApp (Baileys) — opsional")
-  .action(run(() => {
-    const r = spawnSync("pnpm", ["--filter", "@claudia/daemon", "add", "@whiskeysockets/baileys@^6.7.18"], { cwd: appRoot(), stdio: "inherit" });
+  .action(run(async () => {
+    const p = await resolvePnpm(appRoot());
+    const r = spawnSync(p.cmd, [...p.prefix, "--filter", "@claudia/daemon", "add", "@whiskeysockets/baileys@^6.7.18"], { cwd: appRoot(), stdio: "inherit" });
     if (r.status !== 0) throw new Error("Pemasangan gagal.");
     console.log(c.ok("✔ Terpasang. Aktifkan WhatsApp di web UI → Pengaturan, lalu scan QR."));
   }));
 
 /* ---------------- layanan launchd ---------------- */
 
-const LABELS = ["dev.claudia.daemon", "dev.claudia.web"] as const;
+const LABELS = SERVICE_LABELS;
 const agentsDir = () => path.join(os.homedir(), "Library", "LaunchAgents");
 const uid = () => process.getuid?.() ?? 501;
 
@@ -547,6 +550,7 @@ function plist(label: string): string {
     <key>NODE_ENV</key><string>production</string>
   </dict>
   <key>RunAtLoad</key><true/>
+  <key>AbandonProcessGroup</key><true/>
   <key>KeepAlive</key>
   <dict><key>SuccessfulExit</key><false/></dict>
   <key>ThrottleInterval</key><integer>10</integer>
@@ -605,46 +609,120 @@ program
 function sh(cmd: string, args: string[], cwd = appRoot()): boolean {
   return spawnSync(cmd, args, { cwd, stdio: "inherit" }).status === 0;
 }
-function gitHead(): string {
-  return spawnSync("git", ["-C", appRoot(), "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
+
+async function confirm(question: string): Promise<boolean> {
+  if (!process.stdin.isTTY) throw new Error("Perlu konfirmasi, tetapi ini bukan terminal interaktif. Tambahkan --ya untuk melanjutkan.");
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const a = (await rl.question(`${question} (y/N) `)).trim().toLowerCase();
+  rl.close();
+  return a === "y" || a === "ya";
+}
+
+function printCheck(r: CheckResult) {
+  console.log(`Sekarang : v${r.current.version} ${c.dim(`(${r.current.commit.slice(0, 7)})`)}`);
+  console.log(`Terbaru  : ${releaseLabel(r.latest)} ${c.dim(`(${r.latest.commit.slice(0, 7)}), kanal ${r.channel}`)}`);
+  if (!r.available) return console.log(c.ok("✔ Claudia sudah versi terbaru."));
+  console.log(c.warn("! Pembaruan tersedia. Perubahan:"));
+  for (const n of r.notes) console.log(`  - ${n}`);
+  if (r.notes.length >= 20) console.log(c.dim("  …(20 terbaru)"));
+}
+
+function sourceHelp(e: unknown): never {
+  if (e instanceof UpdateError && e.code === "no-source") {
+    console.error(c.fail("✖ Sumber pembaruan belum diatur."));
+    console.error("  Atur dengan: claudia update --sumber <url-git>   (contoh: https://github.com/pemilik/claudia.git)");
+    process.exit(1);
+  }
+  die(e);
 }
 
 program
   .command("update")
-  .description("Perbarui Claudia dengan uji asap dan rollback otomatis")
-  .action(run(() => {
-    const prev = gitHead();
-    if (!prev) throw new Error("Folder aplikasi bukan repo git; jalankan ulang install.sh.");
-    const db = openDb();
-    console.log(c.dim(`Cadangan: ${backup(db)}`));
-    db.close();
-    fs.writeFileSync(path.join(paths().home, ".previous-version"), prev);
-    const okSteps = sh("git", ["pull", "--ff-only"]) && sh("pnpm", ["install", "--frozen-lockfile"]) && sh("pnpm", ["build"]);
-    const smoke = okSteps && summarize(runDoctor({ quick: true })).fail === 0;
-    if (!smoke) {
-      console.log(c.warn("! Pembaruan gagal uji asap. Kembali ke versi sebelumnya…"));
-      sh("git", ["reset", "--hard", prev]);
-      sh("pnpm", ["install", "--frozen-lockfile"]);
-      sh("pnpm", ["build"]);
-      throw new Error("Pembaruan dibatalkan; versi lama tetap dipakai.");
+  .description("Periksa dan pasang pembaruan Claudia (dibangun terpisah, diuji, ditukar; gagal = versi lama tetap)")
+  .option("--cek", "hanya periksa, jangan pasang")
+  .option("--kanal <kanal>", "stable (rilis bertanda v*) atau main")
+  .option("--sumber <url>", "atur sumber pembaruan (remote git repo aplikasi)")
+  .option("--ya", "lanjut tanpa bertanya")
+  .option("--tanpa-uji-kering", "lewati dry-run job saat uji coba (doctor dan uji migrasi tetap jalan)")
+  .action(async (o: { cek?: boolean; kanal?: string; sumber?: string; ya?: boolean; tanpaUjiKering?: boolean }) => {
+    try {
+      if (o.kanal) {
+        if (o.kanal !== "stable" && o.kanal !== "main") throw new Error('Kanal harus "stable" atau "main".');
+        updateConfig((cfg) => {
+          cfg.update.channel = o.kanal as UpdateChannel;
+        });
+        console.log(c.ok(`✔ Kanal pembaruan: ${o.kanal}`));
+      }
+      if (o.sumber) console.log(c.ok(`✔ Sumber pembaruan: ${await setUpdateSource(o.sumber)}`));
+      const src = await getUpdateSource();
+      if (!src.configured) return sourceHelp(new UpdateError("", "no-source"));
+      console.log(c.dim(`Sumber: ${src.url}`));
+      const db = openDb();
+      let r: CheckResult;
+      try {
+        r = await checkAndStore(db);
+      } finally {
+        db.close();
+      }
+      printCheck(r);
+      if (o.cek || (!o.ya && (o.kanal || o.sumber) && !process.stdin.isTTY) || !r.available) return;
+      const running = (() => {
+        const d = openDb();
+        try {
+          return (d.prepare("SELECT COUNT(*) AS n FROM runs WHERE status = 'running'").get() as { n: number }).n;
+        } finally {
+          d.close();
+        }
+      })();
+      if (running > 0) console.log(c.warn(`! ${running} run sedang berjalan; akan terputus saat layanan dimulai ulang (run biasa dicoba ulang otomatis).`));
+      if (!o.ya && !(await confirm("Pasang pembaruan sekarang?"))) return console.log("Dibatalkan.");
+      const res = await applyUpdate({
+        skipDryRun: o.tanpaUjiKering,
+        onProgress: (m) => console.log(c.dim(`→ ${m}`)),
+      });
+      for (const w of res.warnings) console.log(c.warn(`! ${w}`));
+      if (res.status === "uptodate") return console.log(c.ok("✔ Claudia sudah versi terbaru."));
+      console.log(c.ok(`✔ Diperbarui ke v${res.to.version} (${res.to.commit.slice(0, 7)}).`) + (res.healthVerified ? c.dim(" Layanan baru berjalan baik.") : ""));
+      console.log(c.dim("  Versi sebelumnya disimpan; kembali dengan: claudia rollback"));
+    } catch (e) {
+      sourceHelp(e);
     }
-    if (process.platform === "darwin") for (const l of LABELS) spawnSync("launchctl", ["kickstart", "-k", `gui/${uid()}/${l}`]);
-    console.log(c.ok(`✔ Diperbarui ke ${gitHead().slice(0, 8)}.`));
-  }));
+  });
 
 program
   .command("rollback")
-  .description("Kembali ke versi sebelum update terakhir")
-  .action(run(() => {
-    const f = path.join(paths().home, ".previous-version");
-    if (!fs.existsSync(f)) throw new Error("Tidak ada versi sebelumnya yang tercatat.");
-    const prev = fs.readFileSync(f, "utf8").trim();
-    if (!(sh("git", ["reset", "--hard", prev]) && sh("pnpm", ["install", "--frozen-lockfile"]) && sh("pnpm", ["build"]))) {
-      throw new Error("Rollback gagal.");
-    }
-    if (process.platform === "darwin") for (const l of LABELS) spawnSync("launchctl", ["kickstart", "-k", `gui/${uid()}/${l}`]);
-    console.log(c.ok(`✔ Kembali ke ${prev.slice(0, 8)}. Database cadangan ada di ${paths().backups}.`));
+  .description("Kembali ke versi sebelum update terakhir (satu versi sebelumnya disimpan)")
+  .option("--ya", "lanjut tanpa bertanya")
+  .option("--db", "paksa pulihkan database ke cadangan sebelum update (data sejak update hilang; salinannya disimpan)")
+  .option("--tanpa-db", "jangan pulihkan database")
+  .action(run(async (o: { ya?: boolean; db?: boolean; tanpaDb?: boolean }) => {
+    if (o.db && o.tanpaDb) throw new Error("Pilih salah satu: --db atau --tanpa-db.");
+    if (!o.ya && !(await confirm("Kembali ke versi sebelumnya?"))) return console.log("Dibatalkan.");
+    const r = await rollbackUpdate({
+      restoreDb: o.db ? "yes" : o.tanpaDb ? "no" : "auto",
+      onProgress: (m) => console.log(c.dim(`→ ${m}`)),
+    });
+    for (const w of r.warnings) console.log(c.warn(`! ${w}`));
+    console.log(c.ok(`✔ Kembali ke v${r.to.version} (${r.to.commit.slice(0, 7)}).`));
+    console.log(r.dbRestored ? c.dim(`  Database dipulihkan dari cadangan; salinan sebelum rollback: ${paths().db}.before-rollback`) : c.dim("  Database dibiarkan apa adanya."));
   }));
+
+// Dipanggil otomatis oleh `claudia update` pada kode BARU dengan CLAUDIA_HOME = salinan data. Bukan untuk dipakai langsung.
+program
+  .command("update-selftest", { hidden: true })
+  .option("--tanpa-uji-kering")
+  .action(async (o: { tanpaUjiKering?: boolean }) => {
+    let report;
+    try {
+      report = await runTrial({ dryRun: !o.tanpaUjiKering });
+    } catch (e) {
+      report = {
+        ok: false, migrations: { from: 0, to: 0 }, doctor: { ok: 0, warn: 0, fail: 0, failed: [] },
+        dryRun: { status: "skipped", detail: "" }, warnings: [], error: (e as Error).message,
+      };
+    }
+    console.log(JSON.stringify({ claudiaSelfTest: report }));
+  });
 
 program
   .command("plugins")

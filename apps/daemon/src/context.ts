@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import type { UpdateRouteDeps } from "./routes/update.js";
 import { loadConfig, paths, type Config, type DB, type Worker, type Scheduler } from "@claudia/core";
 
 /** Konfigurasi dibaca ulang otomatis bila file berubah (tanpa restart daemon). */
@@ -26,4 +27,8 @@ export interface Ctx {
   scheduler: Scheduler;
   startedAt: Date;
   version: string;
+  /** commit pendek kode yang berjalan (untuk /api/health dan verifikasi pembaruan) */
+  commit?: string;
+  /** hanya untuk pengujian */
+  updateDeps?: UpdateRouteDeps;
 }

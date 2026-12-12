@@ -78,10 +78,32 @@ claudia channel telegram <token> --allow <chatId>
 claudia channel whatsapp-install
 claudia service install|restart|uninstall
 claudia backup [--with-logins] | restore <arsip>
-claudia update | rollback
+claudia update [--cek] [--kanal stable|main] [--sumber <url>] [--ya]   perbarui dengan aman
+claudia rollback                kembali ke versi sebelum update terakhir
 claudia plugins                 pasang ulang plugin Claude Code
 claudia set-pin <pin>
 ```
+
+## Memperbarui Claudia
+
+Satu klik di web UI: **Ruang mesin → Pengaturan → Pembaruan → Perbarui sekarang**. Atau dari Terminal:
+
+```bash
+claudia update --cek        # hanya periksa; tampilkan daftar perubahan
+claudia update              # periksa, tanya, lalu pasang   (--ya = tanpa bertanya)
+claudia rollback            # kembali ke versi sebelumnya
+```
+
+Aman: versi baru diunduh ke folder terpisah (`~/claudia/app.next`), dibangun dan diuji di sana (migrasi database pada SALINAN, doctor, dry-run satu job),
+baru ditukar. Layanan dimulai ulang dan `/api/health` harus melaporkan versi baru dalam 60 detik; bila tidak, Claudia kembali sendiri ke versi lama.
+Satu versi sebelumnya selalu disimpan untuk `claudia rollback`. Cadangan database dibuat sebelum update (`~/claudia/backups/pre-update-*.db`); rollback hanya
+memulihkannya bila skema database berubah (paksa dengan `--db`, tolak dengan `--tanpa-db`). Log: `~/claudia/logs/update.log`.
+
+- **Kanal**: `stable` (bawaan; tag `v0.1.1`, `v0.2.0`, …) atau `main` (commit terbaru): `claudia update --kanal main`.
+- **Sumber**: remote `origin` repo aplikasi. Belum ada? `claudia update --sumber https://github.com/pemilik/claudia.git`.
+- **Otomatis**: Claudia memeriksa sekali sehari dini hari dan memberi tahu lewat Telegram/WhatsApp sekali per versi. "Pasang otomatis" (mati secara bawaan)
+  hanya memasang dini hari saat tidak ada pekerjaan berjalan.
+- Memakai `corepack pnpm` (atau `npx -y pnpm@<versi di package.json>`), tidak pernah `pnpm` global.
 
 ## Pengembangan (Linux/macOS)
 

@@ -82,6 +82,20 @@ export const ConfigSchema = z.object({
       keepDays: z.number().int().min(1).default(7),
     })
     .default({}),
+  /** Pembaruan Claudia (docs/02-api.md "Pembaruan"). Tanpa rahasia; sumbernya remote `origin` repo aplikasi. */
+  update: z
+    .object({
+      /** stable = tag `v*` terbaru di remote; main = HEAD cabang `main` remote. */
+      channel: z.enum(["stable", "main"]).default("stable"),
+      /** Cek pembaruan sekali sehari di jam sepi. */
+      autoCheck: z.boolean().default(true),
+      /** Pasang otomatis di jam sepi bila tidak ada run berjalan atau menunggu izin. Bawaan mati. */
+      autoInstall: z.boolean().default(false),
+      lastCheckedAt: z.string().optional(),
+      /** Versi terbaru yang tersedia (mis. "0.2.1"); kosong bila sudah terbaru. */
+      available: z.string().optional(),
+    })
+    .default({}),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

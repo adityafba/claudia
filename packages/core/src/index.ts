@@ -31,3 +31,5 @@ export * from "./doctor.js";
 export * from "./galaxy.js";
 export * from "./hooks.js";
 export * from "./importers/index.js";
+export * from "./update.js";
+export * from "./update-trial.js";

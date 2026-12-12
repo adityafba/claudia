@@ -185,6 +185,24 @@ Gerbang: pemilik yang sudah memakai Hermes, OpenClaw, atau subagent Claude Code 
 
 ---
 
+## Fase G — Pembaruan yang mudah
+
+Gerbang: pemilik mendapat perbaikan bug dengan satu klik, aman: gagal di mana pun = versi lama tetap berjalan.
+
+### G1 — Pembaruan bertahap (core, CLI, API, scheduler)
+- `update.ts`: kanal `stable` (tag `v*`) / `main`, sumber = `origin` repo aplikasi; klon ke `app.next`, `corepack pnpm` (bukan pnpm global), uji migrasi pada SALINAN DB + doctor + dry-run,
+  tukar `app`↔`app.prev`, mulai ulang layanan, verifikasi `/api/health` (commit baru) ≤ 60 dtk, tukar balik otomatis; `claudia rollback`.
+- `claudia update [--cek] [--kanal] [--sumber] [--ya]`; `/api/update*` (202 + proses terlepas, state di kv `update.state`); cek harian 03:30, notifikasi sekali per versi, `autoInstall` opsional.
+- **Terima bila:** tes dengan remote git lokal (cek stable/main/tanpa remote, tukar, tukar balik saat health gagal, rollback, rute API) dan uji manual v0.1.0 → v0.1.1 → rollback (`docs/bukti/g-pembaruan.md`).
+
+### G2 — Kartu Pembaruan di Ruang mesin
+- `/mesin/pengaturan`: versi, kanal, terakhir diperiksa, daftar perubahan, "Perbarui sekarang" (konfirmasi), progres yang tahan restart (polling `/api/d/update`), "Kembali ke versi sebelumnya".
+
+### G3 — Layar Pembaruan di Rasi (belum)
+- Layar ramah di Rasi Pengaturan memakai endpoint G1; menu bar Claudia.app "Periksa pembaruan" (`POST /api/update/check`).
+
+---
+
 ## Templat tiket baru
 
 ```

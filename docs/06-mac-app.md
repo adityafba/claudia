@@ -96,7 +96,9 @@ Tombol Login membuka Terminal dengan file `.command` sementara (0700) yang hanya
 ## Menu bar
 
 - Ikon bintang (SF Symbol `sparkle` atau ikon khusus). Berdenyut emas bila ada approval tertunda.
-- Menu: status ringkas · Keputusan menunggu (n) → buka L4 · Buka Claudia · Jeda/Lanjutkan otomasi · Pemeriksaan sistem · Keluar.
+- Menu: status ringkas · Keputusan menunggu (n) → buka L4 · Buka Claudia · Jeda/Lanjutkan otomasi · Pemeriksaan sistem · **Periksa pembaruan** · Keluar.
+- **Periksa pembaruan**: `POST /api/update/check`; bila `available`, tampilkan versi + `notes` dan tombol yang membuka `/mesin/pengaturan`
+  (pemasangan lewat `POST /api/update/apply`, kemajuan dengan polling `GET /api/update`; lihat `docs/02-api.md` "Pembaruan").
 - Sumber data: SSE `/api/events` (URLSession bytes stream) dengan token dari `config.json`.
 - Muat snapshot `/api/galaxy` setelah berlangganan stream, lalu ikuti event. Hubungkan ulang dengan jeda 1, 2, 4, …, 30 detik;
   watchdog memutus stream bila heartbeat hilang 45 detik. Token API hanya hidup di proses aplikasi, tidak dicatat atau diberikan ke web.
