@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useGalaxy } from "../store";
 import { Button, Panel } from "../ui";
+import { MicButton } from "../ui/MicButton";
+import { appendTranscript } from "../ui/mic-state";
 import { ClaudiaAvatar } from "./ClaudiaAvatar";
 import {
   chunkProgressiveText,
@@ -48,6 +50,7 @@ export function StepDialogue({
 }: StepDialogueProps) {
   const reducedMotion = useGalaxy((s) => s.prefs.reducedMotion);
   const [answer, setAnswer] = useState("");
+  const [micBusy, setMicBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectingStage, setInspectingStage] = useState<number | null>(null);
   const [summaryDraft, setSummaryDraft] = useState("");
@@ -169,7 +172,7 @@ export function StepDialogue({
   }, [activeSummaryStage, detail.summaries]);
 
   async function submitAnswer() {
-    if (sending) return;
+    if (sending || micBusy) return;
     if (!revealed && !answer.trim()) {
       skipReveal();
       return;
@@ -441,10 +444,14 @@ export function StepDialogue({
                   placeholder="Ceritakan dengan konkret… (Enter untuk kirim, Shift+Enter baris baru)"
                   disabled={sending}
                 />
+                <MicButton disabled={sending} onBusyChange={setMicBusy} onTranscript={(text) => {
+                  setAnswer((draft) => appendTranscript(draft, text));
+                  answerInputRef.current?.focus();
+                }} />
                 <Button
                   variant="primary"
                   onClick={() => void submitAnswer()}
-                  disabled={sending || !answer.trim()}
+                  disabled={sending || micBusy || !answer.trim()}
                 >
                   {sending ? "Mengirim…" : "Kirim"}
                 </Button>
