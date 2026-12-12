@@ -1,0 +1,127 @@
+/* Scene peta: kanvas + label DOM (drei Html). Label di atas langit memakai bayangan teks space-0 agar terbaca. */
+
+.canvas {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-scene);
+  isolation: isolate;
+  background: var(--color-space-0);
+}
+
+.label {
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  text-shadow: 0 0 8px var(--color-space-0), 0 0 2px var(--color-space-0);
+  user-select: none;
+}
+.labelBelow {
+  transform: translate(-50%, 0);
+}
+
+.owner {
+  display: block;
+  padding: 2px var(--space-2) 2px calc(var(--space-2) + var(--letter-spacing-title));
+  border-radius: var(--radius-pill);
+  background: rgba(5, 7, 13, 0.72);
+  color: var(--color-star);
+  font-family: var(--font-display);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-title);
+  text-transform: uppercase;
+}
+
+.planetLabel {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    background-color var(--motion-fast) var(--motion-ease-out);
+}
+.planetLabel:hover:not(:disabled),
+.planetLabel[data-focused="true"] {
+  border-color: var(--color-line-soft);
+  background: var(--panel-background);
+}
+.planetLabel:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+.planetName {
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  border-bottom: 2px solid var(--planet, var(--color-line-soft));
+  padding-bottom: 1px;
+}
+
+.summary {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.station {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+.station[data-state="bad"] {
+  color: var(--color-status-bad);
+}
+.station[data-state="fog"] {
+  color: var(--color-text-muted);
+}
+
+.beaconLabel {
+  margin: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-gold-500);
+  border-radius: var(--radius-pill);
+  background: var(--color-gold-500);
+  color: var(--color-text-on-gold);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-shadow: none;
+  cursor: pointer;
+  pointer-events: auto;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.beaconLabel:hover:not(:disabled) {
+  border-color: var(--color-gold-300);
+  background: var(--color-gold-300);
+}
+.beaconLabel:focus-visible {
+  outline: 2px solid var(--color-gold-300);
+  outline-offset: 2px;
+}

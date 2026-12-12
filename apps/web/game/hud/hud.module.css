@@ -1,0 +1,693 @@
+/* HUD peta + tampilan daftar. Hanya token dari styles/tokens.css. */
+
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-hud);
+  pointer-events: none;
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+.hud > * {
+  pointer-events: auto;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+/* ---------- Kiri atas ---------- */
+.topLeft {
+  position: absolute;
+  top: var(--space-5);
+  left: var(--space-5);
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  max-width: 360px;
+}
+
+.owner {
+  margin: 0;
+  padding-left: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-title);
+  text-transform: uppercase;
+  color: var(--color-star);
+  text-shadow: 0 0 8px var(--color-space-0);
+}
+
+.personaPick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: var(--font-weight-regular);
+}
+.personaPick select {
+  width: auto;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-6) var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--panel-background);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+}
+.personaPick select:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--panel-background);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease-out);
+}
+.chip:hover:not(:disabled) {
+  border-color: var(--color-line-strong);
+  color: var(--color-text-primary);
+}
+.chip[aria-pressed="true"],
+.chip[aria-expanded="true"] {
+  border-color: var(--color-teal-500);
+  color: var(--color-text-primary);
+}
+.chip:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+.beltWrap {
+  position: relative;
+}
+.beltPanel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 1;
+  width: 300px;
+  padding: var(--space-4);
+}
+.beltPanel ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.beltPanel li {
+  display: grid;
+}
+.beltPanel a {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ---------- Kanan atas ---------- */
+.topRight {
+  position: absolute;
+  top: var(--space-5);
+  right: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.energy {
+  position: relative;
+}
+.energyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line-faint);
+  border-radius: var(--radius-pill);
+  background: var(--panel-background);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+.energyButton:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+.energyTrack {
+  position: relative;
+  width: 72px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-space-3);
+}
+.energyFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--color-teal-500);
+  transition: width var(--motion-base) var(--motion-ease-out);
+}
+/* Emas = energi kritis (butuh perhatianmu). */
+.energyButton[data-critical="true"] {
+  border-color: var(--color-gold-glow);
+  color: var(--color-gold-300);
+}
+.energyButton[data-critical="true"] .energyFill {
+  background: var(--color-gold-500);
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 1;
+  width: 300px;
+  padding: var(--space-4);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+.popover p {
+  margin: 0;
+}
+.popover p + p {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.pauseButton {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--panel-background);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.pauseButton:hover:not(:disabled) {
+  border-color: var(--color-line-strong);
+}
+.pauseButton:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+.pausedBanner {
+  position: absolute;
+  top: var(--space-5);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-status-warn);
+  border-radius: var(--radius-pill);
+  background: var(--panel-background);
+  color: var(--color-status-warn);
+  font-size: var(--font-size-xs);
+}
+
+/* Transmisi di kanan, di bawah baris kanan atas (selektor ganda agar menang atas kit). */
+.hud .transmissions {
+  top: 76px;
+}
+
+/* ---------- Kiri bawah: Log misi ---------- */
+.bottomLeft {
+  position: absolute;
+  left: var(--space-5);
+  bottom: var(--space-6);
+  width: 320px;
+}
+.log {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.logLines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  text-shadow: 0 0 8px var(--color-space-0);
+}
+.logLines li {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.logLines li:last-child {
+  color: var(--color-text-primary);
+}
+.logLines li[data-status="failed"] .logWho {
+  color: var(--color-status-bad);
+}
+.logWho {
+  color: var(--color-teal-300);
+}
+.logEmpty {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--panel-background);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+}
+.linkButton:hover {
+  border-color: var(--color-line-strong);
+  text-decoration: none;
+}
+.linkButton:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+/* ---------- Bawah tengah: Konsol ---------- */
+.bottomCenter {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-6);
+  transform: translateX(-50%);
+  width: min(620px, calc(100vw - 2 * 360px));
+  min-width: 420px;
+}
+.console {
+  display: grid;
+  gap: var(--space-1);
+}
+.consoleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel-background);
+  -webkit-backdrop-filter: blur(var(--panel-blur));
+  backdrop-filter: blur(var(--panel-blur));
+  box-shadow: var(--panel-shadow);
+  transition: border-color var(--motion-fast) var(--motion-ease-out);
+}
+.consoleRow:focus-within {
+  border-color: var(--color-teal-500);
+}
+.consoleInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+}
+.consoleInput::placeholder {
+  color: var(--color-text-secondary);
+}
+.consoleInput:focus {
+  outline: none;
+}
+.consoleSend {
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-teal-500);
+  color: var(--color-space-0);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+.consoleSend:hover:not(:disabled) {
+  background: var(--color-teal-300);
+}
+.energyButton:hover:not(:disabled) {
+  border-color: var(--color-line-strong);
+}
+.consoleSend:disabled {
+  background: var(--color-space-3);
+  color: var(--color-text-secondary);
+  cursor: default;
+  opacity: 1;
+}
+.consoleSend:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+.consoleHint,
+.consoleError {
+  margin: 0;
+  padding: 0 var(--space-4);
+  font-size: var(--font-size-xs);
+  text-shadow: 0 0 8px var(--color-space-0);
+}
+.consoleHint {
+  color: var(--color-text-secondary);
+}
+.consoleError {
+  color: var(--color-status-bad);
+}
+
+/* ---------- Menu jeda ---------- */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-decision);
+  display: grid;
+  place-items: center;
+  background: rgba(5, 7, 13, 0.6);
+}
+.pause {
+  width: min(340px, calc(100vw - 2 * var(--space-5)));
+  padding: var(--space-5);
+}
+.pauseInner {
+  display: grid;
+  gap: var(--space-2);
+}
+.pauseTitle {
+  margin: 0 0 var(--space-2);
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-title);
+  text-transform: uppercase;
+  padding-left: var(--letter-spacing-title);
+}
+.pauseItem {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  letter-spacing: var(--letter-spacing-label);
+  cursor: pointer;
+}
+.pauseItem:hover:not(:disabled),
+.pauseItem:focus-visible {
+  border-color: var(--color-line-soft);
+  background: var(--color-line-faint);
+}
+.pauseItem:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+}
+
+/* ---------- Tampilan daftar ---------- */
+.listView {
+  position: relative;
+  z-index: var(--layer-scene);
+  min-height: 100dvh;
+  padding: 150px var(--space-5) 170px;
+  background: var(--color-space-0);
+}
+/* Isi daftar bergulir di bawah HUD tetap: pudar di atas dan bawah agar teks HUD tetap terbaca. */
+.listView::before,
+.listView::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.listView::before {
+  top: 0;
+  height: 140px;
+  background: linear-gradient(var(--color-space-0) 70%, transparent);
+}
+.listView::after {
+  bottom: 0;
+  height: 130px;
+  background: linear-gradient(transparent, var(--color-space-0) 45%);
+}
+
+.listPanel {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+.listTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+.listHeading {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+}
+.subHeading {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+.listItems,
+.personaList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.listItems li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line-faint);
+  font-size: var(--font-size-md);
+}
+.personaList {
+  gap: var(--space-4);
+}
+.personaItem {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-faint);
+  border-radius: var(--radius-md);
+}
+.personaName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+}
+.personaName a,
+.listView a {
+  color: var(--color-teal-300);
+}
+.listMeta {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+}
+.listMeta[data-session="expired"],
+.listMeta[data-session="error"] {
+  color: var(--color-status-bad);
+}
+.listEmpty {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.listWarn {
+  margin: 0 0 var(--space-2);
+  color: var(--color-status-warn);
+}
+.listView .decisionLink {
+  color: var(--color-gold-300);
+  font-weight: var(--font-weight-medium);
+}
+.listView a:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Galaksi kosong ---------- */
+.emptyGalaxy {
+  position: fixed;
+  left: 50%;
+  top: 60%;
+  z-index: var(--layer-hud);
+  transform: translateX(-50%);
+  width: min(400px, calc(100vw - 2 * var(--space-4)));
+}
+.emptyPanel {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  padding: var(--space-5);
+  text-align: center;
+}
+.emptyPanel .listHeading {
+  margin: 0;
+}
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--color-teal-500);
+  color: var(--color-space-0);
+  font-weight: var(--font-weight-medium);
+}
+.primaryLink:hover {
+  background: var(--color-teal-300);
+  text-decoration: none;
+}
+.primaryLink:focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 3px;
+}
+
+/* Layar sedang: log naik agar tidak menabrak konsol. */
+@media (max-width: 1180px) {
+  .bottomCenter {
+    width: min(620px, calc(100vw - 2 * var(--space-5)));
+    min-width: 0;
+  }
+  .bottomLeft {
+    bottom: 120px;
+  }
+}
+
+/* ---------- HP ---------- */
+@media (max-width: 640px) {
+  .topLeft {
+    top: var(--space-3);
+    left: var(--space-3);
+    right: var(--space-3);
+    max-width: none;
+    gap: var(--space-2);
+  }
+  .owner {
+    font-size: var(--font-size-md);
+    letter-spacing: var(--letter-spacing-label);
+  }
+  .personaPick .kicker {
+    display: none;
+  }
+  .topRight {
+    top: var(--space-3);
+    right: var(--space-3);
+    gap: var(--space-1);
+  }
+  .energyTrack {
+    width: 36px;
+  }
+  /* Label koneksi disembunyikan secara visual saja (tetap diumumkan pembaca layar). */
+  .topRight [data-connection] > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .topRight [data-connection] {
+    padding: var(--space-2);
+  }
+  .toggles {
+    margin-top: var(--space-1);
+  }
+  .bottomLeft {
+    display: none;
+  }
+  .bottomCenter {
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-6);
+    width: auto;
+    transform: none;
+  }
+  .consoleHint {
+    display: none;
+  }
+  .hud .transmissions {
+    top: var(--space-3);
+  }
+  .listView {
+    padding: 150px var(--space-3) 110px;
+  }
+  .listPanel {
+    padding: var(--space-4);
+    gap: var(--space-5);
+  }
+  .popover {
+    position: fixed;
+    top: 64px;
+    left: var(--space-3);
+    right: var(--space-3);
+    width: auto;
+  }
+}

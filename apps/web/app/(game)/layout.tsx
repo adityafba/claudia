@@ -9,7 +9,7 @@ export default async function GameLayout({ children }: { children: React.ReactNo
   if (!(await isAuthed())) redirect("/login");
   return (
     <GameProvider>
-      {children}
+      <div className="rasi">{children}</div>
       <Footer variant="overlay" />
     </GameProvider>
   );
