@@ -37,7 +37,7 @@ npx -y pnpm@10.28.0 --filter @claudia/web run build
 apps/mac/scripts/bundle.sh --with-runtime
 ```
 
-Flag ini menyalin biner `node` aktif (macOS arm64, Node 22+), hasil build daemon/CLI/core/MCP, dependensi produksi yang
+Flag ini menyalin biner `node` aktif beserta npm/npx dari distribusi Node yang sama (macOS arm64, Node 22+), hasil build daemon/CLI/core/MCP, dependensi produksi yang
 sudah terpasang, role packs, add-on, dan hasil `.next/standalone` beserta `.next/static`/`public` bila ada.
 `copy-runtime.mjs` mengikuti graf dependensi lokal dan membuat tautan relatif di dalam bundle; tidak menyelesaikan versi baru
 atau mengubah lockfile. Jangan memakai pnpm global versi 8. Jangan menjalankan `next dev` saat merakit runtime karena Next
@@ -49,7 +49,9 @@ mengganti folder `.next`; lakukan build web kembali setelah menghentikan mode pe
 Claudia.app/Contents/
 ├── MacOS/Claudia                 # biner SwiftUI
 ├── Resources/
-│   ├── runtime/node              # Node 22+ arm64 aktif saat bundle dibuat; tidak bergantung fnm
+│   ├── runtime/node              # Node 22+ arm64; tidak bergantung fnm
+│   ├── runtime/npm, npx          # pembuka relatif ke node bawaan
+│   ├── runtime/lib/node_modules/npm # paket npm lengkap, termasuk npx-cli.js
 │   └── app/                      # dist + .next standalone + node_modules produksi + launch-agent.mjs
 └── Library/LaunchAgents/
     ├── dev.claudia.daemon.plist
@@ -83,18 +85,23 @@ Gerakan mengikuti Reduce Motion. Panduan muncul sekali (UserDefaults), bisa dibu
 | 1 | "halo" tulisan tangan (id, en, jv, su, ar…) → "Halo, saya Claudia" | animasi path (stroke) SwiftUI | — |
 | 2 | Bahasa & nama pemilik | informasi Bahasa Indonesia dan tautan Pengaturan untuk nama | pengaturan dilakukan di web |
 | 3 | Siapkan mesin | Node pada bundle runtime, jalankan CLI `init` dan daftar agent setelah klik pemilik; periksa setiap 2 detik | `/api/health` ok |
-| 4 | Claude Code | tombol **Login** membuka Terminal dengan `claude`, plus tautan panduan pemasangan (berbahasa Inggris); tidak memasang apa pun | `doctor` cek `claude-login` ok (polling 2 detik) |
+| 4 | Siapkan perlengkapan | menjalankan CLI bawaan `siapkan --ya --json`; status per alat (siap/sedang dipasang/perlu tindakanmu); Terminal hanya untuk Homebrew dan login Claude | pemeriksaan bersama dari `prereqs.ts`; bisa diulang |
 | 5 | Izin Mac | **Accessibility**: `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt: true])`; **Screen Recording**: `CGRequestScreenCaptureAccess()` + cek `CGPreflightScreenCaptureAccess()`; **Screen Sharing**: buka `x-apple.systempreferences:com.apple.Sharing-Settings.extension` | centang hijau otomatis |
 | 6 | Mac sebagai server | petunjuk `sudo pmset -a sleep 0 disksleep 0 womp 1`, tombol Salin; tidak menjalankan perintah | pemilik mengatur sendiri |
 | 7 | Remote | deteksi Tailscale.app; tombol buka; tampilkan `tailscale serve --bg <webPort>` tanpa menjalankannya | aplikasi terdeteksi; sambungan diatur sendiri |
 | 8 | Kanal chat | buka `/pengaturan#kanal`: pindai QR WhatsApp, atau isi token Telegram dan /start | diatur pemilik di web |
 | 9 | PIN | buka `/login` untuk setup PIN, atau Pengaturan untuk mengganti PIN | — |
-| 10 | "Ceritakan pekerjaanmu" | buka jendela utama di `/persona-baru` | — |
+| 10 | "Yang tetap di Mac, yang dikirim ke AI" | ringkasan `PrivacySummary` dari Fase S dan tautan Pengaturan → Privasi | — |
+| 11 | "Ceritakan pekerjaanmu" | buka jendela utama di `/persona-baru` | — |
 
 Setiap layar punya **Lewati untuk sekarang**; pilihan lewati dicatat di UserDefaults.
 Pemeriksaan layanan, login, tidur Mac, Tailscale, kanal, dan persona memakai doctor web
-yang sudah ada di `/mesin/setup`. Panduan tidak menjalankan `sudo`, `pmset`, installer Claude, atau AppleScript administrator.
-Tombol Login membuka Terminal dengan file `.command` sementara (0700) yang hanya menjalankan `claude`; file dibersihkan saat keluar.
+yang sudah ada di `/mesin/setup`. Panduan tidak menjalankan `sudo`, `pmset`, atau AppleScript administrator. Tombol **Siapkan perlengkapan** menjalankan pemasangan lewat CLI bawaan; keluarannya hanya status berbahasa Indonesia, bukan keluaran mentah installer.
+Homebrew dan login Claude membuka file `.command` sementara (0700), menjalankan `siapkan --id … --interaktif`, lalu membersihkan file saat keluar. Kata sandi dan login diisi pemilik sendiri.
+Menu **Periksa perlengkapan** membuka kembali langkah 4, termasuk bila daemon belum berjalan.
+
+`packages/core/src/prereqs.ts` menjadi sumber pemeriksaan, rencana array perintah, ketergantungan antaralat, dan manifest. CLI, API `GET /api/prereqs` / `POST /api/prereqs/install {id}`, serta doctor memakai daftar ini. Alat suara whisper-cpp/ffmpeg ikut disiapkan; unduhan model small 470 MB dipilih pemilik. Pemasangan API berjalan di latar dan dipantau melalui GET; API menolak perintah bebas dan langkah manual.
+Playwright MCP memakai versi `0.0.87` dan cache npm khusus di `$CLAUDIA_HOME/cache/npm`, sama saat persiapan dan menjalankan browser. npm/npx dibundel agar jalur runtime sama dengan Terminal tanpa menambahkan paket atau mengubah lockfile. `bundle.sh --with-runtime` memeriksa `npx --help` dan `node --version` dari runtime hasil salinan.
 
 ## Menu bar
 

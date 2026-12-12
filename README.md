@@ -33,7 +33,8 @@ Pilih salah satu. Ketiganya menghasilkan instalasi yang sama di `~/claudia` dan 
 
 ### 1. Aplikasi (`.dmg`) — paling mudah
 
-Unduh `Claudia.dmg` dari halaman rilis, seret **Claudia** ke **Applications**, lalu buka. Asisten penyiapan memandu sisanya.
+Unduh `Claudia.dmg` dari halaman rilis, seret **Claudia** ke **Applications**, lalu buka. Asisten penyiapan memandu sisanya. Pada langkah **Siapkan perlengkapan**, tekan tombol untuk menyiapkan alat yang belum ada.
+Homebrew meminta kata sandi Mac di Terminal; login Claude kamu lakukan sendiri lewat browser.
 Selama aplikasi belum ditandatangani Developer ID, buka pertama kali dengan **klik kanan → Buka** (macOS akan bertanya sekali).
 
 ### 2. Terminal
@@ -64,6 +65,22 @@ CLAUDIA_COBA=1 CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
 
 Semua yang ditambah atau diubah installer dicatat (beserta nilai sebelumnya) di `~/claudia/.install-manifest.json`,
 supaya bisa dicopot bersih. Lihat [Mencopot Claudia](#mencopot-claudia).
+
+Kedua jalur memakai daftar perlengkapan yang sama: Claude Code, login, plugin ingatan/perencanaan/jawaban ringkas,
+Chrome, pembaca PDF, serta alat browser. Aplikasi membawa Node, npm, dan npx sendiri.
+Periksa atau ulangi dari menu bintang **Periksa perlengkapan**, atau **Pengaturan → Perlengkapan**.
+Alat yang sudah tersedia tidak dipasang lagi; alat yang ditambahkan dicatat untuk copot bersih.
+
+Alat suara whisper-cpp dan ffmpeg ikut disiapkan. Model suara `small` sekitar 470 MB adalah pilihan; unduh sekali ke `~/claudia/models` untuk memakai mikrofon.
+Codex dan Gemini juga pilihan untuk **Tim bantuan AI**; setelah dipasang, jalankan masing-masing di Terminal untuk login sendiri.
+
+```bash
+claudia siapkan --ya                     # siapkan kebutuhan utama
+claudia siapkan --id speech-model --ya   # siapkan suara beserta model small
+claudia siapkan --opsional --ya          # sertakan semua pilihan
+claudia siapkan --dry-run                # hanya tampilkan rencana
+claudia siapkan --ya --coba              # lewati plugin global dan aplikasi cask
+```
 
 ### 3. Minta agent coding memasangkannya
 
