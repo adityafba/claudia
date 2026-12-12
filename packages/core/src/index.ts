@@ -28,6 +28,8 @@ export * from "./knowledge.js";
 export * from "./gen/rolepacks.js";
 export * from "./gen/generate.js";
 export * from "./gen/interview.js";
+export * from "./gen/interview-state.js";
+export * from "./gen/job-quality.js";
 export * from "./init.js";
 export * from "./backup.js";
 export * from "./doctor.js";

@@ -214,6 +214,12 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX hook_deliveries_recent ON hook_deliveries(persona_id, job_id, received_at);
     `,
   },
+  {
+    version: 4,
+    // Wawancara mendalam (J2): status slot, perkiraan kelengkapan, peran Claudia, dan cadangan "ubah jawaban terakhir".
+    // Kolom terpisah dari summaries_json supaya kontrak ringkasan per babak (dibaca web & CLI) tidak berubah.
+    sql: `ALTER TABLE interviews ADD COLUMN state_json TEXT NOT NULL DEFAULT '{}';`,
+  },
 ];
 
 export function openDb(file = paths().db): DB {

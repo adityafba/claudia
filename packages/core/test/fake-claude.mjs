@@ -59,29 +59,103 @@ const resetsAt = Number(process.env.FAKE_RESETS_AT ?? Math.floor(Date.now() / 10
 // lintas proses tetap bekerja tanpa akun Claude atau pembungkus khusus pengembangan.
 const metaFile = path.join(process.cwd(), "meta.json");
 const guideFile = path.join(process.cwd(), "CLAUDE.md");
+const partial = args.includes("--include-partial-messages");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Dengan --include-partial-messages, kirim teks sepotong-sepotong seperti Claude sungguhan.
+async function reply(text) {
+  if (partial) {
+    const delay = Number(process.env.FAKE_STREAM_DELAY_MS ?? 20);
+    out({ type: "stream_event", session_id: session, event: { type: "message_start", message: { role: "assistant" } } });
+    out({ type: "stream_event", session_id: session, event: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } });
+    for (let i = 0; i < text.length; i += 7) {
+      out({ type: "stream_event", session_id: session, event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: text.slice(i, i + 7) } } });
+      if (delay) await sleep(delay);
+    }
+    out({ type: "stream_event", session_id: session, event: { type: "message_stop" } });
+  }
+  okResult(text);
+}
+const slug = (t) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "");
+
 if ((mode === "success" || mode === "interview") && fs.existsSync(metaFile) && fs.existsSync(guideFile)) {
   const guide = fs.readFileSync(guideFile, "utf8");
   if (guide.startsWith("# Peran kamu: pewawancara Claudia")) {
     const meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
     if (prompt.startsWith("Buat spesifikasi persona dari wawancara berikut.")) {
+      // Misi peran yang dipilih menjadi job — sengaja ringkas supaya putaran perbaikan mutu ikut teruji.
+      const roleBlock = prompt.split("PERAN CLAUDIA YANG DIPILIH:")[1]?.split("\n\n")[0] ?? "";
+      const missions = [...roleBlock.matchAll(/^\s+Misi: (.+)$/gm)].flatMap((m) => m[1].split("; ")).filter((x) => x && x !== "-").slice(0, 3);
+      const jobs = [
+        { id: "ringkasan-latihan", title: "Ringkasan latihan", trigger: "manual", prompt: "Rangkum pekerjaan hari ini.", approval: "none", requires_profiles: [], enabled: true },
+        ...missions.map((m) => ({ id: slug(m), title: m, trigger: "manual", prompt: m, approval: "policy", requires_profiles: [], enabled: true })),
+      ];
       okResult(JSON.stringify({
         name: meta.personaName, summary: "Persona latihan dari wawancara pengembangan.",
-        browser_profiles: [], agents: [], skills: [],
-        jobs: [{ id: "ringkasan-latihan", title: "Ringkasan latihan", trigger: "manual", prompt: "Rangkum pekerjaan hari ini.", approval: "none", requires_profiles: [], enabled: true }],
+        browser_profiles: [], agents: [], skills: [], jobs,
         rules: ["Minta izin sebelum mengirim atau mengubah data."],
       }));
+    }
+    if (prompt.startsWith("Perbaiki job berikut")) {
+      const json = prompt.split("JOB SAAT INI (JSON):\n")[1].split("\n\nSetiap prompt job")[0];
+      const jobs = JSON.parse(json).map((j) => {
+        const recurring = /pantau|rekap|harian|setiap|ringkasan|tiap/i.test(`${j.title} ${j.prompt}`);
+        const risky = /kirim|balas|ubah|posting|publikasi/i.test(j.prompt);
+        return {
+          ...j,
+          trigger: recurring ? "schedule" : j.trigger,
+          schedule: recurring ? "setiap hari 08:00" : j.schedule,
+          approval: risky ? "required" : j.approval === "none" ? "policy" : j.approval,
+          prompt: `Masukan: catatan kerja dan sumber data yang disebut pemilik di wawancara.\nLangkah:\n1. ${j.title}.\n2. Periksa hasilnya dan tandai hal yang perlu keputusan pemilik.\nKeluaran: ringkasan singkat dan tabel di hasil/${j.id}.csv.\nLaporkan ke pemilik. Kirim atau ubah apa pun hanya setelah disetujui (approval).`,
+        };
+      });
+      okResult(JSON.stringify({ jobs }));
     }
     const stages = [...guide.matchAll(/^### Babak (\d+): (.+)$/gm)];
     const stateFile = path.join(process.cwd(), ".fake-interview.json");
     const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : { turn: 0 };
-    const stageIndex = Math.min(Math.floor(state.turn / 2), stages.length - 1);
-    const stage = Number(stages[stageIndex][1]);
-    const finished = state.turn % 2 === 1;
-    state.turn++;
+    const status = prompt.match(/<status>([\s\S]*?)<\/status>/)?.[1];
+    if (!status) {
+      // Wawancara lama tanpa blok status: satu pertanyaan lalu tutup babak.
+      const stageIndex = Math.min(Math.floor(state.turn / 2), stages.length - 1);
+      const stage = Number(stages[stageIndex][1]);
+      const finished = state.turn % 2 === 1;
+      state.turn++;
+      fs.writeFileSync(stateFile, JSON.stringify(state));
+      await reply(finished
+        ? `<ringkasan>${stages[stageIndex][2]}: pekerjaan latihan sudah dipahami.</ringkasan>\n[[BABAK_SELESAI:${stage}]]\n${stageIndex === stages.length - 1 ? "Wawancara selesai. Periksa ringkasan sebelum membuat persona." : "Baik, kita lanjutkan ke bab berikutnya."}`
+        : `Ceritakan satu contoh pekerjaanmu untuk ${stages[stageIndex][2].toLowerCase()}?`);
+    }
+    // Wawancara mendalam: baca babak aktif dan slot dari blok status, satu pertanyaan lalu tutup babak.
+    const active = status.match(/Babak aktif: (\d+) — ([^(]+)\(/);
+    if (!active) {
+      await reply("Semua bab sudah selesai. Periksa ringkasan lalu lahirkan planet.");
+    }
+    const n = Number(active[1]);
+    const title = active[2].trim();
+    const slots = [...status.matchAll(/^- ([a-z0-9_]+) \[(wajib|opsional)\] (terisi|kurang|lewati) — (.+)$/gm)].map((m) => ({ id: m[1], required: m[2] === "wajib", status: m[3], hint: m[4] }));
+    const open = slots.filter((x) => x.status === "kurang").sort((a, b) => Number(b.required) - Number(a.required));
+    const rejected = status.includes("[Penolakan]");
+    const closeTurn = state.turn % 2 === 1 && !rejected;
+    state.turn = rejected ? 1 : state.turn + 1;
     fs.writeFileSync(stateFile, JSON.stringify(state));
-    okResult(finished
-      ? `<ringkasan>${stages[stageIndex][2]}: pekerjaan latihan sudah dipahami.</ringkasan>\n[[BABAK_SELESAI:${stage}]]\n${stageIndex === stages.length - 1 ? "Wawancara selesai. Periksa ringkasan sebelum membuat persona." : "Baik, kita lanjutkan ke bab berikutnya."}`
-      : `Ceritakan satu contoh pekerjaanmu untuk ${stages[stageIndex][2].toLowerCase()}?`);
+    const isLast = n === Number(stages[stages.length - 1][1]);
+    if (!closeTurn) {
+      const next = open[0];
+      const filled = slots.filter((x) => x.status !== "kurang").length;
+      const pct = slots.length ? Math.round((100 * filled) / slots.length) : 50;
+      await reply(next
+        ? `Baik, aku catat. ${next.hint}\n[[TANYA:${next.id}]]\n[[CAKUPAN:${pct}]]`
+        : `Bab ${title.toLowerCase()} sudah cukup jelas. Ada yang mau ditambahkan?\n[[CAKUPAN:100]]`);
+    }
+    const marks = open.map((x) => `[[SLOT:${x.id}=terisi]]`).join("\n");
+    const roles = n === Number(stages[0][1])
+      ? `\n<peran>${JSON.stringify([
+          { id: "manajer-marketplace", title: "Manajer marketplace", summary: "Pantau toko online, pesanan, chat, dan stok setiap hari.", missions: ["Pantau pesanan Shopee dan Tokopedia setiap pagi", "Siapkan draf balasan chat pembeli", "Rekap stok harian dan stok menipis"], approvals: ["kirim balasan ke pembeli", "ubah harga atau stok"], pack: "marketplace" },
+          { id: "cs-whatsapp", title: "CS WhatsApp", summary: "Siapkan jawaban pelanggan dari FAQ.", missions: ["Draf jawaban chat yang belum dibalas", "Daftar komplain untuk dieskalasi", "Rekap pertanyaan terbanyak setiap Jumat"], approvals: ["kirim pesan ke pelanggan"], pack: "cs" },
+          { id: "admin-konten", title: "Admin konten", summary: "Siapkan konten promosi mingguan.", missions: ["Draf konten promosi mingguan", "Jadwal posting untuk disetujui", "Rekap respons konten"], approvals: ["publikasi konten"], pack: "bisnis" },
+        ])}</peran>`
+      : "";
+    await reply(`${isLast ? "Terima kasih, wawancara selesai. Periksa ringkasan sebelum melahirkan planet." : `Terima kasih, bab ${title.toLowerCase()} sudah lengkap.${roles ? " Aku punya beberapa usulan peran untukmu — pilih satu atau lebih di bawah." : " Kita lanjut ke bab berikutnya — boleh ceritakan sedikit?"}`}\n${marks}\n<ringkasan>${title}: pekerjaan latihan sudah dipahami.</ringkasan>\n[[BABAK_SELESAI:${n}]]${roles}`);
   }
 }
 

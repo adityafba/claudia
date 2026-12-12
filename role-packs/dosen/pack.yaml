@@ -7,6 +7,15 @@ automation_ideas:
   - Hitung nilai akhir sesuai bobot lalu input ke sistem akademik (dengan approval)
   - Pengingat mahasiswa bimbingan yang lama tidak bimbingan
   - Draf RPS, soal, atau laporan kinerja dari templat kampus
+roles:
+  - id: asisten-akademik
+    title: Asisten akademik
+    summary: Merapikan tugas, nilai, dan bimbingan supaya administrasi kampus tidak menumpuk.
+    missions:
+      - Rekap tugas masuk dan belum per kelas setiap Senin pagi
+      - Siapkan tabel nilai akhir sesuai bobot untuk diperiksa
+      - Ingatkan mahasiswa bimbingan yang lama tidak bimbingan
+    approvals: [input atau ubah nilai di sistem akademik, kirim pesan ke mahasiswa]
 stages:
   - n: 1
     title: Identitas
@@ -14,6 +23,10 @@ stages:
     questions:
       - Mengajar di kampus dan program studi apa? Jabatan fungsionalnya?
       - Lebih suka gaya bahasa seperti apa untuk laporan dan pesan?
+    slots:
+      - { id: siapa_dilayani, question_hint: "Mengajar siapa (prodi, jenjang, berapa kelas dan mahasiswa)?", required: true }
+      - { id: konteks_kerja, question_hint: "Kampus, prodi, dan jabatan fungsionalnya?", required: true }
+      - { id: gaya_bahasa, question_hint: "Gaya bahasa yang disukai untuk laporan dan pesan?", required: false }
   - n: 2
     title: Rutinitas
     goal: Temukan pekerjaan berulang dan yang paling menyita waktu.
@@ -22,6 +35,11 @@ stages:
       - Berapa mata kuliah, kelas, dan mahasiswa per kelas semester ini?
       - Berapa mahasiswa bimbingan skripsi/tesis?
       - Pekerjaan administrasi apa yang paling melelahkan dan berapa jam per minggu?
+    slots:
+      - { id: tugas_berulang, question_hint: "Pekerjaan administrasi apa yang diulang setiap minggu dan seberapa sering?", required: true }
+      - { id: volume, question_hint: "Berapa mata kuliah, kelas, mahasiswa, dan bimbingan semester ini?", required: true }
+      - { id: waktu_habis, question_hint: "Berapa jam per minggu habis untuk administrasi itu?", required: true }
+      - { id: contoh_terbaru, question_hint: "Contoh pekerjaan yang paling melelahkan minggu lalu, ceritakan langkahnya?", required: true }
   - n: 3
     title: Sistem dan akses
     goal: Petakan sistem yang dipakai dan mana yang perlu login.
@@ -29,12 +47,19 @@ stages:
       - Tugas dikumpulkan lewat mana (sistem akademik kampus, e-learning, email, WhatsApp)?
       - Nilai diinput ke sistem apa? Apa alamat halaman login-nya?
       - Apakah ada spreadsheet atau folder yang selalu dipakai?
+    slots:
+      - { id: kanal, question_hint: "Tugas dikumpulkan lewat mana dan komunikasi dengan mahasiswa lewat apa?", required: true }
+      - { id: sistem_login, question_hint: "Sistem akademik/e-learning apa yang perlu login dan alamat halaman login-nya?", required: true }
+      - { id: data_tersimpan, question_hint: "Spreadsheet atau folder yang selalu dipakai?", required: false }
   - n: 4
     title: Arsip dan dokumen
     goal: Kumpulkan dokumen rujukan.
     questions:
       - Dokumen apa yang sering dibuka (RPS, rubrik, panduan akademik, templat laporan)?
       - Bagaimana bobot nilai (tugas, UTS, UAS, kehadiran)?
+    slots:
+      - { id: dokumen_rujukan, question_hint: "Dokumen yang sering dibuka (RPS, rubrik, panduan, templat)?", required: true }
+      - { id: bobot_nilai, question_hint: "Bobot nilai (tugas, UTS, UAS, kehadiran) dan konversi huruf?", required: true }
   - n: 5
     title: Batas dan izin
     goal: Tentukan yang otomatis, wajib izin, dan dilarang.
@@ -43,6 +68,12 @@ stages:
       - Mana yang wajib minta izin dulu (input nilai, pesan ke mahasiswa)?
       - Ada yang sama sekali tidak boleh disentuh?
       - Jam kerja dan ke mana laporan dikirim?
+    slots:
+      - { id: batas_izin, question_hint: "Apa yang tidak boleh terjadi tanpa persetujuanmu?", required: true }
+      - { id: larangan, question_hint: "Apa yang sama sekali tidak boleh disentuh Claudia?", required: true }
+      - { id: kriteria_sukses, question_hint: "Kalau Claudia berhasil, apa yang berubah dan bagaimana mengukurnya?", required: true }
+      - { id: laporan, question_hint: "Laporan dikirim ke mana dan kapan?", required: true }
+      - { id: jam_kerja, question_hint: "Jam kerja dan hari kerja?", required: false }
 defaults:
   plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }
   policy:

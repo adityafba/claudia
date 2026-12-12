@@ -1,0 +1,130 @@
+id: marketplace
+name: Penjual marketplace
+description: Toko online di banyak marketplace — pesanan, chat pembeli, stok, promo, ulasan, dan pencairan dana.
+automation_ideas:
+  - Pantau pesanan baru Shopee/Tokopedia/TikTok Shop/Lazada dan tandai yang hampir lewat batas kirim
+  - Draf balasan chat pembeli dari knowledge produk (dikirim setelah disetujui)
+  - Rekap stok harian per marketplace dan peringatan stok menipis
+  - Ringkasan ulasan baru, terutama bintang 1–3, dengan draf tanggapan
+  - Rekap pencairan dana mingguan dicocokkan dengan pesanan selesai
+  - Jadwal dan evaluasi promo/voucher
+roles:
+  - id: manajer-marketplace
+    title: Manajer marketplace
+    summary: Memantau semua toko online, merapikan pesanan, chat, dan stok setiap hari.
+    missions:
+      - Pantau pesanan Shopee/Tokopedia setiap pagi dan tandai yang harus dikirim hari ini
+      - Siapkan draf balasan chat pembeli yang belum dibalas
+      - Rekap stok harian dan beri tahu produk yang hampir habis
+    approvals: [kirim balasan ke pembeli, ubah harga atau stok, buat atau ubah promo]
+stages:
+  - n: 1
+    title: Identitas toko
+    goal: Kenali toko, produk, dan siapa pembelinya.
+    questions:
+      - Jualan apa, di marketplace mana saja, dan sudah berapa lama?
+      - Siapa yang mengurus toko (sendiri, admin, gudang)?
+    slots:
+      - { id: siapa_dilayani, question_hint: "Siapa pembeli utamanya (umur, kota, eceran atau reseller)?", required: true }
+      - { id: konteks_usaha, question_hint: "Produk utama, berapa SKU, dan sudah berapa lama berjualan?", required: true }
+      - { id: toko_marketplace, question_hint: "Toko di marketplace mana saja dan berapa toko per marketplace?", required: true }
+      - { id: tim_toko, question_hint: "Siapa saja yang mengurus toko dan pembagian tugasnya?", required: false }
+  - n: 2
+    title: Rutinitas
+    goal: Temukan pekerjaan harian toko beserta angkanya.
+    questions:
+      - Ceritakan kemarin dari buka toko sampai tutup.
+      - Berapa pesanan dan chat per hari di tiap marketplace?
+    slots:
+      - { id: tugas_berulang, question_hint: "Pekerjaan apa yang diulang setiap hari/minggu dan seberapa sering?", required: true }
+      - { id: pesanan_harian, question_hint: "Berapa pesanan per hari di tiap marketplace dan kapan batas kirimnya?", required: true }
+      - { id: chat_pembeli, question_hint: "Berapa chat pembeli per hari dan pertanyaan apa yang paling sering?", required: true }
+      - { id: waktu_habis, question_hint: "Berapa jam per hari habis untuk chat, pesanan, dan stok?", required: true }
+      - { id: contoh_terbaru, question_hint: "Contoh kejadian merepotkan minggu ini (pesanan telat, stok selisih, komplain)?", required: true }
+      - { id: promo, question_hint: "Seberapa sering ikut promo/voucher/flash sale dan siapa yang mengatur?", required: false }
+      - { id: ulasan, question_hint: "Bagaimana ulasan buruk ditangani sekarang?", required: false }
+  - n: 3
+    title: Sistem dan akses
+    goal: Petakan seller center, stok, dan keuangan.
+    questions:
+      - Seller center mana yang dipakai dan apa alamat halaman login-nya?
+      - Stok dicatat di mana (spreadsheet, aplikasi stok, catatan)?
+    slots:
+      - { id: sistem_login, question_hint: "Seller center dan sistem apa yang perlu login, beserta alamat halaman login-nya?", required: true }
+      - { id: stok, question_hint: "Stok dicatat di mana dan seberapa sering dicocokkan antar marketplace?", required: true }
+      - { id: pencairan_dana, question_hint: "Bagaimana pencairan dana dicek dan dicatat?", required: false }
+  - n: 4
+    title: Arsip dan dokumen
+    goal: Kumpulkan bahan untuk menjawab pembeli dengan benar.
+    questions:
+      - Ada daftar produk, harga, ukuran, dan kebijakan retur?
+    slots:
+      - { id: dokumen_rujukan, question_hint: "Daftar produk/harga, FAQ, atau kebijakan retur yang bisa dijadikan rujukan?", required: true }
+      - { id: contoh_baik, question_hint: "Contoh balasan chat yang dianggap bagus?", required: false }
+  - n: 5
+    title: Batas dan izin
+    goal: Tentukan yang otomatis, wajib izin, dan dilarang.
+    questions:
+      - Mana yang wajib izin (balas pembeli, ubah harga, batalkan pesanan)?
+      - Ke mana dan kapan laporan dikirim?
+    slots:
+      - { id: batas_izin, question_hint: "Apa yang tidak boleh terjadi tanpa persetujuanmu (balas pembeli, ubah harga, batalkan pesanan)?", required: true }
+      - { id: larangan, question_hint: "Apa yang sama sekali tidak boleh disentuh Claudia?", required: true }
+      - { id: kriteria_sukses, question_hint: "Kalau Claudia berhasil, apa yang berubah (misalnya chat terbalas < 1 jam)?", required: true }
+      - { id: laporan, question_hint: "Laporan dikirim ke mana dan jam berapa?", required: true }
+      - { id: jam_kerja, question_hint: "Jam operasional toko?", required: false }
+defaults:
+  plugins: { claude-mem: "on", superpowers: "lite", caveman: "off" }
+  policy:
+    approval_actions:
+      - kirim balasan ke pembeli
+      - ubah harga atau stok
+      - buat atau ubah promo dan voucher
+      - batalkan atau terima pembatalan pesanan
+    private_data: [nama pembeli, alamat pembeli, nomor telepon pembeli, data pencairan dana]
+  rules:
+    - Balasan ke pembeli, perubahan harga/stok, dan promo selalu lewat approval.
+    - Jawab pembeli hanya dari knowledge produk; bila tidak tahu, katakan akan dicek.
+  agents:
+    - id: pemantau-pesanan
+      name: Pemantau pesanan
+      description: Mengumpulkan pesanan dari semua marketplace dan menandai yang mendesak.
+      instructions: |
+        1. Buka seller center tiap marketplace yang disebut di persona (pakai profil browser yang sudah login).
+        2. Catat pesanan baru, siap kirim, dan yang mendekati batas kirim.
+        3. Simpan tabel (marketplace, no pesanan, produk, batas kirim, status) sebagai CSV di `hasil/`.
+        4. Jangan mengubah status pesanan apa pun.
+    - id: admin-chat
+      name: Admin chat pembeli
+      description: Membuat draf balasan chat pembeli dari knowledge produk.
+      instructions: |
+        Kumpulkan chat yang belum dibalas, tulis draf balasan singkat dan sopan berdasarkan knowledge.
+        Kirim balasan hanya setelah disetujui pemilik.
+  jobs:
+    - id: pantau-pesanan-pagi
+      title: Pantau pesanan pagi
+      trigger: schedule
+      schedule: setiap hari 08:00
+      agent: pemantau-pesanan
+      prompt: |
+        Masukan: seller center semua marketplace di persona.
+        Langkah:
+        1. Kumpulkan pesanan baru dan siap kirim sejak laporan terakhir.
+        2. Tandai pesanan yang batas kirimnya hari ini.
+        3. Hitung jumlah per marketplace.
+        Keluaran: ringkasan singkat + tabel CSV di hasil/pesanan-<tanggal>.csv.
+        Laporkan ringkasannya ke pemilik. Jangan mengubah status pesanan.
+      approval: policy
+    - id: rekap-stok-harian
+      title: Rekap stok harian
+      trigger: schedule
+      schedule: setiap hari 20:00
+      agent: pemantau-pesanan
+      prompt: |
+        Masukan: stok di tiap seller center dan catatan stok pemilik.
+        Langkah:
+        1. Bandingkan stok antar marketplace.
+        2. Tandai produk dengan stok di bawah 5 atau selisih antar marketplace.
+        Keluaran: daftar produk menipis dan selisih, format tabel.
+        Laporkan ke pemilik. Perubahan stok hanya diusulkan, tidak dijalankan.
+      approval: policy
