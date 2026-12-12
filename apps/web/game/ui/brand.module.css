@@ -1,0 +1,46 @@
+.mark {
+  display: block;
+  flex: none;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--color-text-primary);
+}
+
+.word {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.footer,
+.footerOverlay {
+  font-family: var(--font-body);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.footer {
+  padding: var(--space-5) var(--space-4) var(--space-4);
+}
+
+/* Di layar game: garis tipis di tepi bawah, di bawah HUD (HUD menjaga jarak 28px dari bawah). */
+.footerOverlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  pointer-events: none;
+  text-shadow: 0 0 8px var(--color-space-0);
+  z-index: 1;
+}
+
+.by {
+  color: var(--color-text-secondary);
+}

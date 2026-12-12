@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { isAuthed } from "@/lib/server";
 import Nav from "@/components/Nav";
+import { Footer } from "@/game/ui/Footer";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="shell">
       <Nav />
-      <main className="main">{children}</main>
+      <main className="main">
+        {children}
+        <Footer />
+      </main>
     </div>
   );
 }

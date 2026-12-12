@@ -1,10 +1,16 @@
 import { redirect } from "next/navigation";
 import { GameProvider } from "@/game/GameProvider";
 import { isAuthed } from "@/lib/server";
+import { Footer } from "@/game/ui/Footer";
 
 export const dynamic = "force-dynamic";
 
 export default async function GameLayout({ children }: { children: React.ReactNode }) {
   if (!(await isAuthed())) redirect("/login");
-  return <GameProvider>{children}</GameProvider>;
+  return (
+    <GameProvider>
+      {children}
+      <Footer variant="overlay" />
+    </GameProvider>
+  );
 }

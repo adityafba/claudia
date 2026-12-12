@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useApi } from "@/lib/client";
+import { LogoMark } from "@/game/ui/Logo";
 
 const ITEMS: [string, string][] = [
   ["/mesin", "Beranda"],
@@ -24,7 +25,7 @@ export default function Nav() {
   return (
     <nav className="nav">
       <div className="brand">
-        <span>●</span> Claudia
+        <LogoMark size={24} tile title="" /> Claudia
       </div>
       {ITEMS.map(([href, label]) => {
         const active = href === "/mesin" ? path === "/mesin" : path.startsWith(href);

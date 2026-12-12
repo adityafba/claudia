@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { isAuthed, pinIsSet } from "@/lib/server";
 import LoginForm from "./LoginForm";
+import { Logo } from "@/game/ui/Logo";
+import { Footer } from "@/game/ui/Footer";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,7 @@ export default async function LoginPage() {
     <div className="center">
       <div className="card login">
         <div className="brand" style={{ padding: 0, marginBottom: 6 }}>
-          <span>●</span> Claudia
+          <Logo size={32} tile />
         </div>
         {configMissing ? (
           <p className="notice err">Claudia belum disiapkan di Mac mini ini. Jalankan installer dulu.</p>
@@ -25,6 +27,7 @@ export default async function LoginPage() {
           <LoginForm setup={setup} />
         )}
       </div>
+      <Footer />
     </div>
   );
 }
