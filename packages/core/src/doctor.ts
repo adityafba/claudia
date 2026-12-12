@@ -15,6 +15,7 @@ import { PAUSE_KEY } from "./runner/execute.js";
 import { reindexAll } from "./knowledge.js";
 import { listAccounts, readOauthIdentity, type ClaudeAccount } from "./accounts.js";
 import { remoteStatus } from "./remote.js";
+import { speechModelStatus } from "./speech.js";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skip";
 
@@ -145,6 +146,14 @@ export function runDoctor(opts: { config?: Config; db?: DB; quick?: boolean } = 
   }
 
   if (db) for (const a of listAccounts(db)) add(accountCheck(a));
+
+  const whisper = sh("whisper-cli", ["--help"], 5000);
+  const ffmpeg = sh("ffmpeg", ["-version"], 5000);
+  const model = speechModelStatus(cfg?.speech.model ?? "small");
+  const speechReady = !whisper.missing && whisper.ok && ffmpeg.ok && model.present;
+  add({ id: "speech", title: "Transkripsi suara", status: speechReady ? "ok" : "warn",
+    detail: `whisper-cli: ${whisper.ok ? "tersedia" : "belum tersedia"}; ffmpeg: ${ffmpeg.ok ? "tersedia" : "belum tersedia"}; model ${model.name}: ${model.present ? "tersedia" : "belum diunduh"}${cfg?.speech.engine === "off" ? "; suara nonaktif" : ""}`,
+    fix: speechReady ? undefined : "Pasang whisper.cpp dan ffmpeg lewat Homebrew, lalu unduh model melalui Pengaturan → Suara." });
 
   // 4. Browser & remote
   const chrome = fs.existsSync("/Applications/Google Chrome.app") || !!process.env.CLAUDIA_CHROME;

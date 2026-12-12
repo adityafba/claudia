@@ -1,6 +1,8 @@
 import path from "node:path";
 import { registerChannel, unregisterChannel, logger, clip, kvSet, paths, type Channel } from "@claudia/core";
 import { handleMessage, type ChatDeps } from "./commands.js";
+import { handleVoice } from "./voice.js";
+import { MAX_AUDIO_BYTES, SpeechError } from "@claudia/core";
 
 /**
  * Kanal WhatsApp lewat Baileys (WhatsApp Web, tidak resmi). Opsional:
@@ -57,6 +59,27 @@ export async function startWhatsApp(deps: ChatDeps): Promise<() => Promise<void>
         const sender = m.key.remoteJid.split("@")[0]!;
         if (!allowed().has(sender)) {
           log.warn({ sender }, "pesan dari nomor tidak diizinkan diabaikan");
+          continue;
+        }
+        const audio = m.message?.audioMessage;
+        if (audio) {
+          await handleVoice(deps, "whatsapp", sender, {
+            mime: audio.mimetype ?? "audio/ogg", size: Number(audio.fileLength ?? 0), duration: audio.seconds,
+            download: async () => {
+              const stream = await baileys.downloadContentFromMessage(audio, "audio");
+              const chunks: Buffer[] = [];
+              let size = 0;
+              const timer = setTimeout(() => stream.destroy(new Error("Unduhan suara melewati batas waktu.")), 60_000);
+              try {
+                for await (const chunk of stream) {
+                  size += chunk.length;
+                  if (size > MAX_AUDIO_BYTES) throw new SpeechError(413, "Ukuran suara maksimal 25 MB.");
+                  chunks.push(Buffer.from(chunk));
+                }
+                return Buffer.concat(chunks);
+              } finally { clearTimeout(timer); stream.destroy(); }
+            },
+          }, (text) => sock.sendMessage(m.key.remoteJid, { text }));
           continue;
         }
         const text = m.message?.conversation ?? m.message?.extendedTextMessage?.text ?? "";
