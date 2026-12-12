@@ -170,6 +170,11 @@ cd apps/web && CLAUDIA_HOME=/tmp/claudia-dev pnpm dev     # UI di 127.0.0.1:3737
 
 Untuk mencoba tanpa akun Claude, setel `claudeBin` di `config.json` ke `packages/core/test/fake-claude.mjs`.
 
+Sesudah build, jalankan web produksi dari akar repo:
+`PORT=3737 HOSTNAME=127.0.0.1 node apps/web/.next/standalone/apps/web/server.js`.
+Build menyalin `.next/static` dan `public` ke sebelah server; layanan CLI juga memilih server ini,
+dengan `next start` sebagai cadangan hanya bila standalone belum ada. Bundel Mac memakai hasil standalone yang sama.
+
 ## Keamanan
 
 - API daemon dan web UI hanya mendengarkan `127.0.0.1`; akses jarak jauh lewat `tailscale serve`.

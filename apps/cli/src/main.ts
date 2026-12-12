@@ -5,6 +5,7 @@ import path from "node:path";
 import readline from "node:readline/promises";
 import { spawnSync, spawn } from "node:child_process";
 import { Command } from "commander";
+import { webLaunchArgs } from "./web-launch.js";
 import {
   initHome, loadConfig, paths, appRoot, runDoctor, summarize, backup, restore, openDb,
   listPersonaIds, loadPersona, hashPin, updateConfig, secrets, secretKeys, kvSet, PAUSE_KEY, PLUGINS,
@@ -531,7 +532,7 @@ function plist(label: string): string {
   const args =
     label === "dev.claudia.daemon"
       ? [node, path.join(root, "apps", "daemon", "dist", "main.js")]
-      : [node, path.join(root, "apps", "web", "node_modules", "next", "dist", "bin", "next"), "start", "-p", "3737", "-H", "127.0.0.1"];
+      : webLaunchArgs(root, node);
   const cwd = label === "dev.claudia.daemon" ? root : path.join(root, "apps", "web");
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -548,6 +549,8 @@ function plist(label: string): string {
     <key>CLAUDIA_APP_ROOT</key><string>${esc(root)}</string>
     <key>PATH</key><string>${esc(envPath)}</string>
     <key>NODE_ENV</key><string>production</string>
+    <key>PORT</key><string>3737</string>
+    <key>HOSTNAME</key><string>127.0.0.1</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>AbandonProcessGroup</key><true/>

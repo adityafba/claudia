@@ -27,6 +27,11 @@ CLAUDIA_LOG_STDOUT=1 node apps/daemon/dist/main.js      # API 127.0.0.1:3738
 Claude palsu otomatis mengenali wawancara: satu pertanyaan lalu satu jawaban pemilik per babak,
 hingga ekstraksi persona valid dan uji coba. Tidak perlu flag tambahan; ini data latihan, bukan hasil Claude asli.
 
+Web produksi (setelah build, dari akar repo):
+`PORT=3737 HOSTNAME=127.0.0.1 node apps/web/.next/standalone/apps/web/server.js`.
+Build web menyalin aset `.next/static` dan `public` ke sebelah server standalone, juga untuk bundel Mac.
+Layanan CLI memakai server ini jika ada, atau `next start -p 3737 -H 127.0.0.1` sebagai cadangan.
+
 ## Peta kode
 
 | Lokasi | Isi |
