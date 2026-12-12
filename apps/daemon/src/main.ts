@@ -3,9 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   initHome, logger, recoverInterrupted, Worker, Scheduler, integrityOk, dailyDbBackup, pruneLogs,
-  listProfiles, checkSession, kvGet, kvSet, appRoot, paths,
+  listProfiles, checkSession, kvGet, kvSet, appRoot, paths, currentRelease, updateTick, notifier,
 } from "@claudia/core";
 import { buildServer } from "./server.js";
+import { startUpdateProcess } from "./routes/update.js";
 import { liveConfig, type Ctx } from "./context.js";
 import { startTelegram } from "./gateway/telegram.js";
 import { startWhatsApp } from "./gateway/whatsapp.js";
@@ -28,15 +29,22 @@ async function main() {
   }
   const cfg = liveConfig(config);
   const worker = new Worker({ db, config: cfg });
-  const scheduler = new Scheduler({ db, config: cfg });
-  const ctx: Ctx = { db, config: cfg, worker, scheduler, startedAt: new Date(), version: version() };
+  // ctx dibuat sesudah scheduler; pemeriksaan pembaruan harian membacanya saat dipanggil
+  const scheduler = new Scheduler({
+    db,
+    config: cfg,
+    updateTick: (now) =>
+      updateTick({ db, config: cfg, notify: (t) => notifier.owner(t), apply: () => void startUpdateProcess(ctx, "update") }, now),
+  });
+  const commit = (await currentRelease(appRoot())).commit.slice(0, 7);
+  const ctx: Ctx = { db, config: cfg, worker, scheduler, startedAt: new Date(), version: version(), commit };
 
   const recovered = recoverInterrupted({ db, config: cfg() });
   if (recovered) log.warn({ recovered }, "run terputus dipulihkan");
 
   const app = buildServer(ctx);
   await app.listen({ host: cfg().apiHost, port: cfg().apiPort });
-  log.info({ port: cfg().apiPort, version: ctx.version }, "Claudia daemon aktif");
+  log.info({ port: cfg().apiPort, version: ctx.version, commit }, "Claudia daemon aktif");
   fs.writeFileSync(path.join(paths().home, "daemon.pid"), String(process.pid));
 
   // Gateway chat; dimulai ulang otomatis bila pengaturan kanal berubah.

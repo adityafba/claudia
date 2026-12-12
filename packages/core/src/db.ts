@@ -227,6 +227,13 @@ export function openDb(file = paths().db): DB {
   return db;
 }
 
+/** Buka database TANPA menjalankan migrasi (untuk membaca versi skema sebelum migrasi, mis. uji pembaruan). */
+export function openDbNoMigrate(file: string): DB {
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA busy_timeout = 5000;");
+  return db;
+}
+
 export function schemaVersion(db: DB): number {
   db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
   const row = db.prepare("SELECT MAX(version) AS v FROM schema_migrations").get() as { v: number | null } | undefined;

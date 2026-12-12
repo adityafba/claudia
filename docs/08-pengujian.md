@@ -70,6 +70,29 @@ await b.close();
 
 Ulangi dengan `viewport: { width: 390, height: 844 }` dan `reducedMotion: "reduce"` untuk versi HP dan kurangi-gerakan.
 
+## Uji manual: pembaruan dan rollback (tanpa internet)
+
+Memakai remote git lokal. Aman: `CLAUDIA_HOME` terpisah dan port lain, tidak menyentuh `~/claudia` asli.
+
+```bash
+T=$(mktemp -d); export CLAUDIA_HOME=$T/home CLAUDIA_SECRETS=file CLAUDIA_APP_ROOT=$T/home/app
+git init --bare --initial-branch=main $T/remote.git
+git clone $PWD $T/work && cd $T/work && git remote set-url origin $T/remote.git
+git tag v0.1.0 && git push origin main --tags             # rilis v0.1.0
+git clone $T/remote.git $CLAUDIA_APP_ROOT && (cd $CLAUDIA_APP_ROOT && corepack pnpm install --frozen-lockfile && corepack pnpm build)
+node $CLAUDIA_APP_ROOT/apps/cli/dist/main.js init
+# ubah apiPort di $CLAUDIA_HOME/config.json (mis. 4738) supaya tidak bentrok; jalankan daemon dari app/
+(cd $T/work && sed -i '' 's/"version": "0.1.0"/"version": "0.1.1"/' package.json && git commit -qam "Perbaiki contoh" && git tag v0.1.1 && git push -q origin main --tags)
+export CLAUDIA_SERVICE_CMD=$T/svc.sh                       # skrip restart|stop|start untuk daemon uji (tanpa launchd)
+claudia update --cek      # → "Pembaruan tersedia", daftar perubahan
+claudia update --ya       # → bangun di app.next, uji, tukar, health baru ✔
+claudia rollback --ya     # → kembali ke v0.1.0
+```
+
+Periksa: `app.prev` ada setelah update dan hilang setelah rollback; `logs/update.log` mencatat setiap langkah; `kv update.state` berakhir `done`.
+Kegagalan: rusakkan build di tag baru (mis. `exit 1` di skrip `build`) → update gagal, `app` tidak berubah. Matikan daemon baru setelah swap → health
+gagal dan Claudia kembali sendiri. Bukti eksekusi: `docs/bukti/g-pembaruan.md`.
+
 ## Checklist Mac mini (belum terverifikasi)
 
 - [ ] `install.sh` dua kali berturut-turut sukses di user macOS baru
@@ -96,6 +119,10 @@ Ulangi dengan `viewport: { width: 390, height: 844 }` dan `reducedMotion: "reduc
       dan `resetsAt` sesuai
 - [ ] Multi-akun: `claude auth logout` dengan `CLAUDE_CONFIG_DIR` akun mencabut item Keychain akun itu (belum dipakai Claudia)
 - [ ] `claudia update` gagal → rollback otomatis bekerja
+- [ ] `claudia update` pada Mac mini: `corepack pnpm` ada (atau `npx -y pnpm@10.28.0` bisa mengunduh); `launchctl kickstart -k` memulai ulang daemon dan web dari `app/` yang baru
+- [ ] Proses `claudia update --ya` yang dilepas daemon (`detached`) TIDAK ikut mati saat launchd me-restart daemon (`AbandonProcessGroup` ada di plist baru; `claudia service install` ulang untuk instalasi lama)
+- [ ] `next start` tetap jalan setelah folder `app.next` diganti nama menjadi `app` (build Next tidak menyimpan path absolut yang rusak)
+- [ ] Pembaruan dari UI web: progres tetap tampil melewati restart; notifikasi harian sekali per versi
 - [ ] Backup harian muncul di `~/claudia/backups`, restore bekerja
 
 Catat hasilnya di `docs/catatan-uji.md` (tanggal, versi macOS, versi Claude Code, hasil, perbaikan).

@@ -27,7 +27,7 @@ interface JobRow {
  */
 export class Scheduler {
   private timer?: NodeJS.Timeout;
-  constructor(private deps: { db: DB; config: () => Config; tickMs?: number }) {}
+  constructor(private deps: { db: DB; config: () => Config; tickMs?: number; /** pemeriksaan pembaruan harian (update.ts) */ updateTick?: (now: Date) => Promise<void> | void }) {}
 
   start(): void {
     const loop = () => {
@@ -100,6 +100,11 @@ export class Scheduler {
       }
     }
     kvSet(db, "scheduler.last_tick", nowIso(now));
+    if (this.deps.updateTick) {
+      void Promise.resolve()
+        .then(() => this.deps.updateTick!(now))
+        .catch((e: Error) => logger().warn({ err: e.message }, "updateTick gagal"));
+    }
     return enq;
   }
 

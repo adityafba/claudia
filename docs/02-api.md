@@ -9,7 +9,7 @@ dengan status 400/401/403/404/409; pesan berbahasa Indonesia dan boleh ditampilk
 ### Kesehatan & ringkasan
 | Metode | Path | Keterangan |
 | --- | --- | --- |
-| GET | `/api/health` | `{ok, version, uptimeSec, db, paused, channels[]}` — tanpa token |
+| GET | `/api/health` | `{ok, version, commit (7 karakter; dipakai verifikasi pembaruan), uptimeSec, db, paused, channels[]}` — tanpa token |
 | GET | `/api/overview` | `owner, paused, quotaLimitedAt, counts{status:n}, usage24h{runs,tokensIn,tokensOut}, pendingApprovals[], recentRuns[], upcoming[{personaId,jobId,at}], personas[{id,name,rolePack,jobs,ok,error?}], channels[], active` |
 
 ### Persona
@@ -126,6 +126,50 @@ Menambah dan login akun hanya lewat CLI di Mac mini (`claudia akun tambah|login`
 | PUT | `/api/accounts/order` | `{ids: string[]}` (semua akun tepat sekali) → `{ok}`; 400 bila tidak lengkap |
 
 Tanpa akun terdaftar, `accounts` kosong dan run memakai login Claude bawaan (`~/.claude`), perilaku lama.
+
+### Pembaruan (Fase G) — `apps/daemon/src/routes/update.ts`, logika di `packages/core/src/update.ts`
+Pembaruan satu klik yang aman. Sumber = remote `origin` repo aplikasi (`~/claudia/app`); kanal `stable` = tag `v*` (semver, tanpa prarilis) terbaru,
+`main` = HEAD cabang `main`. Tanpa `origin`: `source.configured = false` dan `source.hint` berisi cara mengaturnya (`claudia update --sumber <url-git>`).
+Tidak ada rahasia; URL sumber yang memuat kredensial disamarkan (`https://***@host/…`). Layar Rasi Pengaturan cukup memakai endpoint ini.
+
+| Metode | Path | Body / hasil |
+| --- | --- | --- |
+| GET | `/api/update` | Status dari hasil periksa TERAKHIR (tanpa jaringan). Bentuk di bawah. |
+| POST | `/api/update/check` | Periksa sekarang (`git fetch --tags`, batas 60 dtk) → status yang sama + `error: string \| null` (mis. tanpa internet, sumber belum diatur; HTTP tetap 200). 409 bila sedang memperbarui |
+| POST | `/api/update/apply` | `{skipDryRun?: boolean}` → **202** `{state: "applying", message}`. Menjalankan `claudia update --ya` sebagai proses TERLEPAS (`detached`, tahan restart daemon). 409 bila sudah berjalan atau sumber belum diatur |
+| POST | `/api/update/rollback` | `{restoreDb?: "auto"\|"yes"\|"no"}` → **202**. Menjalankan `claudia rollback --ya`. 409 bila tidak ada versi sebelumnya |
+| PUT | `/api/update/settings` | `{channel?: "stable"\|"main", autoCheck?: boolean, autoInstall?: boolean}` → status. Ganti kanal menghapus hasil periksa kanal lama |
+
+`GET /api/update`:
+```json
+{
+  "state": { "state": "idle|checking|applying|failed|done", "message": "Membangun versi baru…", "at": "…", "action": "update|rollback", "from": "0.1.0", "to": "v0.1.1" },
+  "current": { "version": "0.1.0", "commit": "<sha penuh>" },
+  "channel": "stable", "autoCheck": true, "autoInstall": false,
+  "source": { "configured": true, "url": "https://github.com/pemilik/claudia.git" },
+  "lastCheckedAt": "…", "available": true,
+  "latest": { "version": "0.1.1", "commit": "<sha>", "ref": "v0.1.1" },
+  "notes": ["Perbaiki rekap tugas", "…(maks 20 subjek commit)"],
+  "checkError": null,
+  "busy": { "running": 0, "waitingApproval": 0 },
+  "canRollback": false, "previous": { "version": "0.1.0", "commit": "…" }
+}
+```
+
+**Memantau kemajuan (melewati restart).** `state` disimpan di kv `update.state` (JSON) oleh proses pembaruan, bukan oleh daemon, sehingga UI cukup
+polling `GET /api/update` tiap 1–2 detik. Saat layanan dimulai ulang, panggilan bisa gagal beberapa detik (web 503 / daemon tidak menjawab):
+anggap wajar dan lanjutkan polling. Selesai bila `state.state` ∈ `done` (berhasil, atau "sudah terbaru") atau `failed` (`message` = alasan; versi lama tetap dipakai).
+`applying` dari proses yang sudah mati dibaca sebagai `failed` supaya UI tidak macet. `busy` dipakai untuk peringatan konfirmasi: pembaruan memutus run yang berjalan.
+
+**Urutan pembaruan** (`applyUpdate`): cek → cadangan DB (`backups/pre-update-*.db`, 3 terakhir) → klon baru ke `app.next` pada commit target →
+`corepack pnpm install --frozen-lockfile` + `build` di sana (bukan `pnpm` global; cadangan `npx -y pnpm@<packageManager>`) → uji coba kode baru pada
+SALINAN data (migrasi pada salinan DB, doctor cepat, dry-run satu job bila Claude sudah login; dilewati dengan peringatan bila belum) →
+tukar `app`→`app.prev`, `app.next`→`app` → mulai ulang layanan (launchctl) → tunggu `/api/health` melaporkan `commit` baru (maks 60 dtk);
+gagal → tukar balik otomatis dan mulai ulang. Tepat satu versi sebelumnya (`app.prev`) disimpan untuk rollback. Log: `~/claudia/logs/update.log`.
+
+**Pemeriksaan harian.** Scheduler memeriksa sekali sehari setelah 03:30 waktu lokal bila `autoCheck`; pemilik diberi tahu SEKALI per versi lewat kanal chat
+("Pembaruan Claudia tersedia: v0.2.1 — 3 perbaikan. Buka Pengaturan → Pembaruan."). Bila `autoInstall`, memasang antara 03:30–06:00 hanya bila tidak ada
+run berjalan/menunggu izin, satu percobaan per versi.
 
 ### Internal (hanya untuk server MCP selama run)
 `POST /internal/approvals`, `GET /internal/approvals/:id`, `POST /internal/approvals/:id/executing|executed`,

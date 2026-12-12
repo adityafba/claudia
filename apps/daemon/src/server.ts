@@ -22,6 +22,7 @@ import { registerSse, type SseOptions } from "./routes/sse.js";
 import { registerGalaxyRoutes } from "./routes/galaxy.js";
 import { registerAccountRoutes } from "./routes/accounts.js";
 import { registerHookRoutes } from "./routes/hooks.js";
+import { registerUpdateRoutes } from "./routes/update.js";
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -73,6 +74,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
     return {
       ok: dbOk,
       version: ctx.version,
+      commit: ctx.commit ?? "",
       uptimeSec: Math.round((Date.now() - ctx.startedAt.getTime()) / 1000),
       db: dbOk,
       paused: !!kvGet(db, PAUSE_KEY),
@@ -107,6 +109,7 @@ export function buildServer(ctx: Ctx, sseOptions?: SseOptions): FastifyInstance 
 
   registerGalaxyRoutes(app, ctx);
   registerHookRoutes(app, ctx);
+  registerUpdateRoutes(app, ctx);
 
   /* ---------------- persona ---------------- */
 
