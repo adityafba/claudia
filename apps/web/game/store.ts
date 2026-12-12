@@ -83,7 +83,7 @@ export interface StoreDeps {
   transmissionLifeMs?: number;
 }
 
-const DEFAULT_PREFS: Prefs = { reducedMotion: false, sound: true, listView: false };
+const DEFAULT_PREFS: Prefs = { reducedMotion: false, sound: false, listView: false };
 
 function browserStorage(): Pick<Storage, "getItem" | "setItem"> | null {
   try {

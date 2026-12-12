@@ -149,7 +149,7 @@ describe("preferensi", () => {
   it("bawaan reducedMotion mengikuti prefers-reduced-motion", () => {
     const s = makeStore({ prefersReducedMotion: () => true });
     s.getState().loadPrefs();
-    expect(s.getState().prefs).toEqual({ reducedMotion: true, sound: true, listView: false });
+    expect(s.getState().prefs).toEqual({ reducedMotion: true, sound: false, listView: false });
   });
 
   it("disimpan ke dan dibaca dari storage", () => {
@@ -159,7 +159,7 @@ describe("preferensi", () => {
     a.getState().setPref("reducedMotion", false);
     const b = makeStore({ storage, prefersReducedMotion: () => true });
     b.getState().loadPrefs();
-    expect(b.getState().prefs).toEqual({ reducedMotion: false, sound: true, listView: true });
+    expect(b.getState().prefs).toEqual({ reducedMotion: false, sound: false, listView: true });
   });
 
   it("storage rusak atau melempar tidak menggagalkan", () => {
@@ -173,8 +173,8 @@ describe("preferensi", () => {
     };
     const s = makeStore({ storage: throwing });
     expect(() => s.getState().loadPrefs()).not.toThrow();
-    expect(() => s.getState().setPref("sound", false)).not.toThrow();
-    expect(s.getState().prefs.sound).toBe(false);
+    expect(() => s.getState().setPref("sound", true)).not.toThrow();
+    expect(s.getState().prefs.sound).toBe(true);
 
     const bad = makeStore({ storage: memoryStorage({ [PREFS_KEY]: "{bukan json" }) });
     bad.getState().loadPrefs();

@@ -72,12 +72,12 @@ describe("titleMenu", () => {
     expect(menu.filter((m) => m.gold)).toHaveLength(1);
   });
 
-  it("tanpa keputusan: menu biasa, Pengaturan ke Ruang mesin", () => {
+  it("tanpa keputusan: menu biasa, Pengaturan ke Pengaturan mudah", () => {
     const g = galaxyFixture();
     g.pendingApprovals = [];
     const menu = titleMenu(g);
     expect(menu[0]!.href).toBe("/peta");
-    expect(menu.at(-1)!.href).toBe("/mesin/pengaturan");
+    expect(menu.at(-1)!.href).toBe("/pengaturan");
     expect(titleMenu(null)).toHaveLength(5);
   });
 });

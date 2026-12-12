@@ -31,7 +31,7 @@ export const TITLE_MENU: readonly MenuItem[] = [
   { key: "persona-baru", label: "Persona baru", href: "/persona-baru" },
   { key: "kru", label: "Kru", href: "/kru" },
   { key: "arsip", label: "Arsip", href: "/arsip" },
-  { key: "pengaturan", label: "Pengaturan", href: "/mesin/pengaturan" },
+  { key: "pengaturan", label: "Pengaturan", href: "/pengaturan" },
 ];
 
 /**
