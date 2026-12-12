@@ -36,8 +36,18 @@ Selama aplikasi belum ditandatangani Developer ID, buka pertama kali dengan **kl
 
 ### 2. Terminal
 
+Repo ini **privat**, jadi unduh lewat akun GitHub yang punya akses (`gh auth login` sekali, lalu `gh auth setup-git`
+agar pembaruan otomatis juga bisa mengambil dari repo privat):
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<pemilik>/claudia/main/install.sh | bash
+gh repo clone adityafba/claudia ~/claudia-src
+CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
+```
+
+Bila kelak repo dibuat publik, cukup:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/adityafba/claudia/main/install.sh | bash
 ```
 
 Variabel opsional: `CLAUDIA_REPO` (URL git repo Claudia), `CLAUDIA_REF` (branch/tag), `CLAUDIA_SKIP_PMSET=1`.
@@ -51,8 +61,9 @@ Pasang Claudia (asisten kerja berbasis Claude Code) di Mac ini dan pastikan berj
 
 1. Periksa prasyarat: macOS 14 atau lebih baru, Apple Silicon (`sw_vers`, `uname -m`), ruang disk >= 5 GB.
    Laporkan dan berhenti bila tidak memenuhi.
-2. Jalankan installer resmi dan tunggu sampai selesai:
-   curl -fsSL https://raw.githubusercontent.com/<pemilik>/claudia/main/install.sh | bash
+2. Jalankan installer resmi dan tunggu sampai selesai (repo privat; pastikan `gh auth status` sudah login,
+   bila belum minta saya menjalankan `gh auth login` sendiri):
+   gh repo clone adityafba/claudia ~/claudia-src && CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
    Bila gagal, baca ~/claudia/logs/install.log, perbaiki penyebabnya, lalu jalankan ulang (installer aman diulang).
    Jangan memakai pnpm global; installer memakai versi pnpm yang dikunci proyek.
 3. Langkah ini HARUS dilakukan pemilik sendiri — berhenti, jelaskan, dan tunggu konfirmasi saya untuk masing-masing:

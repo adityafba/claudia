@@ -2,13 +2,13 @@
 # =============================================================================
 #  Claudia installer — Mac mini (Apple Silicon)
 #
-#  curl -fsSL https://raw.githubusercontent.com/<org>/claudia/main/install.sh | bash
+#  curl -fsSL https://raw.githubusercontent.com/adityafba/claudia/main/install.sh | bash
 #
 #  Idempoten: aman dijalankan ulang. Setiap langkah dicek dulu sebelum dikerjakan.
 #  Log lengkap: ~/claudia/logs/install.log
 #
 #  Variabel opsional:
-#    CLAUDIA_REPO   URL git repo Claudia   (default: https://github.com/claudia-dev/claudia.git)
+#    CLAUDIA_REPO   URL git repo Claudia   (default: https://github.com/adityafba/claudia.git)
 #    CLAUDIA_REF    branch/tag             (default: main)
 #    CLAUDIA_HOME   folder data            (default: ~/claudia)
 #    CLAUDIA_SKIP_PMSET=1   jangan ubah pengaturan tidur Mac
@@ -16,7 +16,7 @@
 # =============================================================================
 set -Eeuo pipefail
 
-CLAUDIA_REPO="${CLAUDIA_REPO:-https://github.com/claudia-dev/claudia.git}"
+CLAUDIA_REPO="${CLAUDIA_REPO:-https://github.com/adityafba/claudia.git}"
 CLAUDIA_REF="${CLAUDIA_REF:-main}"
 CLAUDIA_HOME="${CLAUDIA_HOME:-$HOME/claudia}"
 APP="$CLAUDIA_HOME/app"
