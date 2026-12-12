@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import {
   initHome, updateConfig, loadConfig, getRolePack, mergeWithPack, writePersona, loadPersona, personaDir,
   enqueueRun, claimNextRun, executeRun, getRun, transition, requestApproval, decideApproval, listApprovals,
   expireApprovals, recoverInterrupted, Scheduler, kvSet, kvGet, PAUSE_KEY, runClaude, addKnowledge, searchKnowledge,
   startInterview, interviewTurn, generateFromInterview, getApproval, markExecuting, Worker,
+  events, stepThrottle, tx, type ClaudiaEvent,
   type ClaudeInvocation, type ClaudeResult, type DB, type Config,
 } from "../src/index.js";
 
@@ -162,6 +163,110 @@ describe("alur approval end-to-end", () => {
     expect(r.claimed.id).toBe(resumeRunId);
     expect(getRun(db, resumeRunId!)!.status).toBe("failed");
     expect(getApproval(db, a.id)!.status).toBe("uncertain");
+  });
+});
+
+describe("event bus", () => {
+  const record = () => {
+    const seen: ClaudiaEvent[] = [];
+    const off = events.on((e) => seen.push(e));
+    return { seen, off };
+  };
+
+  it("urutan event alur approval: mulai → izin → menunggu → diputuskan → lanjut → selesai", async () => {
+    const { seen, off } = record();
+    try {
+      enqueueRun(db, { personaId: "dosen", jobId: "input-nilai", source: "manual", prompt: "nilai B" });
+      const first = await step(async (i) => {
+        i.onEvent?.({ type: "assistant", message: { content: [{ type: "text", text: "Membuka SIAKAD" }] } });
+        await requestApproval(db, { runId: Number(i.env!.CLAUDIA_RUN_ID), action: "Input nilai B", summary: "-", ttlHours: 24 });
+        return okResult({ sessionId: "sess-ev" });
+      });
+      const a = listApprovals(db, "pending")[0]!;
+      const { resumeRunId } = decideApproval(db, a.id, "approved", "uji");
+      await step(async () => {
+        markExecuting(db, a.id);
+        return okResult({ sessionId: "sess-ev" });
+      });
+      const id = first.claimed.id;
+      expect(seen.map((e) => e.type)).toEqual([
+        "run.started", "run.step", "approval.created", "run.finished",
+        "approval.decided", "run.finished", "run.started", "run.finished",
+      ]);
+      expect(seen[0]!.data).toEqual({ id, personaId: "dosen", jobId: "input-nilai", stationIds: ["siakad"] });
+      expect(seen[1]!.data).toEqual({ id, kind: "teks", text: "Membuka SIAKAD" });
+      expect(seen[3]!.data).toEqual({ id, status: "waiting_approval", personaId: "dosen" });
+      expect(seen[4]!.data).toEqual({ id: a.id, status: "approved" });
+      expect(seen[5]!.data).toEqual({ id, status: "succeeded", personaId: "dosen" });
+      expect((seen[6]!.data as { id: number }).id).toBe(resumeRunId);
+      expect(seen[7]!.data).toEqual({ id: resumeRunId, status: "succeeded", personaId: "dosen" });
+    } finally {
+      off();
+    }
+  });
+
+  it("event tidak dikirim bila transaksi dibatalkan", () => {
+    const run = enqueueRun(db, { personaId: "dosen", source: "manual", prompt: "rollback" });
+    const { seen, off } = record();
+    try {
+      expect(() =>
+        tx(db, () => {
+          transition(db, run.id, "canceled");
+          throw new Error("batal");
+        }),
+      ).toThrow("batal");
+      expect(seen).toEqual([]);
+      expect(getRun(db, run.id)!.status).toBe("queued");
+      transition(db, run.id, "canceled");
+      expect(seen.map((e) => e.type)).toEqual(["run.finished"]);
+    } finally {
+      off();
+    }
+  });
+
+  it("kedaluwarsa, jeda/lanjut worker, dan listener yang error tidak mengganggu core", async () => {
+    enqueueRun(db, { personaId: "dosen", source: "manual", prompt: "ev-exp" });
+    await step(async (i) => {
+      await requestApproval(db, { runId: Number(i.env!.CLAUDIA_RUN_ID), action: "X", summary: "-", ttlHours: 1 });
+      return okResult();
+    });
+    const bad = events.on(() => {
+      throw new Error("listener rusak");
+    });
+    const { seen, off } = record();
+    try {
+      expect(expireApprovals(db, new Date(Date.now() + 2 * 3_600_000))).toBe(1);
+      const w = new Worker({ db, config: () => config });
+      w.pause("uji");
+      w.resume();
+      expect(seen.map((e) => e.type)).toEqual(["approval.decided", "run.finished", "worker.paused", "worker.resumed"]);
+      expect(seen[0]!.data).toMatchObject({ status: "expired" });
+      expect(seen[1]!.data).toMatchObject({ status: "expired" });
+    } finally {
+      off();
+      bad();
+    }
+  });
+
+  it("run.step dibatasi 1/detik/run", async () => {
+    vi.useFakeTimers();
+    const { seen, off } = record();
+    try {
+      const t = stepThrottle(999);
+      t.push({ kind: "teks", text: "1" });
+      t.push({ kind: "teks", text: "2" });
+      t.push({ kind: "teks", text: "3" });
+      expect(seen.map((e) => (e.data as { text: string }).text)).toEqual(["1"]);
+      vi.advanceTimersByTime(1000);
+      expect(seen.map((e) => (e.data as { text: string }).text)).toEqual(["1", "3"]);
+      t.push({ kind: "teks", text: "4" });
+      t.stop();
+      vi.advanceTimersByTime(2000);
+      expect(seen).toHaveLength(2);
+    } finally {
+      off();
+      vi.useRealTimers();
+    }
   });
 });
 

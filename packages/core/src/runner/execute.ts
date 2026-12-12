@@ -12,6 +12,8 @@ import { enabledAddonsFor, addonMcpServer } from "../addons.js";
 import { playwrightServer, getProfile } from "../browser.js";
 import { notifier, clip } from "../notify.js";
 import { logger } from "../log.js";
+import { events, stepThrottle } from "../events.js";
+import { stepsFromStreamEvent } from "./steps.js";
 
 export interface ExecuteDeps {
   db: DB;
@@ -107,6 +109,7 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
 
   const impl = deps.runClaudeImpl ?? runClaude;
   log.info({ phase: run.phase, attempt: run.attempt }, "run mulai");
+  const steps = stepThrottle(run.id);
   const res = await impl({
     bin: config.claudeBin,
     cwd: personaDir(persona.id),
@@ -122,7 +125,10 @@ export async function executeRun(deps: ExecuteDeps, run: RunRow): Promise<RunRow
     env: { CLAUDIA_RUN_ID: String(run.id) },
     signal: deps.signal,
     onSpawn: (pid) => db.prepare("UPDATE runs SET pid = ? WHERE id = ?").run(pid, run.id),
-  });
+    onEvent: (ev) => {
+      for (const s of stepsFromStreamEvent(ev)) steps.push(s);
+    },
+  }).finally(() => steps.stop());
   try {
     fs.unlinkSync(mcpPath);
   } catch {
@@ -187,8 +193,10 @@ function settle(
       return transition(db, run.id, "queued", { not_before: nowIso(nb), attempt: Math.max(0, run.attempt - 1) });
     }
     case "auth_required": {
-      kvSet(db, PAUSE_KEY, "Login Claude habis atau tidak valid. Jalankan `claude` di Mac mini lalu login ulang, kemudian `claudia resume`.");
+      const reason = "Login Claude habis atau tidak valid. Jalankan `claude` di Mac mini lalu login ulang, kemudian `claudia resume`.";
+      kvSet(db, PAUSE_KEY, reason);
       audit(db, "system", "worker.paused", "auth");
+      events.emit({ type: "worker.paused", data: { reason } });
       void notifier.owner("⚠️ Login akun Claude di Mac mini perlu diperbarui. Semua otomasi dijeda sampai login ulang.");
       return transition(db, run.id, "failed", { ...base, finished_at: nowIso(), error: res.error ?? "Perlu login ulang" });
     }

@@ -220,9 +220,13 @@ export function tx<T>(db: DB, fn: () => T): T {
   }
   db.exec("BEGIN IMMEDIATE");
   txDepth.set(db, 1);
+  const pending: (() => void)[] = [];
+  afterCommitQueue.set(db, pending);
+  let committed = false;
   try {
     const out = fn();
     db.exec("COMMIT");
+    committed = true;
     return out;
   } catch (e) {
     try {
@@ -233,7 +237,21 @@ export function tx<T>(db: DB, fn: () => T): T {
     throw e;
   } finally {
     txDepth.set(db, 0);
+    afterCommitQueue.delete(db);
+    if (committed) for (const f of pending) f();
   }
+}
+
+const afterCommitQueue = new WeakMap<object, (() => void)[]>();
+
+/**
+ * Jalankan `fn` setelah transaksi yang sedang berjalan berhasil di-commit (dibuang bila rollback).
+ * Di luar transaksi, `fn` langsung dijalankan.
+ */
+export function afterCommit(db: DB, fn: () => void): void {
+  const q = (txDepth.get(db) ?? 0) > 0 ? afterCommitQueue.get(db) : undefined;
+  if (q) q.push(fn);
+  else fn();
 }
 
 export function nowIso(d = new Date()): string {

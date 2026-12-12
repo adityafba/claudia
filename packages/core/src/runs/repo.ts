@@ -1,5 +1,6 @@
-import { type DB, nowIso, tx } from "../db.js";
-import { assertTransition, type RunStatus } from "./state.js";
+import { type DB, nowIso, tx, afterCommit } from "../db.js";
+import { assertTransition, TERMINAL, type RunStatus } from "./state.js";
+import { events } from "../events.js";
 import type { RunPhase } from "../policy.js";
 
 export interface RunRow {
@@ -90,8 +91,37 @@ export function transition(
     const sets = ["status = ?", "updated_at = ?", ...cols.map((c) => `${c} = ?`)];
     const vals = [to, nowIso(), ...cols.map((c) => (patch as Record<string, unknown>)[c] ?? null)];
     db.prepare(`UPDATE runs SET ${sets.join(", ")} WHERE id = ?`).run(...(vals as never[]), id);
-    return getRun(db, id)!;
+    const next = getRun(db, id)!;
+    emitTransition(db, cur.status, next);
+    return next;
   });
+}
+
+/** Stasiun (profil login) yang dituju run: profil yang dibutuhkan job-nya. */
+export function stationIdsFor(db: DB, run: Pick<RunRow, "persona_id" | "job_id">): string[] {
+  if (!run.job_id) return [];
+  const j = db.prepare("SELECT requires_profiles FROM jobs WHERE persona_id = ? AND id = ?").get(run.persona_id, run.job_id) as
+    | { requires_profiles: string }
+    | undefined;
+  try {
+    return j ? (JSON.parse(j.requires_profiles) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Event UI untuk perpindahan status (dikirim setelah commit): `run.started` saat masuk running,
+ * `run.finished` saat keluar dari running atau mencapai status akhir.
+ */
+function emitTransition(db: DB, from: RunStatus, run: RunRow): void {
+  if (run.status === "running" && from !== "running") {
+    const data = { id: run.id, personaId: run.persona_id, jobId: run.job_id, stationIds: stationIdsFor(db, run) };
+    afterCommit(db, () => events.emit({ type: "run.started", data }));
+  } else if (from === "running" || TERMINAL.has(run.status)) {
+    const data = { id: run.id, status: run.status, personaId: run.persona_id };
+    afterCommit(db, () => events.emit({ type: "run.finished", data }));
+  }
 }
 
 /**
@@ -114,7 +144,9 @@ export function claimNextRun(db: DB, concurrency: number, now = new Date()): Run
       nowIso(now),
       next.id,
     );
-    return getRun(db, next.id);
+    const claimed = getRun(db, next.id)!;
+    emitTransition(db, "queued", claimed);
+    return claimed;
   });
 }
 

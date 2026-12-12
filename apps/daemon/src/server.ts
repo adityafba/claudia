@@ -15,7 +15,7 @@ import {
   listProfiles, openLoginWindow, checkSession,
   listAddonManifests, getAddonRow, configureAddon, testAddon, disableAddon, addonLoginCommand,
   runDoctor, summarize, backup, notifier, activeChannels, secrets, secretKeys, describeCron, resyncPersonas,
-  PAUSE_KEY, logger, paths,
+  PAUSE_KEY, logger, paths, stepsFromLog,
 } from "@claudia/core";
 import type { Ctx } from "./context.js";
 
@@ -233,33 +233,10 @@ export function buildServer(ctx: Ctx): FastifyInstance {
   app.get<{ Params: { id: string } }>("/api/runs/:id", async (req) => {
     const run = getRun(db, Number(req.params.id));
     if (!run) throw notFound("Run tidak ditemukan.");
-    const steps: { kind: string; text: string }[] = [];
-    if (run.log_path && fs.existsSync(run.log_path)) {
-      const lines = fs.readFileSync(run.log_path, "utf8").split("\n").slice(-2000);
-      for (const l of lines) {
-        if (!l.trim()) continue;
-        try {
-          const ev = JSON.parse(l);
-          if (ev.type === "assistant") {
-            for (const c of ev.message?.content ?? []) {
-              if (c.type === "text" && c.text) steps.push({ kind: "teks", text: c.text });
-              if (c.type === "tool_use") steps.push({ kind: "tool", text: `${c.name} ${JSON.stringify(c.input).slice(0, 400)}` });
-            }
-          } else if (ev.type === "user") {
-            for (const c of ev.message?.content ?? []) {
-              if (c.type === "tool_result") {
-                const t = typeof c.content === "string" ? c.content : JSON.stringify(c.content);
-                steps.push({ kind: c.is_error ? "error" : "hasil", text: String(t).slice(0, 600) });
-              }
-            }
-          } else if (ev.claudia) {
-            steps.push({ kind: "sistem", text: `${ev.claudia}${ev.outcome ? `: ${ev.outcome}` : ""}${ev.error ? ` — ${ev.error}` : ""}` });
-          }
-        } catch {
-          /* baris rusak dilewati */
-        }
-      }
-    }
+    const steps =
+      run.log_path && fs.existsSync(run.log_path)
+        ? stepsFromLog(fs.readFileSync(run.log_path, "utf8").split("\n").slice(-2000).join("\n"))
+        : [];
     const approvals = db.prepare("SELECT * FROM approvals WHERE run_id = ?").all(run.id);
     return { run: { ...run, status_label: STATUS_LABEL[run.status] }, steps: steps.slice(-300), approvals };
   });

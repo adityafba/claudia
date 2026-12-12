@@ -3,6 +3,7 @@ import type { Config } from "./config.js";
 import { claimNextRun, transition, getRun, type RunRow } from "./runs/repo.js";
 import { executeRun, retryOrFail, PAUSE_KEY, type ExecuteDeps } from "./runner/execute.js";
 import { logger } from "./log.js";
+import { events } from "./events.js";
 
 function pidAlive(pid: number | null): boolean {
   if (!pid) return false;
@@ -65,10 +66,12 @@ export class Worker {
   resume(): void {
     kvSet(this.deps.db, PAUSE_KEY, "");
     audit(this.deps.db, "owner", "worker.resumed");
+    events.emit({ type: "worker.resumed", data: {} });
   }
 
   pause(reason: string): void {
     kvSet(this.deps.db, PAUSE_KEY, reason);
+    events.emit({ type: "worker.paused", data: { reason } });
   }
 
   /** Ambil sebanyak mungkin run siap sampai batas paralel. */

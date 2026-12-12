@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
-import { type DB, nowIso, tx, audit } from "./db.js";
+import { type DB, nowIso, tx, audit, afterCommit } from "./db.js";
 import { enqueueRun, getRun, transition } from "./runs/repo.js";
 import { notifier } from "./notify.js";
+import { events } from "./events.js";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired" | "executed" | "uncertain";
 
@@ -60,6 +61,10 @@ export async function requestApproval(
       nowIso(expires),
     ) as unknown as ApprovalRow;
   audit(db, `run:${run.id}`, "approval.request", String(row.id), { action: row.action });
+  events.emit({
+    type: "approval.created",
+    data: { id: row.id, personaId: row.persona_id, action: row.action, expiresAt: row.expires_at },
+  });
   await notifier.approval({
     id: row.id,
     personaId: row.persona_id,
@@ -104,6 +109,7 @@ export function decideApproval(
       id,
     );
     audit(db, by, `approval.${decision}`, String(id), note);
+    afterCommit(db, () => events.emit({ type: "approval.decided", data: { id, status: decision } }));
     const resumeRunId = settleRunIfDecided(db, a.run_id);
     return { approval: getApproval(db, id)!, resumeRunId };
   });
@@ -174,6 +180,7 @@ export function expireApprovals(db: DB, now = new Date()): number {
     tx(db, () => {
       db.prepare("UPDATE approvals SET status = 'expired' WHERE id = ?").run(r.id);
       audit(db, "system", "approval.expired", String(r.id));
+      afterCommit(db, () => events.emit({ type: "approval.decided", data: { id: r.id, status: "expired" } }));
       settleRunIfDecided(db, r.run_id);
     });
   }

@@ -3,6 +3,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { paths, assertId } from "./paths.js";
 import { type DB, nowIso, audit } from "./db.js";
+import { events } from "./events.js";
 
 /** Versi Playwright MCP yang sudah diuji. Dinaikkan hanya setelah lolos uji. */
 export const PLAYWRIGHT_MCP_VERSION = "0.0.87";
@@ -111,5 +112,6 @@ export async function checkSession(db: DB, id: string): Promise<BrowserProfileRo
     status = /ProcessSingleton|SingletonLock|already in use/i.test(msg) ? p.session_status : "error";
   }
   db.prepare("UPDATE browser_profiles SET session_status = ?, checked_at = ? WHERE id = ?").run(status, nowIso(), id);
+  events.emit({ type: "profile.session", data: { id, status } });
   return status;
 }
