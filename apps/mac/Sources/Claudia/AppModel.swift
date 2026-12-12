@@ -11,6 +11,7 @@ final class AppModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var changingAutomation = false
     private var streamTask: Task<Void, Never>?
+    private var mainWindow: MainWindow?
 
     var status: String {
         connected ? "\(activeIDs.count) misi berjalan · \(pending.count) menunggu keputusanmu" : "Daemon tidak berjalan"
@@ -121,7 +122,7 @@ final class AppModel: ObservableObject {
     }
 
     func openMain(_ path: String = "/") {
-        let port = (try? AppConfiguration.load().webPort) ?? 3737
-        if let url = URL(string: "http://127.0.0.1:\(port)\(path)") { NSWorkspace.shared.open(url) }
+        if mainWindow == nil { mainWindow = MainWindow() }
+        mainWindow?.open(path: path)
     }
 }
