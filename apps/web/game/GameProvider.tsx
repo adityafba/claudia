@@ -19,10 +19,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     useGalaxy.getState().loadPrefs();
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // Preferensi tersimpan menang; tanpa pilihan eksplisit, ikuti perubahan sistem secara langsung.
+    const syncMotion = () => useGalaxy.getState().loadPrefs();
+    motion.addEventListener("change", syncMotion);
     if (process.env.NODE_ENV !== "production") window.__claudiaGalaxy = useGalaxy;
     const stop = connectEvents(useGalaxy);
     return () => {
       stop();
+      motion.removeEventListener("change", syncMotion);
       if (window.__claudiaGalaxy === useGalaxy) delete window.__claudiaGalaxy;
     };
   }, []);

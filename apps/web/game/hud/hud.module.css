@@ -489,32 +489,15 @@
 
 /* ---------- Tampilan daftar ---------- */
 .listView {
-  position: relative;
+  position: fixed;
+  inset: 150px 0 170px;
+  overflow-y: auto;
+  scroll-padding-block: var(--space-5);
   z-index: var(--layer-scene);
-  min-height: 100dvh;
-  padding: 150px var(--space-5) 170px;
+  padding: var(--space-5);
   background: var(--color-space-0);
 }
-/* Isi daftar bergulir di bawah HUD tetap: pudar di atas dan bawah agar teks HUD tetap terbaca. */
-.listView::before,
-.listView::after {
-  content: "";
-  position: fixed;
-  left: 0;
-  right: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-.listView::before {
-  top: 0;
-  height: 140px;
-  background: linear-gradient(var(--color-space-0) 70%, transparent);
-}
-.listView::after {
-  bottom: 0;
-  height: 130px;
-  background: linear-gradient(transparent, var(--color-space-0) 45%);
-}
+/* Area gulir berhenti sebelum HUD agar tautan yang difokus selalu terlihat. */
 
 .listPanel {
   display: grid;
@@ -676,7 +659,11 @@
     max-width: min(240px, 72vw);
   }
   .personaPick .kicker {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .topRight {
     top: var(--space-3);
@@ -707,7 +694,7 @@
   .bottomCenter {
     left: var(--space-3);
     right: var(--space-3);
-    bottom: var(--space-6);
+    bottom: max(var(--space-6), env(safe-area-inset-bottom));
     width: auto;
     transform: none;
   }
@@ -718,7 +705,8 @@
     top: var(--space-3);
   }
   .listView {
-    padding: 150px var(--space-3) 110px;
+    inset: 190px 0 110px;
+    padding: var(--space-3);
   }
   .listPanel {
     padding: var(--space-4);

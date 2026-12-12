@@ -274,18 +274,23 @@
 :global(:root[data-reduced-motion="true"]) .status,
 :global(:root[data-reduced-motion="true"]) .menu li,
 :global(:root[data-reduced-motion="true"]) .skip {
-  animation: fadeIn 240ms linear both;
+  animation: fadeIn 120ms linear both;
   animation-delay: 0ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  .far,
-  .near,
-  .item[data-gold="true"] .marker {
+  :global(:root:not([data-reduced-motion="false"])) .far,
+  :global(:root:not([data-reduced-motion="false"])) .near,
+  :global(:root:not([data-reduced-motion="false"])) .item[data-gold="true"] .marker {
     animation: none;
   }
 }
 
 @media (max-width: 640px) {
+  .far,
+  .near {
+    animation: none;
+    will-change: auto;
+  }
   .item {
     min-width: 220px;
     font-size: var(--font-size-md);

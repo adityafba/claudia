@@ -305,15 +305,14 @@ export function ArchiveScreen() {
           </p>
         </section>
 
-        <div className={styles.shelfRail} role="tablist" aria-label="Pilih rak arsip">
+        <div className={styles.shelfRail} role="group" aria-label="Pilih rak arsip">
           {shelves.map((shelf) => {
             const color = shelf.colorKey ? `var(--color-class-${shelf.colorKey})` : "var(--color-teal-300)";
             return (
               <button
                 key={shelf.id}
                 type="button"
-                role="tab"
-                aria-selected={shelf.id === activeShelfId}
+                aria-pressed={shelf.id === activeShelfId}
                 className={styles.shelfTab}
                 style={{ "--shelf-color": color } as CSSProperties}
                 onClick={() => setActiveShelfId(shelf.id)}
@@ -544,6 +543,7 @@ export function ArchiveScreen() {
                 <input
                   ref={fileInputRef}
                   type="file"
+                  tabIndex={-1}
                   multiple
                   disabled={uploading}
                   className={styles.hiddenInput}

@@ -814,3 +814,29 @@ body:has(.rasi) {
   color: var(--color-text-primary);
   color-scheme: dark;
 }
+
+/* Kendali sentuh dan fokus yang sama di seluruh Rasi. */
+.rasi button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.rasi :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-teal-300);
+  outline-offset: 3px;
+}
+
+/* Pengaturan gerak juga mencakup animasi CSS dengan durasi tetap dan pseudo-elemen. */
+:root[data-reduced-motion="true"] .rasi *,
+:root[data-reduced-motion="true"] .rasi *::before,
+:root[data-reduced-motion="true"] .rasi *::after {
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduced-motion="false"]) .rasi *,
+  :root:not([data-reduced-motion="false"]) .rasi *::before,
+  :root:not([data-reduced-motion="false"]) .rasi *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

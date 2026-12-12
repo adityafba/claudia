@@ -12,7 +12,8 @@ export function Transmissions({ className }: { className?: string }) {
   return (
     <ul
       className={className ? `${styles.transmissions} ${className}` : styles.transmissions}
-      role="status"
+      aria-live="polite"
+      aria-relevant="additions text"
       aria-label="Transmisi masuk"
     >
       {items.map((t) => (
