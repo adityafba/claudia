@@ -45,7 +45,7 @@ Tiket rinci ada di [07-roadmap-tiket.md](07-roadmap-tiket.md); keputusan di [09-
 | Langkah | Isi | Status |
 | --- | --- | --- |
 | Installer Terminal | `install.sh` idempoten (Node via fnm, pnpm terkunci lewat corepack, layanan launchd) | Belum diuji nyata (tes otomatis dengan stub; belum di Mac bersih) |
-| Installer `.dmg` | `Claudia.app` berisi runtime Node + app; tanpa Developer ID → ditandatangani ad-hoc (klik kanan → Buka) | Belum diuji nyata: dibuat dan ditandatangani ad-hoc; belum dipasang di akun Mac baru. Rilis `v0.1.0` dibuat sebelum Fase J–L, jadi `.dmg` perlu dibuat ulang |
+| Installer `.dmg` | `Claudia.app` berisi runtime Node + app; tanpa Developer ID → ditandatangani ad-hoc (klik kanan → Buka) | Belum diuji nyata: dibuat dan ditandatangani ad-hoc; belum dipasang di akun Mac baru. Rilis `v0.2.0` (2026-12-13) memuat Fase J–U; `.dmg` dibuat ulang dan diverifikasi `hdiutil verify`, belum dipasang di akun Mac baru |
 | README | Cara pasang (dmg, Terminal, dan **prompt agent** siap tempel untuk Claude Code/Codex), cara update, cara impor persona | Selesai |
 | Uji di mesin ini | Impor persona Hermes + subagent Claude ke rumah uji; alur penuh dengan Claude palsu; `/cek` | Lulus dengan Claude palsu (`docs/bukti/e2e-akhir.md`); 7 catatan QA dirapikan |
 
