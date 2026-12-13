@@ -1,6 +1,6 @@
 {
   "name": "claudia",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Claudia \u2014 framework otomasi kerja pribadi berbasis Claude Code untuk Mac mini",
   "type": "module",

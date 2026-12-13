@@ -134,10 +134,13 @@ describe("performa /api/galaxy (7 persona × 6 job)", () => {
     ins.run("uji-2", "job-2", "schedule", "x", "running", new Date().toISOString(), null, 0, 0);
 
     const config = liveConfig(cfg)();
+    // Waktu CPU proses (bukan jam dinding): tetap menangkap kode yang lambat, tidak ikut gagal saat mesin sibuk
+    // karena gerbang paralel atau pengindeksan Spotlight.
+    const cpuMs = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
     const time = (fn: () => unknown) => {
-      const t = performance.now();
+      const t = cpuMs();
       fn();
-      return performance.now() - t;
+      return cpuMs() - t;
     };
     for (let i = 0; i < 5; i++) buildGalaxy(db, config); // pemanasan
     const direct = Array.from({ length: 20 }, () => time(() => buildGalaxy(db, config)));
@@ -145,9 +148,9 @@ describe("performa /api/galaxy (7 persona × 6 job)", () => {
     const viaHttp: number[] = [];
     let body = "";
     for (let i = 0; i < 25; i++) {
-      const t = performance.now();
+      const t = cpuMs();
       const res = await app.inject({ url: "/api/galaxy", headers: auth });
-      if (i >= 5) viaHttp.push(performance.now() - t);
+      if (i >= 5) viaHttp.push(cpuMs() - t);
       body = res.body;
     }
     const g = JSON.parse(body);
