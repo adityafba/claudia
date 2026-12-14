@@ -33,34 +33,37 @@ Pilih salah satu. Ketiganya menghasilkan instalasi yang sama di `~/claudia` dan 
 
 ### 1. Aplikasi (`.dmg`) — paling mudah
 
-Unduh `Claudia.dmg` dari halaman rilis, seret **Claudia** ke **Applications**, lalu buka. Asisten penyiapan memandu sisanya. Pada langkah **Siapkan perlengkapan**, tekan tombol untuk menyiapkan alat yang belum ada.
-Homebrew meminta kata sandi Mac di Terminal; login Claude kamu lakukan sendiri lewat browser.
+Unduh `Claudia.dmg` dari [halaman rilis](https://github.com/adityafba/claudia/releases/latest), seret **Claudia** ke
+**Applications**, lalu buka. Asisten penyiapan memandu sisanya. Pada langkah **Siapkan perlengkapan**, tekan tombol untuk
+menyiapkan alat yang belum ada. Homebrew meminta kata sandi Mac di Terminal; login Claude kamu lakukan sendiri lewat browser.
 Selama aplikasi belum ditandatangani Developer ID, buka pertama kali dengan **klik kanan → Buka** (macOS akan bertanya sekali).
+Cocokkan sidik SHA-256 di catatan rilis bila ingin memastikan berkasnya utuh: `shasum -a 256 ~/Downloads/Claudia.dmg`.
 
 ### 2. Terminal
 
-Repo ini **privat**, jadi unduh lewat akun GitHub yang punya akses (`gh auth login` sekali, lalu `gh auth setup-git`
-agar pembaruan otomatis juga bisa mengambil dari repo privat):
-
-```bash
-gh repo clone adityafba/claudia ~/claudia-src
-CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
-```
-
-Bila kelak repo dibuat publik, cukup:
+Repo ini publik; tidak perlu akun GitHub.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/adityafba/claudia/main/install.sh | bash
 ```
 
-Variabel opsional: `CLAUDIA_REPO` (URL git repo Claudia), `CLAUDIA_REF` (branch/tag), `CLAUDIA_SKIP_PMSET=1`,
-`CLAUDIA_SKIP_PLUGINS=1` (tanpa plugin Claude Code global), `CLAUDIA_SKIP_TAILSCALE=1` (tanpa Tailscale).
+Lebih hati-hati (baca dulu, lalu jalankan dari salinan lokal, dan kunci ke rilis tertentu):
+
+```bash
+git clone https://github.com/adityafba/claudia.git ~/claudia-src
+git -C ~/claudia-src checkout v0.2.0      # atau rilis terbaru: git -C ~/claudia-src tag --sort=-v:refname | head -1
+less ~/claudia-src/install.sh
+CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
+```
+
+Variabel opsional: `CLAUDIA_REPO` (URL git repo Claudia, mis. fork kamu), `CLAUDIA_REF` (branch/tag, bawaan `main`),
+`CLAUDIA_SKIP_PMSET=1`, `CLAUDIA_SKIP_PLUGINS=1` (tanpa plugin Claude Code global), `CLAUDIA_SKIP_TAILSCALE=1` (tanpa Tailscale).
 
 **Mencoba di Mac yang dipakai sehari-hari:** `CLAUDIA_COBA=1` — pengaturan tidur Mac tidak diubah, plugin Claude Code
 global tidak dipasang, `tailscale serve` tidak diatur, dan Google Chrome/Tailscale tidak dipasang (hanya peringatan):
 
 ```bash
-CLAUDIA_COBA=1 CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
+curl -fsSL https://raw.githubusercontent.com/adityafba/claudia/main/install.sh | CLAUDIA_COBA=1 bash
 ```
 
 Semua yang ditambah atau diubah installer dicatat (beserta nilai sebelumnya) di `~/claudia/.install-manifest.json`,
@@ -82,30 +85,44 @@ claudia siapkan --dry-run                # hanya tampilkan rencana
 claudia siapkan --ya --coba              # lewati plugin global dan aplikasi cask
 ```
 
-### 3. Minta agent coding memasangkannya
+### 3. Minta agent AI memasangkannya
 
-Tempel prompt ini ke Claude Code, Codex, atau agent lain yang berjalan di Mac tujuan:
+Tempel prompt ini ke Claude Code, Codex, Gemini CLI, atau agent coding lain yang berjalan **di Mac tujuan**:
 
 ```text
-Pasang Claudia (asisten kerja berbasis Claude Code) di Mac ini dan pastikan berjalan.
+Pasang Claudia (https://github.com/adityafba/claudia — asisten kerja pribadi berbasis Claude Code untuk Mac)
+di Mac ini, lalu pastikan berjalan. Ikuti langkah berikut berurutan dan laporkan hasil tiap langkah.
 
-1. Periksa prasyarat: macOS 14 atau lebih baru, Apple Silicon (`sw_vers`, `uname -m`), ruang disk >= 5 GB.
-   Laporkan dan berhenti bila tidak memenuhi.
-2. Jalankan installer resmi dan tunggu sampai selesai (repo privat; pastikan `gh auth status` sudah login,
-   bila belum minta saya menjalankan `gh auth login` sendiri):
-   gh repo clone adityafba/claudia ~/claudia-src && CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
-   Bila gagal, baca ~/claudia/logs/install.log, perbaiki penyebabnya, lalu jalankan ulang (installer aman diulang).
-   Jangan memakai pnpm global; installer memakai versi pnpm yang dikunci proyek.
-3. Langkah ini HARUS dilakukan pemilik sendiri — berhenti, jelaskan, dan tunggu konfirmasi saya untuk masing-masing:
-   - login akun Claude: jalankan `claude` lalu login di browser;
-   - izin macOS (Accessibility, Screen Recording, Screen Sharing) di System Settings;
-   - membuat PIN web di http://127.0.0.1:3737 (atau `claudia set-pin <pin>` yang saya ketik sendiri);
-   - token bot Telegram dan login situs (Claudia dan kamu tidak pernah mengetik password saya).
-4. Jalankan `claudia doctor` dan perbaiki setiap butir "gagal" yang tidak butuh tindakan saya (`claudia doctor --fix`).
-5. Opsional, bila saya memakai Hermes Agent, OpenClaw, atau subagent Claude Code:
-   `claudia persona impor --daftar`, tunjukkan pratinjau (`--pratinjau`), dan impor hanya setelah saya setuju.
-6. Laporkan: versi terpasang (`claudia --version`), hasil `claudia doctor`, alamat web UI, dan langkah manual yang masih tersisa.
-Jangan menyimpan atau menampilkan token, password, atau kunci API apa pun.
+1. Prasyarat. Periksa: macOS 14 atau lebih baru (`sw_vers`), Apple Silicon (`uname -m` = arm64), ruang disk
+   kosong >= 5 GB (`df -h ~`), koneksi internet. Bila ada yang tidak memenuhi, laporkan dan berhenti.
+2. Unduh rilis terbaru dan baca dulu. Jalankan:
+     git clone https://github.com/adityafba/claudia.git ~/claudia-src
+     TAG=$(git -C ~/claudia-src tag --sort=-v:refname | head -1)
+     git -C ~/claudia-src checkout "$TAG"
+   Baca ~/claudia-src/install.sh dan ringkas untuk saya apa saja yang akan dipasang atau diubah (Homebrew, Node,
+   Claude Code, plugin, Chrome, pengaturan tidur Mac, layanan launchd). Tanyakan apakah saya ingin mode coba
+   (CLAUDIA_COBA=1: tidak mengubah pengaturan tidur, tanpa plugin global, tanpa Chrome/Tailscale). Tunggu jawaban saya.
+3. Pasang dari salinan yang sudah kamu baca (rilis $TAG):
+     CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
+   (tambahkan CLAUDIA_COBA=1 di depan bila saya memilih mode coba). Installer aman diulang. Bila gagal, baca
+   ~/claudia/logs/install.log, jelaskan penyebabnya, perbaiki yang tidak butuh saya, lalu jalankan ulang.
+   Jangan memakai pnpm global dan jangan memakai sudo kecuali installer sendiri yang memintanya.
+4. Langkah yang HARUS saya lakukan sendiri. Untuk masing-masing: berhenti, jelaskan caranya, tunggu konfirmasi saya:
+   - kata sandi Mac saat Homebrew atau installer memintanya;
+   - login akun Claude: jalankan `claude` di Terminal lalu login di browser;
+   - izin macOS bila diminta (Accessibility, Screen Recording) di System Settings;
+   - membuat PIN web di http://127.0.0.1:3737;
+   - token bot Telegram / sambungan WhatsApp dan login ke situs kerja. Claudia dan kamu tidak pernah mengetik
+     atau menyimpan password saya.
+5. Jalankan `claudia doctor`. Perbaiki butir "gagal" yang tidak butuh tindakan saya dengan `claudia doctor --fix`,
+   dan sebutkan yang masih butuh saya.
+6. Opsional, bila saya memakai Hermes Agent, OpenClaw, atau subagent Claude Code: `claudia persona impor --daftar`,
+   tunjukkan pratinjau (`--pratinjau`), dan impor hanya setelah saya setuju.
+7. Laporan akhir: versi terpasang (`claudia --version`), ringkasan `claudia doctor`, alamat web
+   (http://127.0.0.1:3737), dan daftar langkah manual yang masih tersisa.
+
+Aturan: jangan pernah menampilkan, menyalin, atau menyimpan token, password, atau kunci API. Jangan mengubah
+berkas di luar ~/claudia, ~/claudia-src, dan yang dipasang installer. Untuk mencopot: `claudia uninstall --bersih`.
 ```
 
 ### Setelah terpasang
@@ -303,6 +320,10 @@ apps/mac/scripts/bundle.sh --with-runtime  # + Node dan aplikasi web/daemon di d
 apps/mac/scripts/release.sh --adhoc       # .dmg tanpa Developer ID (klik kanan → Buka)
 apps/mac/scripts/release.sh                # .dmg bertanda tangan + notarisasi (butuh Developer ID)
 ```
+
+## Lisensi
+
+[MIT](LICENSE) © 2026 adityafba (a.f.b.a). Kontribusi dan laporan masalah lewat GitHub Issues.
 
 ---
 

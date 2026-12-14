@@ -1,6 +1,7 @@
 {
   "name": "@claudia/cli",
   "version": "0.2.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "bin": { "claudia": "./dist/main.js" },

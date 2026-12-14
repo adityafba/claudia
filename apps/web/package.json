@@ -1,6 +1,7 @@
 {
   "name": "@claudia/web",
   "version": "0.2.0",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3737 -H 127.0.0.1",

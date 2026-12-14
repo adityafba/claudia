@@ -99,7 +99,7 @@ ke store asli agy, termasuk Keychain `gemini`, saat pindah akun.
   - Pointer yang bukan path absolut ditolak (`return 1`). Lebih baik gagal daripada jalan di akun yang salah.
   - Jika pane men-set `CLAUDE_CONFIG_DIR` sendiri secara manual, nilai pane itu yang menang.
 - **Confirmed (mesin ini).** Env shell ini berisi `ORCA_CLAUDE_PROFILE_POINTER=.../orca/claude-profiles/selected-host` dan
-  `ORCA_CLAUDE_CONFIG_DIR=/Users/adityafba/.claude`, tetapi **tidak ada** `CLAUDE_CONFIG_DIR`, karena pointer tidak ada (System default).
+  `ORCA_CLAUDE_CONFIG_DIR=~/.claude`, tetapi **tidak ada** `CLAUDE_CONFIG_DIR`, karena pointer tidak ada (System default).
 - **Confirmed.** Untuk sesi "structured" (chat native, Claude dijalankan sebagai child stream-json, bukan TUI):
   - `prepareClaudeLaunchAccount()` memanggil `router.prepareLaunch()`, lalu `applyClaudeEnvPatch(env, {CLAUDE_CONFIG_DIR,
     ORCA_CLAUDE_INJECTED_CONFIG_DIR, ORCA_CLAUDE_PROFILE_POINTER})`.
