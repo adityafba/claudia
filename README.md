@@ -51,7 +51,7 @@ Lebih hati-hati (baca dulu, lalu jalankan dari salinan lokal, dan kunci ke rilis
 
 ```bash
 git clone https://github.com/adityafba/claudia.git ~/claudia-src
-git -C ~/claudia-src checkout v0.2.0      # atau rilis terbaru: git -C ~/claudia-src tag --sort=-v:refname | head -1
+git -C ~/claudia-src checkout v0.2.1      # atau rilis terbaru: git -C ~/claudia-src tag --sort=-v:refname | head -1
 less ~/claudia-src/install.sh
 CLAUDIA_LOCAL_SRC=~/claudia-src ~/claudia-src/install.sh
 ```
